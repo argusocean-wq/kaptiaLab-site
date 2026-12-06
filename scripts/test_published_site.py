@@ -83,7 +83,7 @@ class PublishedSiteTests(unittest.TestCase):
         html = '<title>kaptiaLab</title><div id="releaseList"></div><button data-setup-open></button><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select>'
         sw = 'const CACHE = "kaptia-pages-v21"; const NAVIGATION_TIMEOUT_MS = 8000;'
         catalog = '<title>Supported model catalog</title><p>AutoModelForCausalLM tokenizer.json</p>'
-        manifest = json.dumps({"name": "kaptiaLab"})
+        manifest = json.dumps({"name": "kaptiaLab", "icons": [{"src": "./icons/kaptia-192.png", "sizes": "192x192"}, {"src": "./icons/kaptia-512.png", "sizes": "512x512"}]})
         installer = b"MZ" + (b"0" * 2048)
         releases = json.dumps({
             "releases": [{"tag_name": "v9.0.0"}],
