@@ -30,6 +30,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -107,9 +108,30 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: "_site"
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Wait for Pages artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100")"
+            count="$(jq --arg name "$PAGES_ARTIFACT_NAME" '[.artifacts[] | select(.name == $name and .expired == false)] | length' <<< "$artifacts")"
+            if [[ "$count" -eq 1 ]]; then
+              echo "Pages artifact metadata is available: $PAGES_ARTIFACT_NAME"
+              exit 0
+            fi
+            echo "Waiting for Pages artifact metadata (attempt $attempt/12; found $count)."
+            sleep 5
+          done
+          echo "Pages artifact did not become visible to the Actions API." >&2
+          exit 1
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Verify the published site and critical assets
         env:
           PAGE_URL: https://argusocean-wq.github.io/kaptiaLab-site/
