@@ -20,7 +20,7 @@ def _check(checks: list[dict[str, str]], key: str, label: str,
     checks.append({"id": key, "label": label, "status": status, "detail": detail})
 
 
-def run_diagnostics(model_id: str = "Qwen/Qwen3-8B",
+def run_diagnostics(model_id: str = "",
                     quantization: str = "4bit",
                     cache_dir: str | None = None) -> dict[str, Any]:
     """Inspect the current Windows/Python/CUDA stack before downloading model weights."""
