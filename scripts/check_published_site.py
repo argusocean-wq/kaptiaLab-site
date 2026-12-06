@@ -58,6 +58,9 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
         "model_catalog": (base + "models.html", "text/html"),
         "service_worker": (base + "sw.js", "javascript"),
         "manifest": (base + "manifest.webmanifest", "json"),
+        "favicon": (base + "favicon.png", "image"),
+        "pwa_icon_192": (base + "icons/kaptia-192.png", "image"),
+        "pwa_icon_512": (base + "icons/kaptia-512.png", "image"),
         "releases": (base + "releases.json", "json"),
         "installer": (base + "downloads/Kaptia-Setup.exe", "binary"),
     }
@@ -73,7 +76,9 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
                 raise RuntimeError("部署後 HTML 缺少五語言 Setup 選擇器或下載檢查視窗")
             if "html" not in html_type.lower():
                 raise RuntimeError(f"HTML Content-Type 不符合預期：{html_type}")
-            results["html"] = "200 + expected shell markers"
+            if 'href="./favicon.png"' not in html_text:
+                raise RuntimeError("部署後 HTML 缺少品牌 favicon 連結")
+            results["html"] = "200 + expected shell markers and favicon reference"
 
             catalog_bytes, catalog_type = _fetch(checks["model_catalog"][0], host)
             catalog_text = catalog_bytes.decode("utf-8", errors="replace")
@@ -97,7 +102,16 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
                 raise RuntimeError("Web manifest JSON 格式或產品名稱不符預期")
             if "json" not in manifest_type.lower() and "manifest" not in manifest_type.lower() and "text/plain" not in manifest_type.lower():
                 raise RuntimeError(f"Manifest Content-Type 不符合預期：{manifest_type}")
-            results["manifest"] = "200 + valid JSON/name"
+            icons = manifest.get("icons")
+            if not isinstance(icons, list) or not any(item.get("src") == "./icons/kaptia-192.png" and item.get("sizes") == "192x192" for item in icons if isinstance(item, dict)) or not any(item.get("src") == "./icons/kaptia-512.png" and item.get("sizes") == "512x512" for item in icons if isinstance(item, dict)):
+                raise RuntimeError("Web manifest 缺少正確的 192/512 Kaptia 品牌圖標")
+            results["manifest"] = "200 + valid JSON/name and 192/512 brand icons"
+
+            for key in ("favicon", "pwa_icon_192", "pwa_icon_512"):
+                image_bytes, image_type = _fetch(checks[key][0], host)
+                if not image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n") or "image/png" not in image_type.lower():
+                    raise RuntimeError(f"品牌圖標不是有效 PNG 或 Content-Type 錯誤：{key} / {image_type}")
+                results[key] = f"200 + valid PNG ({len(image_bytes)} bytes)"
 
             release_bytes, release_type = _fetch(checks["releases"][0], host)
             release_data = json.loads(release_bytes.decode("utf-8"))
