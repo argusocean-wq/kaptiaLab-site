@@ -48,6 +48,7 @@ class PagesFrontendTests(unittest.TestCase):
         cls.pages_workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
         cls.installer_workflow = (ROOT / ".github/workflows/build-windows-installer.yml").read_text(encoding="utf-8")
         cls.release_notes = (ROOT / "app/RELEASE_NOTES.md").read_text(encoding="utf-8")
+        cls.manifest = (ROOT / "manifest.webmanifest").read_text(encoding="utf-8")
         cls.sw = SW_PATH.read_text(encoding="utf-8")
         cls.parser = PageParser()
         cls.parser.feed(cls.html)
@@ -62,6 +63,22 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertNotIn("Free、Pro、Ultra", self.html)
         self.assertGreaterEqual(len(self.parser.inline_scripts), 3)
 
+    def test_white_k_logo_is_configured_for_site_and_pwa(self) -> None:
+        self.assertIn('rel="icon" type="image/png" sizes="64x64" href="./favicon.png"', self.html)
+        self.assertIn('rel="apple-touch-icon" sizes="192x192" href="./icons/kaptia-192.png"', self.html)
+        self.assertIn('"src": "./icons/kaptia-192.png"', self.manifest)
+        self.assertIn('"sizes": "192x192"', self.manifest)
+        self.assertIn('"src": "./icons/kaptia-512.png"', self.manifest)
+        self.assertIn('"sizes": "512x512"', self.manifest)
+        self.assertIn('"favicon.png"', self.sw)
+        self.assertIn('"./icons/kaptia-192.png"', self.sw)
+        self.assertIn('"./icons/kaptia-512.png"', self.sw)
+        self.assertIn('"favicon.png"', self.pages_workflow)
+        self.assertIn('"icons/**"', self.pages_workflow)
+        self.assertTrue((ROOT / "favicon.png").is_file())
+        self.assertTrue((ROOT / "icons/kaptia-192.png").is_file())
+        self.assertTrue((ROOT / "icons/kaptia-512.png").is_file())
+
     def test_ecosystem_button_opens_supported_model_catalog(self) -> None:
         self.assertIn('href="./models.html"', self.html)
         self.assertIn('catalogLink.href="./models.html?lang="+encodeURIComponent(lang)', self.html)
@@ -75,7 +92,8 @@ class PagesFrontendTests(unittest.TestCase):
 
     def test_model_catalog_is_staged_and_smoke_checked(self) -> None:
         self.assertIn('"models.html"', self.pages_workflow)
-        self.assertIn("cp index.html models.html manifest.webmanifest sw.js .nojekyll _site/", self.pages_workflow)
+        self.assertIn("cp index.html models.html manifest.webmanifest sw.js favicon.png .nojekyll _site/", self.pages_workflow)
+        self.assertIn("cp icons/kaptia-192.png icons/kaptia-512.png _site/icons/", self.pages_workflow)
         self.assertIn('"model_catalog": (base + "models.html", "text/html")', (ROOT / "scripts/check_published_site.py").read_text(encoding="utf-8"))
 
     def test_installer_release_uses_detailed_release_notes(self) -> None:
@@ -160,7 +178,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("new AbortController()", self.sw)
         self.assertIn("if (response.status >= 500)", self.sw)
         self.assertIn("A storage/quota failure must not discard a good network response", self.sw)
-        self.assertIn("const CACHE = \"kaptia-pages-v20\"", self.sw)
+        self.assertIn("const CACHE = \"kaptia-pages-v21\"", self.sw)
 
 
     def test_local_multimodal_ecosystem_has_complete_locale_copy(self) -> None:
