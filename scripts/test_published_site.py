@@ -47,10 +47,10 @@ class PublishedSiteTests(unittest.TestCase):
 
     def test_valid_published_assets_pass(self):
         base = "https://example.github.io/kaptia/"
-        html = '<title>kaptiaLab</title><div id="releaseList"></div><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select>'
-        sw = 'const CACHE = "kaptia-pages-v20"; const NAVIGATION_TIMEOUT_MS = 8000;'
+        html = '<title>kaptiaLab</title><link rel="icon" href="./favicon.png"><div id="releaseList"></div><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select>'
+        sw = 'const CACHE = "kaptia-pages-v21"; const NAVIGATION_TIMEOUT_MS = 8000;'
         catalog = '<title>Supported model catalog</title><p>AutoModelForCausalLM tokenizer.json</p>'
-        manifest = json.dumps({"name": "kaptiaLab"})
+        manifest = json.dumps({"name": "kaptiaLab", "icons": [{"src": "./icons/kaptia-192.png", "sizes": "192x192"}, {"src": "./icons/kaptia-512.png", "sizes": "512x512"}]})
         installer = b"MZ" + (b"0" * 2048)
         releases = json.dumps({
             "releases": [{"tag_name": "v9.0.0"}],
@@ -66,19 +66,22 @@ class PublishedSiteTests(unittest.TestCase):
             FakeResponse(catalog, base + "models.html", "text/html"),
             FakeResponse(sw, base + "sw.js", "text/javascript"),
             FakeResponse(manifest, base + "manifest.webmanifest", "application/manifest+json"),
+            FakeResponse(b"\\x89PNG\\r\\n\\x1a\\n" + b"favicon", base + "favicon.png", "image/png"),
+            FakeResponse(b"\\x89PNG\\r\\n\\x1a\\n" + b"icon192", base + "icons/kaptia-192.png", "image/png"),
+            FakeResponse(b"\\x89PNG\\r\\n\\x1a\\n" + b"icon512", base + "icons/kaptia-512.png", "image/png"),
             FakeResponse(releases, base + "releases.json", "application/json"),
             FakeResponse(installer, base + "downloads/Kaptia-Setup.exe", "application/octet-stream"),
         ]
         with patch.object(checker, "urlopen", side_effect=responses):
             result = verify_deployed_site(base)
-        self.assertEqual(set(result), {"html", "model_catalog", "service_worker", "manifest", "releases", "installer"})
+        self.assertEqual(set(result), {"html", "model_catalog", "service_worker", "manifest", "favicon", "pwa_icon_192", "pwa_icon_512", "releases", "installer"})
         self.assertIn("Windows PE file present", result["installer"])
         self.assertNotIn("SHA-256", result["installer"])
 
     def test_installer_version_mismatch_fails_closed(self):
         base = "https://example.github.io/kaptia/"
         html = '<title>kaptiaLab</title><div id="releaseList"></div><button data-setup-open></button><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select>'
-        sw = 'const CACHE = "kaptia-pages-v20"; const NAVIGATION_TIMEOUT_MS = 8000;'
+        sw = 'const CACHE = "kaptia-pages-v21"; const NAVIGATION_TIMEOUT_MS = 8000;'
         catalog = '<title>Supported model catalog</title><p>AutoModelForCausalLM tokenizer.json</p>'
         manifest = json.dumps({"name": "kaptiaLab"})
         installer = b"MZ" + (b"0" * 2048)
@@ -95,6 +98,9 @@ class PublishedSiteTests(unittest.TestCase):
             base + "models.html": (catalog, "text/html"),
             base + "sw.js": (sw, "text/javascript"),
             base + "manifest.webmanifest": (manifest, "application/manifest+json"),
+            base + "favicon.png": (b"\\x89PNG\\r\\n\\x1a\\n" + b"favicon", "image/png"),
+            base + "icons/kaptia-192.png": (b"\\x89PNG\\r\\n\\x1a\\n" + b"icon192", "image/png"),
+            base + "icons/kaptia-512.png": (b"\\x89PNG\\r\\n\\x1a\\n" + b"icon512", "image/png"),
             base + "releases.json": (releases, "application/json"),
             base + "downloads/Kaptia-Setup.exe": (installer, "application/octet-stream"),
         }
