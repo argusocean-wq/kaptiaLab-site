@@ -9,6 +9,8 @@ if str(REPO_ROOT) not in sys.path:sys.path.insert(0,str(REPO_ROOT))
 HTML_PATH=Path(getattr(sys,"_MEIPASS",REPO_ROOT))/"ui"/"web"/"installer.html"
 from installer.hardware_profile import detect_hardware
 from scripts.kaptia_locale import get_language, set_language
+from installer.windows_dependencies import ensure_webview2_runtime, probe_missing_python_distributions
+from scripts.kaptia_runtime_config import clear_legacy_model_default
 try:
  from installer.build_info import BUILD_NUMBER, BUILD_TAG, SOURCE_COMMIT, SOURCE_SHA256
 except ImportError:
@@ -254,6 +256,20 @@ class InstallerAPI:
   for line in p.stdout:self._js({"log":line.rstrip()})
   code=p.wait()
   if code:raise RuntimeError(f"{label} 失敗（exit code {code}）")
+ def _ensure_python_dependencies(self,python_executable,app):
+  missing=probe_missing_python_distributions(python_executable,app)
+  if missing:
+   self._update("偵測到缺少的執行依賴，正在自動補裝…",phase="DEPENDENCIES",progress=43)
+   self._run([str(python_executable),"-m","pip","install",*missing],app,"DEPENDENCIES","自動補裝缺少的 Python 依賴")
+   missing=probe_missing_python_distributions(python_executable,app)
+   if missing:raise RuntimeError("依賴補裝後仍有缺少的模組："+", ".join(missing))
+   self._js({"log":"缺少的 Python 依賴已自動補裝並重新檢查。"})
+  smoke="import torch, transformers, accelerate, safetensors, bitsandbytes, webview, clr, winotify, pywinauto; print('Kaptia runtime imports: PASS')"
+  result=subprocess.run([str(python_executable),"-c",smoke],cwd=str(app),capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=180,check=False,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+  if result.returncode:
+   detail=(result.stderr or result.stdout or "").strip()[-2500:]
+   raise RuntimeError("必要依賴已安裝，但執行時載入檢查失敗；請檢查 Python/.NET/CUDA 相容性："+detail)
+  self._run([str(python_executable),"-m","pip","check"],app,"DEPENDENCIES","驗證 Python 依賴版本一致性")
  def _install(self):
   try:
    ROOT.mkdir(parents=True,exist_ok=True);self._update("正在驗證核心套件…",phase="VERIFY",progress=3)
@@ -270,17 +286,35 @@ class InstallerAPI:
    self._update("正在安裝本機執行環境…",phase="DEPENDENCIES",progress=18)
    self._run([str(vp),"-m","pip","install","--upgrade","pip"],app,"DEPENDENCIES","更新 pip")
    self._run([str(vp),"-m","pip","install","-r",str(app/"requirements.txt")],app,"DEPENDENCIES","安裝 AI 助手執行環境")
+   self._ensure_python_dependencies(vp,app)
+   self._update("正在檢查 Microsoft Edge WebView2…",phase="WEBVIEW2",progress=50)
+   webview_version=ensure_webview2_runtime(app/"installer"/"assets"/"MicrosoftEdgeWebview2Setup.exe")
+   self._js({"log":"Microsoft Edge WebView2 Runtime 已就緒："+webview_version})
    self._update("正在分析硬體…",phase="HARDWARE",progress=55)
    self.hardware=self.hardware or detect_hardware()
    (ROOT/"hardware-report.json").write_text(json.dumps(self.hardware.to_dict(),ensure_ascii=False,indent=2),encoding="utf-8")
    settings=ROOT/"settings.json"
-   if not settings.exists():
-    settings.write_text(json.dumps({"model_id":"Qwen/Qwen3-8B","quantization":"4bit","auto_updates":True},ensure_ascii=False,indent=2),encoding="utf-8")
+   try:
+    settings_data=json.loads(settings.read_text(encoding="utf-8")) if settings.exists() else {}
+    if not isinstance(settings_data,dict):settings_data={}
+   except (OSError,ValueError) as exc:
+    raise RuntimeError("既有 Kaptia 設定檔無法讀取，為避免覆寫使用者設定已停止安裝。") from exc
+   if clear_legacy_model_default(settings_data):
+    self._js({"log":"已移除舊版隱含 Qwen3-8B 預設；保留其他使用者設定。"})
+   settings_data.setdefault("model_id","")
+   settings_data.setdefault("quantization","4bit")
+   settings_data.setdefault("auto_updates",True)
+   settings_tmp=settings.with_suffix(".tmp")
+   settings_tmp.write_text(json.dumps(settings_data,ensure_ascii=False,indent=2),encoding="utf-8")
+   settings_tmp.replace(settings)
    from datetime import datetime
    (ROOT/"version.json").write_text(json.dumps({"build_number":core_manifest["build_number"],"build_tag":core_manifest["tag"],"source_commit":core_manifest["source_commit"],"installed_at":datetime.now().astimezone().isoformat()},ensure_ascii=False,indent=2),encoding="utf-8")
    try:subprocess.run([str(vp),str(app/"scripts"/"kaptia_context_menu.py"),"--install-menu"],cwd=app,capture_output=True,text=True,timeout=20)
    except Exception as e:self._js({"log":"右鍵選單註冊未完成："+str(e)})
-   env=os.environ.copy();env.pop("KAPTIA_SCRATCH_CHECKPOINT",None);env.update({"HF_HOME":str(ROOT/"model-cache"),"KAPTIA_LANG":self.language,"KAPTIA_MODEL_ID":"Qwen/Qwen3-8B","KAPTIA_QUANTIZATION":"4bit","KAPTIA_PROVIDER":"local"})
+   env=os.environ.copy();env.pop("KAPTIA_SCRATCH_CHECKPOINT",None);env.pop("KAPTIA_MODEL_ID",None)
+   env.update({"HF_HOME":str(ROOT/"model-cache"),"KAPTIA_LANG":self.language,"KAPTIA_QUANTIZATION":str(settings_data.get("quantization","4bit")),"KAPTIA_PROVIDER":"local"})
+   configured_model=str(settings_data.get("model_id") or "").strip()
+   if configured_model:env["KAPTIA_MODEL_ID"]=configured_model
    # Create branded Desktop and Start Menu shortcuts from the installed icon asset.
    try:
     icon_path=app/"installer"/"assets"/"kaptialab.ico"
@@ -302,12 +336,23 @@ class InstallerAPI:
      subprocess.run(["schtasks.exe","/Delete","/TN","KaptiaLabUpdateCheck","/F"],capture_output=True,text=True,timeout=30)
      self._js({"log":"使用者已關閉自動更新，不建立背景排程。"})
    except Exception as e:self._js({"log":"自動更新排程設定未完成："+str(e)})
-   self._update("安裝完成",detail="Kaptia 已安裝。首次對話時會下載並載入 Qwen3-8B 模型，過程不會執行模型訓練。",phase="COMPLETE",progress=100,busy=False,done="安裝完成")
+   self._update("安裝完成",detail="Kaptia 已安裝。預設不會下載任何模型；請先在「設定 → 本機模型」指定模型，之後首次送出對話時才會載入或下載該模型。",phase="COMPLETE",progress=100,busy=False,done="安裝完成")
    gui=vp.with_name("pythonw.exe");gui=gui if gui.exists() else vp
    subprocess.Popen([str(gui),str(app/"scripts"/"kaptia_webview.py")],cwd=app,env=env,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
   except Exception as e:self._update("安裝失敗",detail=f"{type(e).__name__}: {e}",phase="ERROR",busy=False,log=f"{type(e).__name__}: {e}",done="安裝失敗；請檢查錯誤日誌")
   finally:
    with self.lock:self.busy=False
 def main():
- api=InstallerAPI();webview.create_window("Kaptia Setup",str(HTML_PATH),js_api=api,width=960,height=720,min_size=(760,600),background_color="#1b1d1e");webview.start(debug=False)
+ if os.name=="nt":
+  try:
+   ensure_webview2_runtime(REPO_ROOT/"installer"/"assets"/"MicrosoftEdgeWebview2Setup.exe")
+  except Exception as exc:
+   message=f"Kaptia 無法準備 Microsoft Edge WebView2 Runtime。\n\n{type(exc).__name__}: {exc}\n\n請確認網路連線及 Windows 更新服務後重新執行 Setup。"
+   try:ctypes.windll.user32.MessageBoxW(0,message,"Kaptia Setup - 必要元件安裝失敗",0x10)
+   except Exception:pass
+   raise
+ api=InstallerAPI()
+ webview.create_window("Kaptia Setup",str(HTML_PATH),js_api=api,width=960,height=720,min_size=(760,600),background_color="#1b1d1e")
+ if os.name=="nt":webview.start(debug=False,gui="edgechromium")
+ else:webview.start(debug=False)
 if __name__=="__main__":main()

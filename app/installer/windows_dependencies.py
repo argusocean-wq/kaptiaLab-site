@@ -1,0 +1,253 @@
+"""Windows runtime prerequisite checks for Kaptia.
+
+Kaptia's desktop UI requires the Chromium WebView2 renderer.  PyWebView can
+otherwise fall back to legacy MSHTML, which does not support the CSS layout
+features used by the desktop UI.  This module installs WebView2 only when it
+is genuinely missing and verifies Microsoft's Authenticode signature first.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+import urllib.request
+from pathlib import Path
+from typing import Iterable
+
+WEBVIEW2_CLIENT_GUID = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+WEBVIEW2_BOOTSTRAPPER_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+MAX_BOOTSTRAPPER_BYTES = 25 * 1024 * 1024
+RUNTIME_TIMEOUT_SECONDS = 900
+
+# Distribution names mirror app/requirements.txt, including Windows-only
+# packages.  Missing imports are installed individually after the main
+# requirements pass, then imports are smoke-tested again.
+REQUIRED_RUNTIME_MODULES = {
+    "torch": "torch>=2.4.0",
+    "transformers": "transformers>=4.51.0",
+    "accelerate": "accelerate>=1.2.0",
+    "safetensors": "safetensors>=0.4.5",
+    "bitsandbytes": "bitsandbytes>=0.46.0",
+    "webview": "pywebview>=5.3,<7",
+    "clr": "pythonnet>=3.0.3",
+    "winotify": "winotify>=1.1.0",
+    "pywinauto": "pywinauto>=0.6.9,<0.7",
+}
+
+
+def parse_webview2_version(value: object) -> tuple[int, int, int, int] | None:
+    """Parse a WebView2 registry version; reject absent/zero/invalid values."""
+    if not isinstance(value, str):
+        return None
+    pieces = value.strip().split(".")
+    if len(pieces) != 4 or any(not part.isdigit() for part in pieces):
+        return None
+    version = tuple(int(part) for part in pieces)
+    if version == (0, 0, 0, 0):
+        return None
+    return version  # type: ignore[return-value]
+
+
+def _version_text(version: tuple[int, int, int, int]) -> str:
+    return ".".join(str(part) for part in version)
+
+
+def get_webview2_runtime_version() -> str | None:
+    """Return the installed Evergreen Runtime version from Microsoft's pv key."""
+    if os.name != "nt":
+        return None
+    import winreg  # Windows-only; keep the module importable in CI on Linux.
+
+    paths = (
+        (winreg.HKEY_LOCAL_MACHINE,
+         r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients" + "\\" + WEBVIEW2_CLIENT_GUID),
+        (winreg.HKEY_LOCAL_MACHINE,
+         r"SOFTWARE\Microsoft\EdgeUpdate\Clients" + "\\" + WEBVIEW2_CLIENT_GUID),
+        (winreg.HKEY_CURRENT_USER,
+         r"Software\Microsoft\EdgeUpdate\Clients" + "\\" + WEBVIEW2_CLIENT_GUID),
+    )
+    for hive, subkey in paths:
+        try:
+            with winreg.OpenKey(hive, subkey, 0, winreg.KEY_READ) as key:
+                value, _ = winreg.QueryValueEx(key, "pv")
+        except OSError:
+            continue
+        version = parse_webview2_version(value)
+        if version:
+            return _version_text(version)
+    return None
+
+
+def required_missing_distributions(available_modules: Iterable[str]) -> list[str]:
+    """Return pip requirements for runtime modules absent from the probe."""
+    available = set(available_modules)
+    return [
+        requirement
+        for module, requirement in REQUIRED_RUNTIME_MODULES.items()
+        if module not in available
+    ]
+
+
+def probe_missing_python_distributions(
+    python_executable: str | Path, app_root: str | Path
+) -> list[str]:
+    """Probe import specs in the installed virtual environment."""
+    script = (
+        "import importlib.util, json\n"
+        f"required = {json.dumps(list(REQUIRED_RUNTIME_MODULES))}\n"
+        "available = []\n"
+        "for name in required:\n"
+        "    try:\n"
+        "        if importlib.util.find_spec(name) is not None:\n"
+        "            available.append(name)\n"
+        "    except (ImportError, ValueError):\n"
+        "        pass\n"
+        "print(json.dumps(available))\n"
+    )
+    result = subprocess.run(
+        [str(python_executable), "-c", script],
+        cwd=str(app_root),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=90,
+        check=False,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            "無法檢查 Python 依賴：" + (result.stderr or result.stdout)[-2000:]
+        )
+    try:
+        available = json.loads(result.stdout.strip().splitlines()[-1])
+    except (json.JSONDecodeError, IndexError) as exc:
+        raise RuntimeError("Python 依賴探測器回傳格式無效。") from exc
+    if not isinstance(available, list):
+        raise RuntimeError("Python 依賴探測結果不是清單。")
+    return required_missing_distributions(available)
+
+
+def _powershell_executable() -> str:
+    import shutil
+
+    executable = shutil.which("powershell.exe") or shutil.which("powershell")
+    if not executable:
+        raise RuntimeError("找不到 Windows PowerShell，無法驗證 WebView2 安裝程式簽章。")
+    return executable
+
+
+def verify_microsoft_authenticode_signature(executable: str | Path) -> str:
+    """Require a valid Authenticode signature issued to Microsoft Corporation."""
+    path = str(Path(executable).resolve())
+    escaped = path.replace("'", "''")
+    script = (
+        "$sig = Get-AuthenticodeSignature -LiteralPath '" + escaped + "'; "
+        "if ($sig.Status -ne 'Valid') { exit 10 }; "
+        "if ($sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { exit 11 }; "
+        "Write-Output $sig.SignerCertificate.Subject"
+    )
+    result = subprocess.run(
+        [_powershell_executable(), "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=30,
+        check=False,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            "WebView2 安裝檔的 Microsoft 數位簽章驗證失敗："
+            + (result.stderr or result.stdout or f"exit code {result.returncode}")[-1200:]
+        )
+    return result.stdout.strip()
+
+
+def download_webview2_bootstrapper(destination: str | Path) -> Path:
+    """Download Microsoft's official Evergreen bootstrapper over verified HTTPS."""
+    path = Path(destination)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".part")
+    request = urllib.request.Request(
+        WEBVIEW2_BOOTSTRAPPER_URL,
+        headers={"User-Agent": "Kaptia-WebView2-Prerequisite/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            declared = int(response.headers.get("Content-Length", "0") or 0)
+            if declared > MAX_BOOTSTRAPPER_BYTES:
+                raise RuntimeError("WebView2 Bootstrapper 大小超出安全上限。")
+            total = 0
+            with temporary.open("wb") as output:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_BOOTSTRAPPER_BYTES:
+                        raise RuntimeError("WebView2 Bootstrapper 下載超出安全上限。")
+                    output.write(chunk)
+                output.flush()
+                os.fsync(output.fileno())
+        if total < 512 * 1024:
+            raise RuntimeError("WebView2 Bootstrapper 檔案過小或下載不完整。")
+        with temporary.open("rb") as source:
+            if source.read(2) != b"MZ":
+                raise RuntimeError("下載內容不是 Windows 執行檔。")
+        temporary.replace(path)
+        return path
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+def ensure_webview2_runtime(
+    bootstrapper_path: str | Path | None = None,
+) -> str:
+    """Ensure Evergreen WebView2 is installed before opening a Kaptia window."""
+    if os.name != "nt":
+        return "not-applicable"
+    installed = get_webview2_runtime_version()
+    if installed:
+        return installed
+
+    candidate = Path(bootstrapper_path) if bootstrapper_path else None
+    if candidate is None or not candidate.is_file():
+        candidate = (
+            Path(tempfile.gettempdir())
+            / "Kaptia"
+            / "dependencies"
+            / "MicrosoftEdgeWebview2Setup.exe"
+        )
+        download_webview2_bootstrapper(candidate)
+
+    with candidate.open("rb") as source:
+        if source.read(2) != b"MZ":
+            raise RuntimeError("內嵌 WebView2 Bootstrapper 不是有效的 Windows 執行檔。")
+    verify_microsoft_authenticode_signature(candidate)
+
+    try:
+        result = subprocess.run(
+            [str(candidate), "/silent", "/install"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=RUNTIME_TIMEOUT_SECONDS,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Microsoft WebView2 Runtime 安裝逾時（15 分鐘）。") from exc
+
+    installed = get_webview2_runtime_version()
+    if result.returncode not in (0, 3010) or not installed:
+        detail = (result.stderr or result.stdout or "").strip()[-1800:]
+        raise RuntimeError(
+            "Microsoft WebView2 Runtime 安裝後仍未通過註冊表驗證。"
+            f"安裝程式 exit code={result.returncode}；{detail}"
+        )
+    return installed

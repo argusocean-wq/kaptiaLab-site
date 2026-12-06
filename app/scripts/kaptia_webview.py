@@ -13,6 +13,7 @@ try:
     from kaptia_calendar import CalendarStore, default_calendar_path
     from kaptia_personal_memory import memory_status, load_recent_messages, append_exchange, list_conversation_archives, read_conversation_archive, search_conversation_archives, restore_conversation_archive
     from installer.hardware_profile import detect_hardware
+    from installer.windows_dependencies import ensure_webview2_runtime
     from kaptia_diagnostics import run_diagnostics
     from kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
     from kaptia_memory_store import MemoryStore, default_memory_db_path
@@ -23,6 +24,7 @@ except ImportError:
     from scripts.kaptia_calendar import CalendarStore, default_calendar_path
     from scripts.kaptia_personal_memory import memory_status, load_recent_messages, append_exchange, list_conversation_archives, read_conversation_archive, search_conversation_archives, restore_conversation_archive
     from installer.hardware_profile import detect_hardware
+    from installer.windows_dependencies import ensure_webview2_runtime
     from scripts.kaptia_diagnostics import run_diagnostics
     from scripts.kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
@@ -79,7 +81,7 @@ class Bridge:
 
     def get_status(self):
         settings=_read_settings()
-        model=settings.get("model_id") or os.environ.get("KAPTIA_MODEL_ID","")
+        model=str(settings.get("model_id") or "").strip()
         quant=settings.get("quantization") or os.environ.get("KAPTIA_QUANTIZATION","4bit")
         try:
             hw=detect_hardware()
@@ -105,7 +107,7 @@ class Bridge:
 
     def diagnostics(self):
         settings = _read_settings()
-        model_id = resolve_model_id(settings.get("model_id"), os.environ.get("KAPTIA_MODEL_ID"))
+        model_id = resolve_model_id(settings.get("model_id"), None)
         quantization = settings.get("quantization", "4bit")
         cache_dir = str(ROOT / "model-cache")
         return run_diagnostics(model_id=model_id, quantization=quantization, cache_dir=cache_dir)
@@ -616,6 +618,11 @@ class Bridge:
         text=str(user_text).strip()
         if not text:return {"ok":False,"error":"訊息不可為空"}
         if len(text)>12000:return {"ok":False,"error":"輸入超過 12,000 字元上限"}
+        if self.generator is None:
+            try:
+                resolve_model_id(_read_settings().get("model_id"), None)
+            except RuntimeError as exc:
+                return {"ok":False,"error":str(exc)}
         with self.chat_lock:
             if self.chat_busy:return {"ok":False,"error":"Kaptia 正在回應上一則訊息"}
             self.chat_busy=True
@@ -628,7 +635,7 @@ class Bridge:
                     os.environ.pop("KAPTIA_SCRATCH_CHECKPOINT",None)
                     os.environ.setdefault("HF_HOME",str(ROOT/"model-cache"))
                     os.environ["KAPTIA_PROVIDER"]="local"
-                    os.environ["KAPTIA_MODEL_ID"]=resolve_model_id(settings.get("model_id"), os.environ.get("KAPTIA_MODEL_ID"))
+                    os.environ["KAPTIA_MODEL_ID"]=resolve_model_id(settings.get("model_id"), None)
                     os.environ["KAPTIA_QUANTIZATION"]=settings.get("quantization","4bit")
                     preflight = self.diagnostics()
                     if not preflight.get("ok"):
@@ -767,6 +774,17 @@ class Bridge:
         return True
 
 def main():
+    if os.name == "nt":
+        try:
+            ensure_webview2_runtime(APP_DIR/"installer"/"assets"/"MicrosoftEdgeWebview2Setup.exe")
+        except Exception as exc:
+            message=f"Kaptia 無法準備 Microsoft Edge WebView2 Runtime。\\n\\n{type(exc).__name__}: {exc}\\n\\n請確認網路連線後重新啟動 Kaptia。"
+            try:
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(0,message,"Kaptia - 必要元件安裝失敗",0x10)
+            except Exception:
+                pass
+            raise
     api=Bridge()
     ui_path=APP_DIR/"ui"/"web"/"index.html"
     window=webview.create_window("Kaptia · Personal Assistant",str(ui_path),js_api=api,width=1440,height=900,min_size=(1050,680),background_color="#1b1d1e")
@@ -777,7 +795,9 @@ def main():
             window.events.shown += lambda: apply_windows_window_icon(window,icon_path)
         except Exception:
             pass
-    webview.start(debug=False)
+        webview.start(debug=False,gui="edgechromium")
+    else:
+        webview.start(debug=False)
 
 if __name__=="__main__":
     main()
