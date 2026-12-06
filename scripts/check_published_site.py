@@ -55,6 +55,7 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
     base, host = _normalise_base(raw_url)
     checks = {
         "html": (base, "text/html"),
+        "model_catalog": (base + "models.html", "text/html"),
         "service_worker": (base + "sw.js", "javascript"),
         "manifest": (base + "manifest.webmanifest", "json"),
         "releases": (base + "releases.json", "json"),
@@ -74,9 +75,17 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
                 raise RuntimeError(f"HTML Content-Type 不符合預期：{html_type}")
             results["html"] = "200 + expected shell markers"
 
+            catalog_bytes, catalog_type = _fetch(checks["model_catalog"][0], host)
+            catalog_text = catalog_bytes.decode("utf-8", errors="replace")
+            if "Supported model catalog" not in catalog_text or "AutoModelForCausalLM" not in catalog_text or "tokenizer.json" not in catalog_text:
+                raise RuntimeError("Published model catalog is missing verified runtime/artifact compatibility markers")
+            if "html" not in catalog_type.lower():
+                raise RuntimeError(f"Model catalog Content-Type does not match HTML: {catalog_type}")
+            results["model_catalog"] = "200 + supported runtime and artifact compatibility markers"
+
             sw_bytes, sw_type = _fetch(checks["service_worker"][0], host)
             sw_text = sw_bytes.decode("utf-8", errors="replace")
-            if "kaptia-pages-v19" not in sw_text or "NAVIGATION_TIMEOUT_MS" not in sw_text:
+            if "kaptia-pages-v20" not in sw_text or "NAVIGATION_TIMEOUT_MS" not in sw_text:
                 raise RuntimeError("Service Worker 版本或逾時保護標記不符預期")
             if "javascript" not in sw_type.lower() and "ecmascript" not in sw_type.lower() and "text/plain" not in sw_type.lower():
                 raise RuntimeError(f"Service Worker Content-Type 不符合預期：{sw_type}")

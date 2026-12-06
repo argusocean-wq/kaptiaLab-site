@@ -48,7 +48,8 @@ class PublishedSiteTests(unittest.TestCase):
     def test_valid_published_assets_pass(self):
         base = "https://example.github.io/kaptia/"
         html = '<title>kaptiaLab</title><div id="releaseList"></div><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select>'
-        sw = 'const CACHE = "kaptia-pages-v19"; const NAVIGATION_TIMEOUT_MS = 8000;'
+        sw = 'const CACHE = "kaptia-pages-v20"; const NAVIGATION_TIMEOUT_MS = 8000;'
+        catalog = '<title>Supported model catalog</title><p>AutoModelForCausalLM tokenizer.json</p>'
         manifest = json.dumps({"name": "kaptiaLab"})
         installer = b"MZ" + (b"0" * 2048)
         releases = json.dumps({
@@ -62,6 +63,7 @@ class PublishedSiteTests(unittest.TestCase):
         })
         responses = [
             FakeResponse(html, base, "text/html"),
+            FakeResponse(catalog, base + "models.html", "text/html"),
             FakeResponse(sw, base + "sw.js", "text/javascript"),
             FakeResponse(manifest, base + "manifest.webmanifest", "application/manifest+json"),
             FakeResponse(releases, base + "releases.json", "application/json"),
@@ -69,14 +71,15 @@ class PublishedSiteTests(unittest.TestCase):
         ]
         with patch.object(checker, "urlopen", side_effect=responses):
             result = verify_deployed_site(base)
-        self.assertEqual(set(result), {"html", "service_worker", "manifest", "releases", "installer"})
+        self.assertEqual(set(result), {"html", "model_catalog", "service_worker", "manifest", "releases", "installer"})
         self.assertIn("Windows PE file present", result["installer"])
         self.assertNotIn("SHA-256", result["installer"])
 
     def test_installer_version_mismatch_fails_closed(self):
         base = "https://example.github.io/kaptia/"
         html = '<title>kaptiaLab</title><div id="releaseList"></div><button data-setup-open></button><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select>'
-        sw = 'const CACHE = "kaptia-pages-v19"; const NAVIGATION_TIMEOUT_MS = 8000;'
+        sw = 'const CACHE = "kaptia-pages-v20"; const NAVIGATION_TIMEOUT_MS = 8000;'
+        catalog = '<title>Supported model catalog</title><p>AutoModelForCausalLM tokenizer.json</p>'
         manifest = json.dumps({"name": "kaptiaLab"})
         installer = b"MZ" + (b"0" * 2048)
         releases = json.dumps({
@@ -89,6 +92,7 @@ class PublishedSiteTests(unittest.TestCase):
         })
         payloads = {
             base: (html, "text/html"),
+            base + "models.html": (catalog, "text/html"),
             base + "sw.js": (sw, "text/javascript"),
             base + "manifest.webmanifest": (manifest, "application/manifest+json"),
             base + "releases.json": (releases, "application/json"),

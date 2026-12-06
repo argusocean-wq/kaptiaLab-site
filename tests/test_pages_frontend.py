@@ -44,6 +44,10 @@ class PagesFrontendTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.html = HTML_PATH.read_text(encoding="utf-8")
+        cls.catalog = (ROOT / "models.html").read_text(encoding="utf-8")
+        cls.pages_workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+        cls.installer_workflow = (ROOT / ".github/workflows/build-windows-installer.yml").read_text(encoding="utf-8")
+        cls.release_notes = (ROOT / "app/RELEASE_NOTES.md").read_text(encoding="utf-8")
         cls.sw = SW_PATH.read_text(encoding="utf-8")
         cls.parser = PageParser()
         cls.parser.feed(cls.html)
@@ -58,10 +62,36 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertNotIn("Free、Pro、Ultra", self.html)
         self.assertGreaterEqual(len(self.parser.inline_scripts), 3)
 
+    def test_ecosystem_button_opens_supported_model_catalog(self) -> None:
+        self.assertIn('href="./models.html"', self.html)
+        self.assertIn('catalogLink.href="./models.html?lang="+encodeURIComponent(lang)', self.html)
+        self.assertIn("AutoModelForCausalLM", self.catalog)
+        self.assertIn("AutoTokenizer", self.catalog)
+        self.assertIn("safetensors", self.catalog)
+        self.assertIn("pytorch_model*.bin", self.catalog)
+        self.assertIn("tokenizer.json", self.catalog)
+        self.assertIn("頁面不會自動下載或安裝模型", self.catalog)
+        self.assertIn("not a guarantee that every Hugging Face model runs on every PC", self.catalog)
+
+    def test_model_catalog_is_staged_and_smoke_checked(self) -> None:
+        self.assertIn('"models.html"', self.pages_workflow)
+        self.assertIn("cp index.html models.html manifest.webmanifest sw.js .nojekyll _site/", self.pages_workflow)
+        self.assertIn('"model_catalog": (base + "models.html", "text/html")', (ROOT / "scripts/check_published_site.py").read_text(encoding="utf-8"))
+
+    def test_installer_release_uses_detailed_release_notes(self) -> None:
+        self.assertIn("body_path: app/RELEASE_NOTES.md", self.installer_workflow)
+        self.assertIn("## Website changes included in this release announcement", self.release_notes)
+        self.assertIn("## Installer and validation", self.release_notes)
+        self.assertIn("no new inference backend", self.release_notes.lower())
+
     def test_inline_javascript_and_service_worker_parse(self) -> None:
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node.js is required by the Pages validation workflow.")
-        sources = [(f"inline-{i}.js", script) for i, script in enumerate(self.parser.inline_scripts)]
+        catalog_parser = PageParser()
+        catalog_parser.feed(self.catalog)
+        catalog_parser.close()
+        sources = [(f"homepage-inline-{i}.js", script) for i, script in enumerate(self.parser.inline_scripts)]
+        sources.extend((f"catalog-inline-{i}.js", script) for i, script in enumerate(catalog_parser.inline_scripts))
         sources.append(("sw.js", self.sw))
         with tempfile.TemporaryDirectory(prefix="kaptia-pages-check-") as temp_dir:
             for filename, source in sources:
@@ -130,7 +160,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("new AbortController()", self.sw)
         self.assertIn("if (response.status >= 500)", self.sw)
         self.assertIn("A storage/quota failure must not discard a good network response", self.sw)
-        self.assertIn("const CACHE = \"kaptia-pages-v19\"", self.sw)
+        self.assertIn("const CACHE = \"kaptia-pages-v20\"", self.sw)
 
 
     def test_local_multimodal_ecosystem_has_complete_locale_copy(self) -> None:

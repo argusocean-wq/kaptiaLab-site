@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="KaptiaLab 已整合的本機模型推論介面、模型格式、權重與 tokenizer 相容性說明。">
+<title>KaptiaLab — 支援模型目錄</title>
+<style>
+:root{color-scheme:light;--fg:#171717;--muted:#737373;--line:#e5e5e5;--panel:#fafafa}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:var(--fg);font:15px/1.7 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",system-ui,sans-serif;letter-spacing:-.012em}
+.wrap{width:min(1040px,calc(100% - 36px));margin:auto}.top{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:18px}.brand{font-weight:750;font-size:17px;letter-spacing:-.05em}.nav{display:flex;gap:20px;align-items:center}.nav a{color:#525252;text-decoration:none;font-size:13px}.nav a:hover{text-decoration:underline;text-underline-offset:4px}
+main{padding:clamp(38px,7vw,76px) 0 60px}.eyebrow{font-size:11px;letter-spacing:.2em;color:var(--muted)}h1{font-size:clamp(32px,5.4vw,56px);line-height:1.12;letter-spacing:-.07em;margin:12px 0 18px;font-weight:740}.lead{max-width:760px;color:#525252;margin:0 0 30px;font-size:16px}.notice{border:1px solid #d4d4d4;border-radius:14px;padding:17px 19px;background:#fafafa;color:#404040;margin:20px 0 32px}.notice strong{display:block;color:#171717;margin-bottom:4px}.section-head{margin:38px 0 16px}.section-head h2{font-size:23px;letter-spacing:-.04em;margin:4px 0}.section-head p{color:var(--muted);margin:0;font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{border:1px solid var(--line);border-radius:16px;padding:20px;background:#fff}.card .label{font-size:10px;letter-spacing:.14em;color:#737373}.card h3{font-size:17px;margin:8px 0 7px}.card p{color:#525252;font-size:13px;margin:0}.pill{display:inline-block;border:1px solid #dedede;background:#fafafa;border-radius:99px;padding:3px 9px;font-size:11px;color:#404040;margin:10px 5px 0 0}.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;margin-top:12px}.table{width:100%;border-collapse:collapse;min-width:560px}.table th,.table td{text-align:left;padding:13px 15px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}.table th{background:#fafafa;font-weight:650}.table tr:last-child td{border-bottom:0}.table td:nth-child(2){color:#525252}.code{font:12px ui-monospace,SFMono-Regular,Consolas,monospace;background:#f5f5f5;border:1px solid #e5e5e5;border-radius:6px;padding:3px 6px;overflow-wrap:anywhere}.footer{border-top:1px solid var(--line);padding:24px 0 36px;color:#737373;font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:650px){.top{height:auto;min-height:64px;padding:12px 0;align-items:flex-start}.nav{gap:12px;flex-wrap:wrap;justify-content:flex-end}.grid{grid-template-columns:1fr}.lead{font-size:15px}.card{padding:17px}}
+</style>
+</head>
+<body>
+<header class="wrap top"><a class="brand" href="./index.html" aria-label="KaptiaLab 首頁">KaptiaLab</a><nav class="nav" aria-label="主要導覽"><a href="./index.html">首頁</a><a href="./index.html#release-announcements">版本更新</a><a href="#catalog">支援模型</a></nav></header>
+<main class="wrap">
+<div class="eyebrow">MODEL ECOSYSTEM / COMPATIBILITY</div>
+<h1>支援模型目錄</h1>
+<p class="lead">此頁列出目前程式碼已整合的模型推論介面與模型檔案相容條件。模型倉庫數量龐大且持續變動，因此不以未經驗證的模型名稱宣稱「全部可用」；能否載入仍取決於模型架構、權重、tokenizer、硬體及執行環境。</p>
+<div class="notice"><strong>支援範圍說明</strong><p id="notice-copy" style="margin:0">目前已接入的文字生成路徑使用 Hugging Face Transformers 的 AutoModelForCausalLM 與 AutoTokenizer。它是架構相容性介面，不代表所有 Hugging Face 模型都能在每台電腦成功執行。頁面不會自動下載或安裝模型。</p></div>
+<section id="catalog">
+<div class="section-head"><div class="eyebrow">CURRENTLY INTEGRATED</div><h2>已整合的模型推論類別</h2><p>以下是以目前程式碼與下載驗證規則為基礎的分類。</p></div>
+<div class="grid">
+<article class="card"><div class="label">01 / TEXT GENERATION</div><h3>Transformers Causal Language Models</h3><p>支援符合 <span class="code">AutoModelForCausalLM</span> 與 tokenizer 載入契約的自回歸文字生成模型。具體架構需通過模型載入與硬體相容性檢查。</p><span class="pill">已整合推論介面</span><span class="pill">逐模型相容性驗證</span></article>
+<article class="card"><div class="label">02 / MODEL SOURCE</div><h3>Hugging Face Repository ID</h3><p>可用模型倉庫識別碼指定來源；下載流程會檢查模型設定、權重分片與 tokenizer 必要檔案。存取受限的倉庫仍需使用者具備權限。</p><span class="pill">Repo ID</span><span class="pill">受權限限制的倉庫不保證可取用</span></article>
+<article class="card"><div class="label">03 / LOCAL MODEL</div><h3>本機模型資料夾</h3><p>可指定本機 snapshot 資料夾。資料夾必須包含有效的 <span class="code">config.json</span>、權重與 tokenizer 檔案，並通過完整性檢查。</p><span class="pill">Local snapshot</span><span class="pill">Offline 可載入已完整快取</span></article>
+<article class="card"><div class="label">04 / QUANTIZATION</div><h3>量化設定</h3><p>目前程式碼接受 <span class="code">4bit</span> 與 <span class="code">none</span> 兩種設定。4-bit 執行還需要相容的 bitsandbytes、PyTorch、CUDA 與 GPU 環境。</p><span class="pill">4-bit</span><span class="pill">非量化</span></article>
+</div>
+<div class="section-head"><div class="eyebrow">ARTIFACT REQUIREMENTS</div><h2>模型檔案格式</h2><p>下載驗證程式會接受下列檔案類型；接受檔案不等同於每種模型架構皆可推論。</p></div>
+<div class="table-wrap"><table class="table"><thead><tr><th>項目</th><th>目前接受的檔案／契約</th><th>驗證要求</th></tr></thead><tbody>
+<tr><td>權重</td><td><span class="code">*.safetensors</span></td><td>至少有權重檔；若是 index 分片，必須確認 index 引用的所有分片存在。</td></tr>
+<tr><td>權重</td><td><span class="code">pytorch_model*.bin</span> 與 <span class="code">*.bin.index.json</span></td><td>檢查權重存在及 index 分片完整性。</td></tr>
+<tr><td>Tokenizer</td><td><span class="code">tokenizer.json</span>、<span class="code">tokenizer.model</span> 或 <span class="code">vocab.json</span></td><td>snapshot 至少須包含一種可辨識 tokenizer 檔案；載入時仍會由 Transformers 驗證。</td></tr>
+<tr><td>模型設定</td><td><span class="code">config.json</span></td><td>必要檔案；缺少時模型快照視為不完整。</td></tr>
+</tbody></table></div>
+<div class="section-head"><div class="eyebrow">NOT CLAIMED AS AVAILABLE</div><h2>尚未列為此推論路徑已支援的模態</h2><p>此目錄針對目前文字生成 runtime；不能據此宣稱影像生成、音訊、影片或任意多模態模型已整合。這些能力需各自有實際後端與測試後才會更新目錄。</p></div>
+</section>
+</main>
+<footer class="wrap footer"><span>KaptiaLab · Local Multimodal AI Ecosystem</span><span>模型支援狀態以實際發布版本與本機驗證結果為準。</span></footer>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const requested = params.get("lang");
+  const locale = ["zh-TW","zh-CN","en"].includes(requested) ? requested : "zh-TW";
+  document.documentElement.lang = locale;
+  const copy = {
+    "zh-TW": {home:"首頁",updates:"版本更新",catalog:"支援模型",eyebrow:"MODEL ECOSYSTEM / COMPATIBILITY",title:"支援模型目錄",lead:"此頁列出目前程式碼已整合的模型推論介面與模型檔案相容條件。模型倉庫數量龐大且持續變動，因此不以未經驗證的模型名稱宣稱「全部可用」；能否載入仍取決於模型架構、權重、tokenizer、硬體及執行環境。",notice:"支援範圍說明",text:"目前已接入的文字生成路徑使用 Hugging Face Transformers 的 AutoModelForCausalLM 與 AutoTokenizer。它是架構相容性介面，不代表所有 Hugging Face 模型都能在每台電腦成功執行。頁面不會自動下載或安裝模型。"},
+    "zh-CN": {home:"首页",updates:"版本更新",catalog:"支持模型",eyebrow:"MODEL ECOSYSTEM / COMPATIBILITY",title:"支持模型目录",lead:"此页列出当前代码已集成的模型推理接口与模型文件兼容条件。模型仓库数量庞大且持续变化，因此不会用未经验证的模型名称宣称全部可用；能否加载仍取决于模型架构、权重、tokenizer、硬件与运行环境。",notice:"支持范围说明",text:"目前接入的文本生成路径使用 Hugging Face Transformers 的 AutoModelForCausalLM 与 AutoTokenizer。这是架构兼容接口，不代表所有 Hugging Face 模型都能在每台电脑成功运行。页面不会自动下载或安装模型。"},
+    "en": {home:"Home",updates:"Release notes",catalog:"Supported models",eyebrow:"MODEL ECOSYSTEM / COMPATIBILITY",title:"Supported model catalog",lead:"This page lists the model inference interfaces and artifact compatibility rules integrated in the current source. Model repositories are vast and change frequently; unverified model names are not presented as universally supported. Loadability depends on architecture, weights, tokenizer, hardware, and runtime.",notice:"Scope of support",text:"The currently integrated text-generation path uses Hugging Face Transformers AutoModelForCausalLM and AutoTokenizer. This is an architecture compatibility interface, not a guarantee that every Hugging Face model runs on every PC. This page never downloads or installs models automatically."}
+  };
+  const data = copy[locale];
+  document.querySelector('nav a[href="./index.html"]').textContent = data.home;
+  document.querySelector('nav a[href="./index.html#release-announcements"]').textContent = data.updates;
+  document.querySelector('nav a[href="#catalog"]').textContent = data.catalog;
+  document.querySelector(".eyebrow").textContent = data.eyebrow;
+  document.querySelector("h1").textContent = data.title;
+  document.querySelector(".lead").textContent = data.lead;
+  document.querySelector(".notice strong").textContent = data.notice;
+  const noticeText = document.querySelector(".notice");
+  document.getElementById("notice-copy").textContent = data.text;
+})();
+</script>
+</body>
+</html>
