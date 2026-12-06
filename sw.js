@@ -1,5 +1,5 @@
-const CACHE = "kaptia-pages-v20";
-const APP_SHELL = ["./", "./index.html", "./models.html"];
+const CACHE = "kaptia-pages-v21";
+const APP_SHELL = ["./", "./index.html", "./models.html", "./favicon.png", "./icons/kaptia-192.png", "./icons/kaptia-512.png"];
 const OPTIONAL_FILES = ["./manifest.webmanifest"];
 const NAVIGATION_TIMEOUT_MS = 8000;
 
