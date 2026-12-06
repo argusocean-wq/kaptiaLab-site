@@ -3,10 +3,25 @@ from __future__ import annotations
 
 import unittest
 
-from scripts.kaptia_runtime_config import validate_runtime_config
+from scripts.kaptia_runtime_config import resolve_model_id, validate_runtime_config
 
 
 class RuntimeConfigTests(unittest.TestCase):
+    def test_model_id_must_be_explicitly_selected(self):
+        with self.assertRaisesRegex(RuntimeError, "尚未選擇本機模型"):
+            resolve_model_id("", "")
+
+    def test_configured_model_id_takes_precedence(self):
+        self.assertEqual(resolve_model_id("org/model", "env/model"), "org/model")
+
+    def test_environment_model_id_is_an_explicit_fallback(self):
+        self.assertEqual(resolve_model_id("", "org/model"), "org/model")
+
+    def test_model_id_rejects_whitespace_and_oversized_values(self):
+        for value in ("org/model with spaces", "x" * 201):
+            with self.assertRaises(ValueError):
+                resolve_model_id(value)
+
     def test_cuda_accepts_four_bit_quantization(self):
         self.assertEqual(validate_runtime_config(True, "4bit", False), "cuda")
 
