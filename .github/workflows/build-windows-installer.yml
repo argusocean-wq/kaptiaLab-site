@@ -168,10 +168,7 @@ jobs:
         with:
           tag_name: kaptia-build-${{ github.run_number }}
           name: Kaptia Windows Installer ${{ github.run_number }}
-          body: |
-            Windows installer built from public KaptiaLab source.
-            Source commit: ${{ github.sha }}.
-            The application source archive is embedded in Setup and verified by SHA-256 before extraction.
+          body_path: app/RELEASE_NOTES.md
           files: |
             dist/Kaptia-Setup.exe
             dist/Kaptia-Setup.exe.sha256
