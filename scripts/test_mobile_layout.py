@@ -58,7 +58,11 @@ def main() -> None:
         page.set_viewport_size({"width": 390, "height": 844})
         language.select_option("zh-TW")
         page.screenshot(path=str(ROOT / "mobile-layout-validation.png"), full_page=True)
-        print(json.dumps({"status": "PASS", "viewports": measurements, "locales": len(LOCALES)}, ensure_ascii=False))
+        page.locator(".hero .actions a.secondary").click()
+        page.locator("h1").wait_for()
+        assert page.locator("h1").inner_text() == "支援模型目錄", "Ecosystem CTA must open the separate model catalog page"
+        assert "AutoModelForCausalLM" in page.locator("#catalog").inner_text(), "Catalog must show the integrated model runtime"
+        print(json.dumps({"status": "PASS", "viewports": measurements, "locales": len(LOCALES), "model_catalog_navigation": "PASS"}, ensure_ascii=False))
         browser.close()
 
 
