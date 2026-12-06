@@ -61,14 +61,11 @@ def get_webview2_runtime_version() -> str | None:
 
     paths = (
         (winreg.HKEY_LOCAL_MACHINE,
-         r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\"
-         + WEBVIEW2_CLIENT_GUID),
+         r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients" + "\\" + WEBVIEW2_CLIENT_GUID),
         (winreg.HKEY_LOCAL_MACHINE,
-         r"SOFTWARE\Microsoft\EdgeUpdate\Clients\"
-         + WEBVIEW2_CLIENT_GUID),
+         r"SOFTWARE\Microsoft\EdgeUpdate\Clients" + "\\" + WEBVIEW2_CLIENT_GUID),
         (winreg.HKEY_CURRENT_USER,
-         r"Software\Microsoft\EdgeUpdate\Clients\"
-         + WEBVIEW2_CLIENT_GUID),
+         r"Software\Microsoft\EdgeUpdate\Clients" + "\\" + WEBVIEW2_CLIENT_GUID),
     )
     for hive, subkey in paths:
         try:
