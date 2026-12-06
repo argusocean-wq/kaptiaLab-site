@@ -14,7 +14,7 @@ try:
     from kaptia_personal_memory import memory_status, load_recent_messages, append_exchange, list_conversation_archives, read_conversation_archive, search_conversation_archives, restore_conversation_archive
     from installer.hardware_profile import detect_hardware
     from kaptia_diagnostics import run_diagnostics
-    from kaptia_runtime_config import resolve_model_id
+    from kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -24,7 +24,7 @@ except ImportError:
     from scripts.kaptia_personal_memory import memory_status, load_recent_messages, append_exchange, list_conversation_archives, read_conversation_archive, search_conversation_archives, restore_conversation_archive
     from installer.hardware_profile import detect_hardware
     from scripts.kaptia_diagnostics import run_diagnostics
-    from scripts.kaptia_runtime_config import resolve_model_id
+    from scripts.kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -41,8 +41,7 @@ class Bridge:
     def __init__(self):
         # Clear the legacy implicit Qwen3-8B default stored by older builds.
         legacy_settings = _read_settings()
-        if legacy_settings.get("model_id") == "Qwen/Qwen3-8B":
-            legacy_settings["model_id"] = ""
+        if clear_legacy_model_default(legacy_settings):
             SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
             temp = SETTINGS_PATH.with_suffix(".tmp")
             temp.write_text(json.dumps(legacy_settings, ensure_ascii=False, indent=2), encoding="utf-8")
