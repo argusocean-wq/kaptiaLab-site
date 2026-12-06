@@ -6,6 +6,9 @@ on:
     paths:
       - "index.html"
       - "models.html"
+      - "favicon.png"
+      - "icons/**"
+      - "app/installer/assets/kaptialab.ico"
       - "manifest.webmanifest"
       - "sw.js"
       - "tests/test_pages_frontend.py"
@@ -82,7 +85,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site/downloads
-          cp index.html models.html manifest.webmanifest sw.js .nojekyll _site/
+          cp index.html models.html manifest.webmanifest sw.js favicon.png .nojekyll _site/
+          mkdir -p _site/icons
+          cp icons/kaptia-192.png icons/kaptia-512.png _site/icons/
 
           # Publish version information as same-origin JSON; never expose GitHub release URLs to visitors.
           all_releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=10")"
