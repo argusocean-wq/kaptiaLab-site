@@ -34,7 +34,7 @@ class DiagnosticsTests(unittest.TestCase):
              mock.patch.object(diagnostics.platform, "python_version", return_value="3.11.9"), \
              mock.patch.object(diagnostics.struct, "calcsize", return_value=8), \
              mock.patch.object(diagnostics.shutil, "disk_usage", return_value=types.SimpleNamespace(free=30 * 1024 ** 3)):
-            report = diagnostics.run_diagnostics(cache_dir=".")
+            report = diagnostics.run_diagnostics(model_id="test/model", cache_dir=".")
         self.assertTrue(report["ok"])
         self.assertEqual(report["failure_count"], 0)
 
@@ -50,7 +50,7 @@ class DiagnosticsTests(unittest.TestCase):
              mock.patch.object(diagnostics.platform, "python_version", return_value="3.11.9"), \
              mock.patch.object(diagnostics.struct, "calcsize", return_value=8), \
              mock.patch.object(diagnostics.shutil, "disk_usage", return_value=types.SimpleNamespace(free=30 * 1024 ** 3)):
-            report = diagnostics.run_diagnostics(cache_dir=".")
+            report = diagnostics.run_diagnostics(model_id="test/model", cache_dir=".")
         self.assertFalse(report["ok"])
         self.assertTrue(any(item["id"] == "cuda" and item["status"] == "fail" for item in report["checks"]))
 
@@ -66,7 +66,7 @@ class DiagnosticsTests(unittest.TestCase):
              mock.patch.object(diagnostics.platform, "python_version", return_value="3.11.9"), \
              mock.patch.object(diagnostics.struct, "calcsize", return_value=8), \
              mock.patch.object(diagnostics.shutil, "disk_usage", return_value=types.SimpleNamespace(free=30 * 1024 ** 3)):
-            report = diagnostics.run_diagnostics(cache_dir=".")
+            report = diagnostics.run_diagnostics(model_id="test/model", cache_dir=".")
         self.assertFalse(report["ok"])
         self.assertTrue(any(item["id"] == "vram" and item["status"] == "fail" for item in report["checks"]))
 
@@ -81,7 +81,7 @@ class DiagnosticsTests(unittest.TestCase):
              mock.patch.object(diagnostics.platform, "python_version", return_value="3.11.9"), \
              mock.patch.object(diagnostics.struct, "calcsize", return_value=8), \
              mock.patch.object(diagnostics.shutil, "disk_usage", return_value=types.SimpleNamespace(free=30 * 1024 ** 3)):
-            report = diagnostics.run_diagnostics(quantization="none", cache_dir=".")
+            report = diagnostics.run_diagnostics(model_id="test/model", quantization="none", cache_dir=".")
         self.assertFalse(report["ok"])
         self.assertTrue(any(item["id"] == "unquantized_vram" and item["status"] == "fail" for item in report["checks"]))
 
