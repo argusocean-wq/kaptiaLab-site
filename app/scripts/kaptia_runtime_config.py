@@ -6,6 +6,14 @@ large ML dependencies are imported.
 from __future__ import annotations
 
 
+def clear_legacy_model_default(settings: dict) -> bool:
+    """Remove the implicit 8B default persisted by older app versions."""
+    if settings.get("model_id") == "Qwen/Qwen3-8B":
+        settings["model_id"] = ""
+        return True
+    return False
+
+
 def resolve_model_id(configured_model_id: str | None, environment_model_id: str | None = None) -> str:
     """Resolve only an explicitly configured model; never invent a default download."""
     model_id = str(configured_model_id or environment_model_id or "").strip()
