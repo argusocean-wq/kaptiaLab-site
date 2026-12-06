@@ -1,11 +1,18 @@
-# Windows Setup rebuild — Local Multimodal AI Ecosystem
+# Kaptia Windows Installer — Release Notes
 
-Build date: 2026-11-25
+## Release type
+Maintenance rebuild. The desktop application runtime is unchanged in this release; no new inference backend or modality is claimed.
 
-This is a fresh Windows Setup build from the current `kaptiaLab-site/app` application source snapshot.
+## Website changes included in this release announcement
+- The homepage “Explore the multimodal ecosystem” action now opens a dedicated supported-model catalog page.
+- The catalog documents the currently integrated Transformers text-generation path, model source options, accepted weight/tokenizer artifacts, and quantization choices.
+- Compatibility caveats are explicit: accepting a model repository or artifact format does not guarantee that every model architecture will run on every device.
+- The website release announcement now displays the detailed release notes supplied with each installer release, instead of only a generic build message.
 
-Product positioning on the public website is now **KaptiaLab — Local Multimodal AI Ecosystem**. This installer rebuild does not imply that website-only copy or future multimodal modules have been added to the desktop application. Only capabilities implemented in this application source snapshot are included.
+## Installer and validation
+- Windows Setup is rebuilt from the current application source snapshot.
+- Existing Windows CI gates remain required: compilation, regression tests, embedded application archive checks, PE validation, SHA-256 generation, and frozen-installer import smoke test.
+- This maintenance rebuild does not add image generation, audio, video, or other multimodal inference backends to the desktop runtime.
 
-The Windows CI workflow must pass compilation, regression tests, embedded application archive checks, PE validation, SHA-256 generation, and the frozen-installer import smoke test before publishing the release.
-
-This rebuild does not claim that separate `kaptiaLab-core` draft pull requests have been merged or integrated into this source snapshot.
+## Scope
+The supported-model catalog is a website information page. It does not automatically download models, change model defaults, or claim that unintegrated inference backends are available.
