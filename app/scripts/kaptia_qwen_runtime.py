@@ -15,11 +15,13 @@ try:
 except ImportError:
     from scripts.kaptia_identity import KAPTIA_NAME, SYSTEM_PROMPT
 
-DEFAULT_MODEL_ID = "Qwen/Qwen3-8B"
+DEFAULT_MODEL_ID = ""
 
 
 def load_language_engine():
     model_id = os.environ.get("KAPTIA_MODEL_ID", DEFAULT_MODEL_ID).strip()
+    if not model_id:
+        raise RuntimeError("尚未選擇本機模型。請在 Kaptia 設定中明確指定模型識別碼；不會自動下載 Qwen3-8B。")
     quantization = os.environ.get("KAPTIA_QUANTIZATION", "4bit").strip().lower()
     if not model_id:
         raise ValueError("KAPTIA_MODEL_ID 不可為空。")
