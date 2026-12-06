@@ -97,15 +97,16 @@ def probe_missing_python_distributions(
 ) -> list[str]:
     """Probe import specs in the installed virtual environment."""
     script = (
-        "import importlib.util,json; "
-        f"required={json.dumps(list(REQUIRED_RUNTIME_MODULES))}; "
-        "available=[]; "
-        "forbidden=[]; "
-        "for name in required:\n"
-        " try:\n"
-        "  if importlib.util.find_spec(name) is not None: available.append(name)\n"
-        " except (ImportError, ValueError): pass\n"
-        "print(json.dumps(available))"
+        "import importlib.util, json\\n"
+        f"required = {json.dumps(list(REQUIRED_RUNTIME_MODULES))}\\n"
+        "available = []\\n"
+        "for name in required:\\n"
+        "    try:\\n"
+        "        if importlib.util.find_spec(name) is not None:\\n"
+        "            available.append(name)\\n"
+        "    except (ImportError, ValueError):\\n"
+        "        pass\\n"
+        "print(json.dumps(available))\\n"
     )
     result = subprocess.run(
         [str(python_executable), "-c", script],
