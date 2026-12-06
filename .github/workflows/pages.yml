@@ -22,6 +22,7 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "models.html"
       - "manifest.webmanifest"
       - "sw.js"
       - "tests/test_pages_frontend.py"
