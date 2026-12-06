@@ -136,12 +136,14 @@ html,body{background:var(--bg);color:var(--text);font-family:Inter,"Segoe UI",sy
 }
 
 
-/* Desktop viewport sizing guard: prevent PyWebView from shrink-wrapping the UI. */
-html,body{width:100%;min-width:0;}
-body{overflow:hidden;}
-.app{width:100vw;min-width:0;grid-template-columns:0 252px minmax(0,1fr);}
-.main{width:100%;min-width:0;}
+/* Desktop viewport sizing guard: force layout to track the full WebView client area. */
+html,body{width:100%;min-width:0;height:100%;overflow:hidden;}
+body{height:100vh;}
+.app{display:grid;width:100vw;height:100vh;min-width:0;min-height:0;grid-template-columns:0 252px minmax(0,1fr);overflow:hidden;}
+.main{width:100%;min-width:0;min-height:0;}
 .workspace-body,.chat-area,.messages,.composer-wrap{width:100%;min-width:0;}
+.messages{min-height:0;}
+.composer-wrap{flex-shrink:0;}
 </style>
 </head>
 <body>
