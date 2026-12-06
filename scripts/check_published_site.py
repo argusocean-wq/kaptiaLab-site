@@ -109,7 +109,7 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
 
             for key in ("favicon", "pwa_icon_192", "pwa_icon_512"):
                 image_bytes, image_type = _fetch(checks[key][0], host)
-                if not image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n") or "image/png" not in image_type.lower():
+                if not image_bytes.startswith(b"\x89PNG\r\n\x1a\n") or "image/png" not in image_type.lower():
                     raise RuntimeError(f"品牌圖標不是有效 PNG 或 Content-Type 錯誤：{key} / {image_type}")
                 results[key] = f"200 + valid PNG ({len(image_bytes)} bytes)"
 
