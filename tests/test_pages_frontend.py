@@ -130,7 +130,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("new AbortController()", self.sw)
         self.assertIn("if (response.status >= 500)", self.sw)
         self.assertIn("A storage/quota failure must not discard a good network response", self.sw)
-        self.assertIn("const CACHE = \"kaptia-pages-v19\"", self.sw)
+        self.assertIn("const CACHE = \"kaptia-pages-v20\"", self.sw)
 
 
     def test_local_multimodal_ecosystem_has_complete_locale_copy(self) -> None:
