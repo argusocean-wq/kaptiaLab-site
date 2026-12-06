@@ -40,12 +40,25 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install pyinstaller pywebview pythonnet fastapi pydantic httpx pytest
 
+      - name: Download and verify Microsoft Edge WebView2 bootstrapper
+        shell: pwsh
+        run: |
+          $bootstrapper = "app/installer/assets/MicrosoftEdgeWebview2Setup.exe"
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile $bootstrapper
+          $file = Get-Item $bootstrapper -ErrorAction Stop
+          if ($file.Length -lt 524288 -or $file.Length -gt 26214400) { throw "WebView2 bootstrapper size is outside expected bounds." }
+          $signature = Get-AuthenticodeSignature -FilePath $bootstrapper
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft Corporation") {
+            throw "Microsoft WebView2 bootstrapper Authenticode signature is invalid."
+          }
+          Write-Output "Verified WebView2 bootstrapper: $($signature.SignerCertificate.Subject); $($file.Length) bytes"
+
       - name: Compile application and run portable API tests
         env:
           PYTHONPATH: app
         run: |
           python -m compileall -q app
-          python -m pytest -q app/cloud_worker/test_app.py app/tests/test_installer_imports.py app/tests/test_kaptia_windows_icon.py
+          python -m pytest -q app/cloud_worker/test_app.py app/tests/test_installer_imports.py app/tests/test_kaptia_windows_icon.py app/tests/test_windows_dependencies.py app/tests/test_desktop_layout.py app/tests/test_installer_model_defaults.py
 
       - name: Create root-relative, commit-pinned application archive
         shell: pwsh
@@ -81,7 +94,7 @@ jobs:
                   f"{archive_root.as_posix()}/README.md",
                   f"{archive_root.as_posix()}/scripts/chat.py",
                   f"{archive_root.as_posix()}/requirements.txt",
-                  f"{archive_root.as_posix()}/installer/assets/kaptialab.ico",
+                  f"{archive_root.as_posix()}/installer/assets/kaptialab.ico",\n                  f"{archive_root.as_posix()}/installer/assets/MicrosoftEdgeWebview2Setup.exe",
               }
               missing = sorted(required - names)
               if missing:
@@ -126,7 +139,7 @@ jobs:
           $listing = (pyi-archive_viewer -l -r "dist/Kaptia-Setup.exe" 2>&1 | Out-String)
           if ($LASTEXITCODE -ne 0) { throw "Could not inspect PyInstaller archive." }
           if ($listing -notmatch "kaptia-core-source.zip") { throw "Embedded application archive is missing." }
-          if ($listing -notmatch "build_info") { throw "Build metadata is missing." }
+          if ($listing -notmatch "build_info") { throw "Build metadata is missing." }\n          if ($listing -notmatch "MicrosoftEdgeWebview2Setup.exe") { throw "WebView2 bootstrapper is missing from Setup." }
           $hash = (Get-FileHash "dist/Kaptia-Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  Kaptia-Setup.exe" | Set-Content "dist/Kaptia-Setup.exe.sha256" -Encoding ascii
           Write-Output "EXE bytes: $($exe.Length)"
