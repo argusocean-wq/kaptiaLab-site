@@ -135,6 +135,13 @@ html,body{background:var(--bg);color:var(--text);font-family:Inter,"Segoe UI",sy
  .page{padding:24px 15px}
 }
 
+
+/* Desktop viewport sizing guard: prevent PyWebView from shrink-wrapping the UI. */
+html,body{width:100%;min-width:0;}
+body{overflow:hidden;}
+.app{width:100vw;min-width:0;grid-template-columns:0 252px minmax(0,1fr);}
+.main{width:100%;min-width:0;}
+.workspace-body,.chat-area,.messages,.composer-wrap{width:100%;min-width:0;}
 </style>
 </head>
 <body>
