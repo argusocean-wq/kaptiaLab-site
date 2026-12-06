@@ -20,7 +20,7 @@ main{padding:clamp(38px,7vw,76px) 0 60px}.eyebrow{font-size:11px;letter-spacing:
 <div class="eyebrow">MODEL ECOSYSTEM / COMPATIBILITY</div>
 <h1>支援模型目錄</h1>
 <p class="lead">此頁列出目前程式碼已整合的模型推論介面與模型檔案相容條件。模型倉庫數量龐大且持續變動，因此不以未經驗證的模型名稱宣稱「全部可用」；能否載入仍取決於模型架構、權重、tokenizer、硬體及執行環境。</p>
-<div class="notice"><strong>支援範圍說明</strong>目前已接入的文字生成路徑使用 Hugging Face Transformers 的 <span class="code">AutoModelForCausalLM</span> 與 <span class="code">AutoTokenizer</span>。它是架構相容性介面，不代表所有 Hugging Face 模型都能在每台電腦成功執行。頁面不會自動下載或安裝模型。</div>
+<div class="notice"><strong>支援範圍說明</strong><p id="notice-copy" style="margin:0">目前已接入的文字生成路徑使用 Hugging Face Transformers 的 AutoModelForCausalLM 與 AutoTokenizer。它是架構相容性介面，不代表所有 Hugging Face 模型都能在每台電腦成功執行。頁面不會自動下載或安裝模型。</p></div>
 <section id="catalog">
 <div class="section-head"><div class="eyebrow">CURRENTLY INTEGRATED</div><h2>已整合的模型推論類別</h2><p>以下是以目前程式碼與下載驗證規則為基礎的分類。</p></div>
 <div class="grid">
@@ -60,7 +60,7 @@ main{padding:clamp(38px,7vw,76px) 0 60px}.eyebrow{font-size:11px;letter-spacing:
   document.querySelector(".lead").textContent = data.lead;
   document.querySelector(".notice strong").textContent = data.notice;
   const noticeText = document.querySelector(".notice");
-  noticeText.lastChild.textContent = data.text;
+  document.getElementById("notice-copy").textContent = data.text;
 })();
 </script>
 </body>
