@@ -3,10 +3,21 @@ from __future__ import annotations
 
 import unittest
 
-from scripts.kaptia_runtime_config import resolve_model_id, validate_runtime_config
+from scripts.kaptia_runtime_config import clear_legacy_model_default, resolve_model_id, validate_runtime_config
 
 
 class RuntimeConfigTests(unittest.TestCase):
+    def test_legacy_implicit_qwen8b_default_is_cleared(self):
+        settings = {"model_id": "Qwen/Qwen3-8B", "quantization": "4bit"}
+        self.assertTrue(clear_legacy_model_default(settings))
+        self.assertEqual(settings["model_id"], "")
+        self.assertEqual(settings["quantization"], "4bit")
+
+    def test_explicit_nonlegacy_model_is_preserved(self):
+        settings = {"model_id": "owner/model"}
+        self.assertFalse(clear_legacy_model_default(settings))
+        self.assertEqual(settings["model_id"], "owner/model")
+
     def test_model_id_must_be_explicitly_selected(self):
         with self.assertRaisesRegex(RuntimeError, "尚未選擇本機模型"):
             resolve_model_id("", "")
