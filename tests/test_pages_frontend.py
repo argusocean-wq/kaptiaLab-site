@@ -87,7 +87,11 @@ class PagesFrontendTests(unittest.TestCase):
     def test_inline_javascript_and_service_worker_parse(self) -> None:
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node.js is required by the Pages validation workflow.")
-        sources = [(f"inline-{i}.js", script) for i, script in enumerate(self.parser.inline_scripts)]
+        catalog_parser = PageParser()
+        catalog_parser.feed(self.catalog)
+        catalog_parser.close()
+        sources = [(f"homepage-inline-{i}.js", script) for i, script in enumerate(self.parser.inline_scripts)]
+        sources.extend((f"catalog-inline-{i}.js", script) for i, script in enumerate(catalog_parser.inline_scripts))
         sources.append(("sw.js", self.sw))
         with tempfile.TemporaryDirectory(prefix="kaptia-pages-check-") as temp_dir:
             for filename, source in sources:
