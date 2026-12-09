@@ -57,3 +57,25 @@ def test_document_size_limit_is_enforced(tmp_path):
     session = LocalDocumentSession()
     with pytest.raises(ValueError, match="讀取限制"):
         session.select(str(source))
+
+
+def test_session_supports_sequential_saves_with_updated_digest(tmp_path):
+    source = tmp_path / "notes.md"
+    source.write_text("version one", encoding="utf-8")
+    session = LocalDocumentSession()
+    loaded = session.select(str(source))
+    first = session.save("version two", loaded["sha256"], True)
+    second = session.save("version three", first["sha256"], True)
+    assert source.read_text(encoding="utf-8") == "version three"
+    assert Path(first["backup_path"]).read_text(encoding="utf-8") == "version one"
+    assert Path(second["backup_path"]).read_text(encoding="utf-8") == "version two"
+
+
+def test_save_rejects_non_text_content_without_touching_file(tmp_path):
+    source = tmp_path / "notes.md"
+    source.write_text("original", encoding="utf-8")
+    session = LocalDocumentSession()
+    loaded = session.select(str(source))
+    with pytest.raises(ValueError, match="必須是文字"):
+        session.save(None, loaded["sha256"], True)
+    assert source.read_text(encoding="utf-8") == "original"
