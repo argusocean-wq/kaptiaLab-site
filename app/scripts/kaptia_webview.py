@@ -3,6 +3,7 @@ from __future__ import annotations
 import json, os, subprocess, sys, threading
 from pathlib import Path
 import webview
+from local_document_session import LocalDocumentSession
 
 APP_DIR=Path(__file__).resolve().parent.parent
 if str(APP_DIR) not in sys.path: sys.path.insert(0,str(APP_DIR))
@@ -28,6 +29,7 @@ except ImportError:
     from scripts.kaptia_diagnostics import run_diagnostics
     from scripts.kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
+    from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
     from plugins.memory_import import parse_memory_file, import_memory_file
@@ -48,6 +50,7 @@ class Bridge:
             temp = SETTINGS_PATH.with_suffix(".tmp")
             temp.write_text(json.dumps(legacy_settings, ensure_ascii=False, indent=2), encoding="utf-8")
             temp.replace(SETTINGS_PATH)
+        self.local_document_session=LocalDocumentSession()
         self.store=CalendarStore(default_calendar_path())
         self.memory_store=MemoryStore(default_memory_db_path())
         self.github_plugin=get_default_plugin()
@@ -702,6 +705,32 @@ class Bridge:
 
         threading.Thread(target=worker,daemon=True).start()
         return {"ok":True}
+
+
+    def select_local_document(self):
+        """Open a native file picker and load one bounded UTF-8 text file."""
+        try:
+            if not webview.windows:
+                return {"ok":False,"error":"桌面視窗尚未就緒"}
+            selected=webview.windows[0].create_file_dialog(
+                webview.OPEN_DIALOG,allow_multiple=False,
+                file_types=("Text documents (*.txt;*.md;*.json;*.jsonl;*.yaml;*.yml;*.toml;*.ini;*.py;*.js;*.ts;*.html;*.css;*.xml;*.csv;*.log)",
+                            "All files (*.*)"))
+            if not selected:return {"ok":False,"cancelled":True}
+            path=str(selected[0] if isinstance(selected,(list,tuple)) else selected)
+            return self.local_document_session.select(path)
+        except Exception as exc:
+            return {"ok":False,"error":f"{type(exc).__name__}: {exc}"}
+
+    def save_local_document(self,content,expected_sha256,user_approved=False):
+        """Save only the current picker-selected document after explicit approval."""
+        try:
+            if not isinstance(content,str) or not isinstance(expected_sha256,str):
+                return {"ok":False,"error":"文件內容或摘要格式不正確。"}
+            result=self.local_document_session.save(content,expected_sha256,user_approved)
+            return result
+        except Exception as exc:
+            return {"ok":False,"error":f"{type(exc).__name__}: {exc}"}
 
     def get_update_settings(self):
         settings=_read_settings()
