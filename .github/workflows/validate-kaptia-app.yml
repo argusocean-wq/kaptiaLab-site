@@ -1,4 +1,4 @@
-name: Validate KaptiaLab application
+name: Validate Local AI Agent application
 
 on:
   pull_request:
