@@ -6,6 +6,11 @@ on:
     paths:
       - "app/**"
       - ".github/workflows/validate-kaptia-app.yml"
+  push:
+    branches: [refactor/personal-project-style]
+    paths:
+      - "app/**"
+      - ".github/workflows/validate-kaptia-app.yml"
   workflow_dispatch:
 
 permissions:
