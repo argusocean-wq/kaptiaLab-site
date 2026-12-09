@@ -9,7 +9,13 @@
   "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "./assets/favicon.svg?v=20261206",
+      "src": "./assets/favicon-32.png?v=20261206-2",
+      "sizes": "32x32",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/favicon.svg?v=20261206-2",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
