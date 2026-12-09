@@ -41,17 +41,20 @@ class PublishedSiteTests(unittest.TestCase):
             _normalise_base("https://example.com/?cache=1")
 
     def test_valid_base_url_adds_trailing_slash(self):
-        base, host = _normalise_base("https://example.github.io/kaptia")
-        self.assertEqual(base, "https://example.github.io/kaptia/")
+        base, host = _normalise_base("https://argusocean-wq.github.io/kaptiaLab-site")
+        self.assertEqual(base, "https://argusocean-wq.github.io/kaptiaLab-site/")
         self.assertEqual(host, "example.github.io")
 
     def test_valid_published_assets_pass(self):
-        base = "https://example.github.io/kaptia/"
-        html = '<title>kaptiaLab</title><div id="releaseList"></div><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select>'
+        base = "https://argusocean-wq.github.io/kaptiaLab-site/"
+        html = '<title>Local AI Agent</title><div id="releaseList"></div><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select><link rel="icon" href="./favicon.ico?v=20261206-2"><link rel="icon" href="./assets/favicon-32.png?v=20261206-2"><link rel="icon" href="./assets/favicon.svg?v=20261206-2">'
         sw = 'const CACHE = "kaptia-pages-v20"; const NAVIGATION_TIMEOUT_MS = 8000;'
         catalog = '<title>Supported model catalog</title><p>AutoModelForCausalLM tokenizer.json</p>'
-        manifest = json.dumps({"name": "kaptiaLab"})
+        manifest = json.dumps({"name": "Local AI Agent", "icons": [{"src": "./assets/favicon-32.png?v=20261206-2", "type": "image/png", "sizes": "32x32"}]})
         installer = b"MZ" + (b"0" * 2048)
+        ico = bytes((0, 0, 1, 0)) + (b"\x00" * 18)
+        png = bytes((137, 80, 78, 71, 13, 10, 26, 10)) + (b"\x00" * 24)
+        svg = b"<svg xmlns='http://www.w3.org/2000/svg'></svg>"
         releases = json.dumps({
             "releases": [{"tag_name": "v9.0.0"}],
             "downloadReady": True,
@@ -67,20 +70,23 @@ class PublishedSiteTests(unittest.TestCase):
             FakeResponse(sw, base + "sw.js", "text/javascript"),
             FakeResponse(manifest, base + "manifest.webmanifest", "application/manifest+json"),
             FakeResponse(releases, base + "releases.json", "application/json"),
+            FakeResponse(ico, base + "favicon.ico?v=20261206-2", "image/x-icon"),
+            FakeResponse(png, base + "assets/favicon-32.png?v=20261206-2", "image/png"),
+            FakeResponse(svg, base + "assets/favicon.svg?v=20261206-2", "image/svg+xml"),
             FakeResponse(installer, base + "downloads/Kaptia-Setup.exe", "application/octet-stream"),
         ]
         with patch.object(checker, "urlopen", side_effect=responses):
             result = verify_deployed_site(base)
-        self.assertEqual(set(result), {"html", "model_catalog", "service_worker", "manifest", "releases", "installer"})
+        self.assertEqual(set(result), {"html", "model_catalog", "service_worker", "manifest", "releases", "favicon_ico", "favicon_png", "favicon_svg", "installer"})
         self.assertIn("Windows PE file present", result["installer"])
         self.assertNotIn("SHA-256", result["installer"])
 
     def test_installer_version_mismatch_fails_closed(self):
-        base = "https://example.github.io/kaptia/"
-        html = '<title>kaptiaLab</title><div id="releaseList"></div><button data-setup-open></button><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select>'
+        base = "https://argusocean-wq.github.io/kaptiaLab-site/"
+        html = '<title>Local AI Agent</title><div id="releaseList"></div><button data-setup-open></button><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select><link rel="icon" href="./favicon.ico?v=20261206-2"><link rel="icon" href="./assets/favicon-32.png?v=20261206-2"><link rel="icon" href="./assets/favicon.svg?v=20261206-2">'
         sw = 'const CACHE = "kaptia-pages-v20"; const NAVIGATION_TIMEOUT_MS = 8000;'
         catalog = '<title>Supported model catalog</title><p>AutoModelForCausalLM tokenizer.json</p>'
-        manifest = json.dumps({"name": "kaptiaLab"})
+        manifest = json.dumps({"name": "Local AI Agent", "icons": [{"src": "./assets/favicon-32.png?v=20261206-2", "type": "image/png", "sizes": "32x32"}]})
         installer = b"MZ" + (b"0" * 2048)
         releases = json.dumps({
             "releases": [{"tag_name": "v9.0.0"}],
@@ -96,6 +102,9 @@ class PublishedSiteTests(unittest.TestCase):
             base + "sw.js": (sw, "text/javascript"),
             base + "manifest.webmanifest": (manifest, "application/manifest+json"),
             base + "releases.json": (releases, "application/json"),
+            base + "favicon.ico?v=20261206-2": (bytes((0, 0, 1, 0)) + (b"\x00" * 18), "image/x-icon"),
+            base + "assets/favicon-32.png?v=20261206-2": (bytes((137, 80, 78, 71, 13, 10, 26, 10)) + (b"\x00" * 24), "image/png"),
+            base + "assets/favicon.svg?v=20261206-2": (b"<svg xmlns='http://www.w3.org/2000/svg'></svg>", "image/svg+xml"),
             base + "downloads/Kaptia-Setup.exe": (installer, "application/octet-stream"),
         }
 
@@ -109,7 +118,7 @@ class PublishedSiteTests(unittest.TestCase):
                     verify_deployed_site(base)
 
     def test_cross_host_redirect_is_rejected(self):
-        base = "https://example.github.io/kaptia/"
+        base = "https://argusocean-wq.github.io/kaptiaLab-site/"
         fake = FakeResponse("<title>other</title>", "https://other-domain.example/")
         with patch.object(checker, "urlopen", return_value=fake):
             with self.assertRaisesRegex(RuntimeError, "重新導向"):
