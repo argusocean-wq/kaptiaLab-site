@@ -2,10 +2,13 @@ name: Deploy Kaptia Pages
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "fix/favicon-fallback-validation"]
     paths:
       - "index.html"
       - "models.html"
+      - "favicon.ico"
+      - "assets/favicon-32.png"
+      - "assets/favicon.svg"
       - "manifest.webmanifest"
       - "sw.js"
       - "tests/test_pages_frontend.py"
@@ -23,6 +26,9 @@ on:
     paths:
       - "index.html"
       - "models.html"
+      - "favicon.ico"
+      - "assets/favicon-32.png"
+      - "assets/favicon.svg"
       - "manifest.webmanifest"
       - "sw.js"
       - "tests/test_pages_frontend.py"
