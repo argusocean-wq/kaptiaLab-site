@@ -1,21 +1,20 @@
-# KaptiaLab
+# Local AI Agent
 
-KaptiaLab 是以 Windows 桌面為主要目標的本機 AI 助手專案。此倉庫同時包含產品官網與完整應用程式原始碼。
+Local AI Agent 是本機 AI 桌面應用與官方下載網站。網站由 GitHub Pages 部署；桌面程式原始碼位於 `app/`。
 
-## 專案結構
+## 開發
 
-- `/`：KaptiaLab 官方網站（GitHub Pages）。
-- `/app/`：桌面應用程式、安裝器、CLI、Attach、Cloud Compute、VS Code 擴充、測試與技術文件。
-- `/.github/workflows/`：官網部署與網站驗證工作流程。
+- 網站入口：`index.html`
+- 模型資訊頁：`models.html`
+- 桌面程式：`app/`
+- Windows 安裝器與 Pages 工作流程：`.github/workflows/`
 
-## 開發狀態
+網站部署由 GitHub Actions 執行。桌面程式依功能安裝 `app/requirements*.txt` 中的依賴，建置與驗證方式以 `app/docs/` 和 CI workflow 為準。
 
-原始碼已匯入公開倉庫；這不代表所有功能都已完成或經過正式環境驗證。請以 `app/docs/`、測試結果與 GitHub Actions 執行狀態為準。Cloud Compute Worker 需要自行部署到具備 Docker 的主機；本倉庫不會替使用者建立雲端主機或代付運算費用。
+## 限制
 
-## 安裝與執行
+CI 通過只代表該 workflow 覆蓋的檢查成功，不等於已在所有 Windows 裝置完成實機驗證。模型權重、第三方套件與外部服務各自適用其授權及政策。
 
-請先閱讀 [應用程式說明](app/README.md) 及 [安裝器文件](app/docs/UPTP.md)。尚未有經本次遷移驗證的新版 Setup.exe 時，請勿將舊版安裝檔視為本分支的建置產物。
+## License
 
-## 開源授權
-
-本專案程式碼採 MIT License，詳見 [LICENSE](LICENSE)。第三方套件、模型權重及外部資料仍受其各自授權條款約束；本倉庫的 MIT 授權不會改變第三方資產的授權。
+程式碼採 MIT License；第三方資產不包含在此授權範圍內。
