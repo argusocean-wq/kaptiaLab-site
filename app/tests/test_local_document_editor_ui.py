@@ -1,4 +1,4 @@
-"""UI wiring checks for the Local Ai file editor."""
+"""UI wiring checks for the Local AI Agent file editor."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,6 +17,6 @@ def test_local_document_editor_page_and_controls_are_present():
 
 
 def test_desktop_visible_brand_is_local_ai():
-    assert "<title>Local Ai</title>" in HTML
-    assert "Local Ai · Windows" in HTML
-    assert "Local Ai" in HTML
+    assert "<title>Local AI Agent</title>" in HTML
+    assert "Local AI Agent · Windows" in HTML
+    assert "Local AI Agent" in HTML
