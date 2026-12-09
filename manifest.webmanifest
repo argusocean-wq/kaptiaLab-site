@@ -1,7 +1,7 @@
 {
-  "name": "Local Ai — Personal AI Assistant",
-  "short_name": "Kaptia",
-  "description": "Local Ai 個人 AI 助手、每台電腦獨立的本機對話記憶與下載資訊",
+  "name": "Local AI Agent — Personal AI Assistant",
+  "short_name": "Local AI",
+  "description": "Local AI Agent 個人 AI 助手、每台電腦獨立的本機對話記憶與下載資訊",
   "start_url": "./",
   "scope": "./",
   "display": "browser",
