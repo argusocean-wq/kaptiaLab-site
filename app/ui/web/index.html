@@ -203,6 +203,52 @@ body{background:var(--bg);}
 .workspace-body,.chat-area,.messages,.composer-wrap{width:100%;min-width:0;}
 .workspace-body,.chat-area,.messages{min-height:0;}
 .composer-wrap{flex-shrink:0;}
+
+/* Local AI Agent thinking indicator: monochrome, UI-only. */
+#composer-state {
+  --k-thinking-ink: #777777;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+#composer-state::before {
+  content: "";
+  display: none;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  background-color: var(--k-thinking-ink);
+  -webkit-mask: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4V20 M6 12L18 5 M6 12L18 19'/%3E%3C/svg%3E");
+  mask: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4V20 M6 12L18 5 M6 12L18 19'/%3E%3C/svg%3E");
+  opacity: .7;
+}
+#composer-state.is-thinking::before {
+  display: inline-block;
+  animation: local-ai-agent-thinking 1.8s ease-in-out infinite;
+}
+#composer-state.is-thinking.is-long-thinking::before {
+  animation-duration: 4.8s;
+}
+@keyframes local-ai-agent-thinking {
+  0%, 100% { opacity: .45; transform: translateY(1px); }
+  50% { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-color-scheme: dark) {
+  #composer-state { --k-thinking-ink: #d0d0d0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #composer-state.is-thinking::before {
+    animation: none;
+    opacity: .85;
+    transform: none;
+  }
+}
+#composer-state.is-complete::before {
+  display: inline-block;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 300ms ease-out, transform 300ms ease-out;
+}
 </style>
 </head>
 <body>
@@ -338,7 +384,7 @@ body{background:var(--bg);}
 </main>
 </div><div id="toast"></div>
 <script>
-const $=id=>document.getElementById(id);let busy=false;let activePage='chat';let archiveOffset=0,archiveTotal=0,archiveDetailId='',archiveDetailOffset=0;
+const $=id=>document.getElementById(id);let busy=false;let thinkingLongTimer=null;let thinkingFinishTimer=null;let activePage='chat';let archiveOffset=0,archiveTotal=0,archiveDetailId='',archiveDetailOffset=0;
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function switchPage(name){activePage=name;document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===name));$('chat-layout').style.display=name==='chat'?'grid':'none';if(name==='workspace')loadWorkspaceStatus();if(name==='attach'){scanAttachApps();refreshAttachSessions();refreshAttachPending();refreshAttachVisionStatus();}if(name==='github'){loadGitHubRepositories();loadGitHubProposals();}document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===name));$('top-title').textContent=({chat:'新對話',calendar:'行事曆',memory:'個人記憶',github:'GitHub 專案',workspace:'工作區 Agent',files:'本地文件修改',attach:'Attach 桌面連線',settings:'設定',about:'關於'})[name]||'Local AI Agent';if(name==='memory'){loadMemoryFacts();loadConversationArchives()}}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>switchPage(b.dataset.page)));
@@ -362,7 +408,7 @@ $('attach-install-vision').addEventListener('click',async()=>{if(!window.confirm
 async function scanAttachApps(){const root=$('attach-app-list');root.textContent='掃描中…';const r=await call('attach_scan');if(!r?.ok){$('attach-scan-status').textContent=r?.error||'掃描失敗';root.textContent='無法取得應用程式清單。';return}$('attach-scan-status').textContent='找到 '+r.count+' 個可見視窗。';root.textContent='';r.windows.forEach(app=>{const row=document.createElement('div');row.className='event-row';const label=document.createElement('span');label.textContent=app.process+' · '+app.title+' · PID '+app.pid;const btn=document.createElement('button');btn.textContent='Attach';btn.onclick=async()=>{if(!window.confirm('允許 Local AI Agent 附加並檢視此視窗的介面元素？\n\n'+app.process+'\n'+app.title+'\n\n後續點擊或輸入仍須逐次確認。'))return;btn.disabled=true;const connected=await call('attach_connect',app.window_id,true);if(!connected?.ok){toast(connected?.error||'附加失敗');btn.disabled=false;return}attachSessions.set(connected.session_id,{process:app.process,title:app.title,window_id:app.window_id});renderAttachSessions();const detail=$('attach-control-details');detail.textContent='已附加 '+app.process+'。正在檢查 UI Automation…';const inspected=await call('attach_inspect',connected.session_id);if(inspected?.ok){detail.textContent='可存取 '+inspected.controls.length+' 個介面控制項。AI 可使用這些資訊規劃操作；實際點擊與輸入仍需逐次確認。'}else{detail.textContent='已附加視窗，但無法讀取 UI Automation：'+(inspected?.error||'未知錯誤')+'。此軟體可能需要其他控制介面。'}};row.append(label,btn);root.append(row)});if(!r.windows.length)root.textContent='目前沒有可附加的可見應用程式視窗。'}
 $('attach-scan').addEventListener('click',scanAttachApps);
 function appendMessage(role,content,error){$('welcome')?.remove();const row=document.createElement('div');row.className='message'+(error?' error':'');const avatar=document.createElement('div');avatar.className='avatar'+(role==='user'?' user':'');avatar.textContent=role==='user'?'你':'K';const body=document.createElement('div');body.className='message-content';const label=document.createElement('div');label.className='message-role';label.textContent=role==='user'?'你':'Local AI Agent';const text=document.createElement('div');text.textContent=content;body.append(label,text);row.append(avatar,body);$('messages').append(row);$('messages').scrollTop=$('messages').scrollHeight}
-function setBusy(v){busy=v;$('send').disabled=v;$('state-dot').classList.toggle('ready',!v);$('status-left').textContent=v?'正在回應…':'就緒';$('composer-state').textContent=v?'Local AI Agent 正在處理訊息…':'本機推論 · 對話記憶保存在此電腦'}
+function setBusy(v){busy=v;$('send').disabled=v;$('state-dot').classList.toggle('ready',!v);$('status-left').textContent=v?'正在回應…':'就緒';const state=$('composer-state');state.textContent=v?'Local AI Agent 正在處理訊息…':'本機推論 · 對話記憶保存在此電腦';state.classList.toggle('is-thinking',v);state.classList.toggle('is-complete',!v);state.classList.remove('is-long-thinking');if(thinkingLongTimer)clearTimeout(thinkingLongTimer);if(thinkingFinishTimer)clearTimeout(thinkingFinishTimer);thinkingLongTimer=v?setTimeout(()=>{if(busy)state.classList.add('is-long-thinking')},10000):null;thinkingFinishTimer=!v?setTimeout(()=>state.classList.remove('is-complete'),300):null}
 async function call(name,...args){if(!window.pywebview?.api){toast('桌面服務尚未就緒');return null}try{return await window.pywebview.api[name](...args)}catch(e){toast(String(e));return null}}
 async function sendChat(){const input=$('chat-input'),value=input.value.trim();if(!value||busy)return;input.value='';appendMessage('user',value);setBusy(true);const r=await call('chat',value,$('chat-mode').value);if(!r?.ok){appendMessage('assistant',r?.error||'無法送出訊息',true);setBusy(false)}}
 $('send').onclick=sendChat;$('chat-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
