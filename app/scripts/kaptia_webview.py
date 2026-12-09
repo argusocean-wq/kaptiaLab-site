@@ -630,7 +630,7 @@ class Bridge:
             except RuntimeError as exc:
                 return {"ok":False,"error":str(exc)}
         with self.chat_lock:
-            if self.chat_busy:return {"ok":False,"error":"Kaptia 正在回應上一則訊息"}
+            if self.chat_busy:return {"ok":False,"error":"Local AI Agent 正在回應上一則訊息"}
             self.chat_busy=True
             self.model_loading=self.generator is None
         def worker():
@@ -810,16 +810,16 @@ def main():
         try:
             ensure_webview2_runtime(APP_DIR/"installer"/"assets"/"MicrosoftEdgeWebview2Setup.exe")
         except Exception as exc:
-            message=f"Kaptia 無法準備 Microsoft Edge WebView2 Runtime。\\n\\n{type(exc).__name__}: {exc}\\n\\n請確認網路連線後重新啟動 Kaptia。"
+            message=f"Local AI Agent 無法準備 Microsoft Edge WebView2 Runtime。\\n\\n{type(exc).__name__}: {exc}\\n\\n請確認網路連線後重新啟動 Local AI Agent。"
             try:
                 import ctypes
-                ctypes.windll.user32.MessageBoxW(0,message,"Kaptia - 必要元件安裝失敗",0x10)
+                ctypes.windll.user32.MessageBoxW(0,message,"Local AI Agent - 必要元件安裝失敗",0x10)
             except Exception:
                 pass
             raise
     api=Bridge()
     ui_path=APP_DIR/"ui"/"web"/"index.html"
-    window=webview.create_window("Local Ai · Personal Assistant",str(ui_path),js_api=api,width=1440,height=900,min_size=(1050,680),background_color="#1b1d1e")
+    window=webview.create_window("Local AI Agent · Personal Assistant",str(ui_path),js_api=api,width=1440,height=900,min_size=(1050,680),background_color="#1b1d1e")
     if os.name == "nt":
         try:
             from kaptia_windows_icon import apply_windows_window_icon
