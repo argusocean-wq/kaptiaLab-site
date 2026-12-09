@@ -1,4 +1,4 @@
-"""Post-deployment smoke checks for the public Kaptia Pages shell."""
+"""Post-deployment smoke checks for the public Local AI Agent Pages shell."""
 from __future__ import annotations
 
 import json
@@ -9,7 +9,7 @@ from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 
-USER_AGENT = "Kaptia-Pages-SmokeCheck/1.0"
+USER_AGENT = "Local-AI-Agent-Pages-SmokeCheck/1.0"
 TIMEOUT_SECONDS = 15
 ATTEMPTS = 6
 RETRY_DELAY_SECONDS = 5
@@ -60,6 +60,9 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
         "manifest": (base + "manifest.webmanifest", "json"),
         "releases": (base + "releases.json", "json"),
         "installer": (base + "downloads/Kaptia-Setup.exe", "binary"),
+        "favicon_ico": (base + "favicon.ico?v=20261206-2", "binary"),
+        "favicon_png": (base + "assets/favicon-32.png?v=20261206-2", "binary"),
+        "favicon_svg": (base + "assets/favicon.svg?v=20261206-2", "svg"),
     }
     last_error: Exception | None = None
     for attempt in range(1, ATTEMPTS + 1):
@@ -67,13 +70,16 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
             results: dict[str, str] = {}
             html, html_type = _fetch(checks["html"][0], host)
             html_text = html.decode("utf-8", errors="replace")
-            if not any(name in html_text for name in ("Kaptia", "kaptiaLab")) or 'id="releaseList"' not in html_text:
+            if not any(name in html_text for name in ("Local AI Agent", "Local AI")) or 'id="releaseList"' not in html_text:
                 raise RuntimeError("部署後 HTML 缺少預期產品標題或版本公告區塊")
             if not all(f'value="{locale}"' in html_text for locale in ("zh-TW", "zh-CN", "en", "ja", "ko")) or 'id="setupDialog"' not in html_text:
                 raise RuntimeError("部署後 HTML 缺少五語言 Setup 選擇器或下載檢查視窗")
             if "html" not in html_type.lower():
                 raise RuntimeError(f"HTML Content-Type 不符合預期：{html_type}")
-            results["html"] = "200 + expected shell markers"
+            for icon_path in ("./favicon.ico?v=20261206-2", "./assets/favicon-32.png?v=20261206-2", "./assets/favicon.svg?v=20261206-2"):
+                if icon_path not in html_text:
+                    raise RuntimeError(f"HTML shell missing favicon reference: {icon_path}")
+            results["html"] = "200 + expected shell markers + favicon references"
 
             catalog_bytes, catalog_type = _fetch(checks["model_catalog"][0], host)
             catalog_text = catalog_bytes.decode("utf-8", errors="replace")
@@ -93,11 +99,14 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
 
             manifest_bytes, manifest_type = _fetch(checks["manifest"][0], host)
             manifest = json.loads(manifest_bytes.decode("utf-8"))
-            if not isinstance(manifest, dict) or not (str(manifest.get("name", "")).lower().startswith("kaptia") or manifest.get("short_name") == "Kaptia"):
+            if not isinstance(manifest, dict) or not (str(manifest.get("name", "")).lower().startswith("local ai") or manifest.get("short_name") == "Local AI"):
                 raise RuntimeError("Web manifest JSON 格式或產品名稱不符預期")
             if "json" not in manifest_type.lower() and "manifest" not in manifest_type.lower() and "text/plain" not in manifest_type.lower():
                 raise RuntimeError(f"Manifest Content-Type 不符合預期：{manifest_type}")
-            results["manifest"] = "200 + valid JSON/name"
+            manifest_icons = manifest.get("icons", [])
+            if not isinstance(manifest_icons, list) or not any(isinstance(icon, dict) and icon.get("src") == "./assets/favicon-32.png?v=20261206-2" and icon.get("type") == "image/png" and icon.get("sizes") == "32x32" for icon in manifest_icons):
+                raise RuntimeError("Web manifest missing PNG favicon entry")
+            results["manifest"] = "200 + valid JSON/name + PNG icon entry"
 
             release_bytes, release_type = _fetch(checks["releases"][0], host)
             release_data = json.loads(release_bytes.decode("utf-8"))
@@ -119,6 +128,22 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
             if installer_meta.get("tag_name") != latest_tag or not latest_tag:
                 raise RuntimeError("安裝檔版本標籤與最新發布版本不一致")
             results["releases"] = "200 + same-origin release metadata and installer version match"
+
+            ico_bytes, _ = _fetch(checks["favicon_ico"][0], host)
+            if len(ico_bytes) < 22 or ico_bytes[:4] != bytes((0,0,1,0)):
+                raise RuntimeError("Published favicon.ico is missing or has invalid ICO signature")
+            results["favicon_ico"] = f"200 + valid ICO ({len(ico_bytes)} bytes)"
+
+            png_bytes, png_type = _fetch(checks["favicon_png"][0], host)
+            if len(png_bytes) < 32 or not png_bytes.startswith(bytes((137,80,78,71,13,10,26,10))) or "image/png" not in png_type.lower():
+                raise RuntimeError(f"Published favicon PNG is missing, invalid, or wrong MIME ({png_type})")
+            results["favicon_png"] = f"200 + valid PNG ({len(png_bytes)} bytes)"
+
+            svg_bytes, svg_type = _fetch(checks["favicon_svg"][0], host)
+            svg_text = svg_bytes.decode("utf-8", errors="replace")
+            if "<svg" not in svg_text or "image/svg+xml" not in svg_type.lower():
+                raise RuntimeError(f"Published favicon SVG is missing, invalid, or wrong MIME ({svg_type})")
+            results["favicon_svg"] = "200 + valid SVG and MIME"
 
             installer_bytes, installer_type = _fetch(checks["installer"][0], host)
             if len(installer_bytes) < 1024 or not installer_bytes.startswith(b"MZ"):
@@ -144,7 +169,7 @@ def main() -> int:
     try:
         result = verify_deployed_site(sys.argv[1])
     except Exception as exc:
-        print(f"[FAIL] Kaptia Pages not healthy: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"[FAIL] Local AI Agent Pages not healthy: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
     for name, status in result.items():
         print(f"[PASS] {name}: {status}")
