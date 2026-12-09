@@ -3,10 +3,13 @@ from __future__ import annotations
 import json, os, subprocess, sys, threading
 from pathlib import Path
 import webview
-from local_document_session import LocalDocumentSession
 
 APP_DIR=Path(__file__).resolve().parent.parent
 if str(APP_DIR) not in sys.path: sys.path.insert(0,str(APP_DIR))
+try:
+    from local_document_session import LocalDocumentSession
+except ImportError:
+    from scripts.local_document_session import LocalDocumentSession
 ROOT=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"Kaptia"
 SETTINGS_PATH=ROOT/"settings.json"
 PYTHON=str(Path(sys.executable).with_name("python.exe") if Path(sys.executable).name.lower()=="pythonw.exe" else Path(sys.executable))
@@ -816,7 +819,7 @@ def main():
             raise
     api=Bridge()
     ui_path=APP_DIR/"ui"/"web"/"index.html"
-    window=webview.create_window("Kaptia · Personal Assistant",str(ui_path),js_api=api,width=1440,height=900,min_size=(1050,680),background_color="#1b1d1e")
+    window=webview.create_window("Local Ai · Personal Assistant",str(ui_path),js_api=api,width=1440,height=900,min_size=(1050,680),background_color="#1b1d1e")
     if os.name == "nt":
         try:
             from kaptia_windows_icon import apply_windows_window_icon
