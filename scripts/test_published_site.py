@@ -43,7 +43,7 @@ class PublishedSiteTests(unittest.TestCase):
     def test_valid_base_url_adds_trailing_slash(self):
         base, host = _normalise_base("https://argusocean-wq.github.io/kaptiaLab-site")
         self.assertEqual(base, "https://argusocean-wq.github.io/kaptiaLab-site/")
-        self.assertEqual(host, "example.github.io")
+        self.assertEqual(host, "argusocean-wq.github.io")
 
     def test_valid_published_assets_pass(self):
         base = "https://argusocean-wq.github.io/kaptiaLab-site/"
