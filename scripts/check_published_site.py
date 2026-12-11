@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sys
 import time
+import xml.etree.ElementTree as ET
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
@@ -59,6 +60,7 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
         "service_worker": (base + "sw.js", "javascript"),
         "manifest": (base + "manifest.webmanifest", "json"),
         "releases": (base + "releases.json", "json"),
+        "favicon": (base + "assets/favicon.svg?v=20261206", "image/svg+xml"),
         "installer": (base + "downloads/Kaptia-Setup.exe", "binary"),
     }
     last_error: Exception | None = None
@@ -73,7 +75,9 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
                 raise RuntimeError("部署後 HTML 缺少五語言 Setup 選擇器或下載檢查視窗")
             if "html" not in html_type.lower():
                 raise RuntimeError(f"HTML Content-Type 不符合預期：{html_type}")
-            results["html"] = "200 + expected shell markers"
+            if 'href="./assets/favicon.svg?v=20261206"' not in html_text:
+                raise RuntimeError("首頁 favicon link 或版本快取參數缺失")
+            results["html"] = "200 + expected shell markers and favicon link"
 
             catalog_bytes, catalog_type = _fetch(checks["model_catalog"][0], host)
             catalog_text = catalog_bytes.decode("utf-8", errors="replace")
@@ -81,7 +85,20 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
                 raise RuntimeError("Published model catalog is missing verified runtime/artifact compatibility markers")
             if "html" not in catalog_type.lower():
                 raise RuntimeError(f"Model catalog Content-Type does not match HTML: {catalog_type}")
+            if 'href="./assets/favicon.svg?v=20261206"' not in catalog_text:
+                raise RuntimeError("模型目錄頁 favicon link 或版本快取參數缺失")
             results["model_catalog"] = "200 + supported runtime and artifact compatibility markers"
+
+            favicon_bytes, favicon_type = _fetch(checks["favicon"][0], host)
+            try:
+                root = ET.fromstring(favicon_bytes)
+            except ET.ParseError as exc:
+                raise RuntimeError(f"Published favicon is not valid XML/SVG: {exc}") from exc
+            if root.tag.split("}")[-1] != "svg":
+                raise RuntimeError("Published favicon document root is not SVG")
+            if "svg" not in favicon_type.lower():
+                raise RuntimeError(f"Favicon Content-Type does not match SVG: {favicon_type}")
+            results["favicon"] = f"200 + valid SVG ({len(favicon_bytes)} bytes)"
 
             sw_bytes, sw_type = _fetch(checks["service_worker"][0], host)
             sw_text = sw_bytes.decode("utf-8", errors="replace")
