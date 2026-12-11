@@ -65,9 +65,15 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path app/dist | Out-Null
           $commit = (git rev-parse HEAD).Trim()
+          $buildNumber = [int]$env:GITHUB_RUN_NUMBER
+          $versionMajor = [math]::Floor($buildNumber / 100)
+          $versionMinor = $buildNumber % 100
+          $releaseVersion = "v{0}.{1:D2}" -f $versionMajor, $versionMinor
+          "RELEASE_VERSION=$releaseVersion" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           @"
-          BUILD_NUMBER = $env:GITHUB_RUN_NUMBER
-          BUILD_TAG = "kaptia-build-$env:GITHUB_RUN_NUMBER"
+          BUILD_NUMBER = $buildNumber
+          RELEASE_VERSION = "$releaseVersion"
+          BUILD_TAG = "$releaseVersion"
           SOURCE_COMMIT = "$commit"
           "@ | Set-Content -Path app/installer/build_info.py -Encoding utf8
           @'
@@ -166,8 +172,8 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: kaptia-build-${{ github.run_number }}
-          name: Kaptia Windows Installer ${{ github.run_number }}
+          tag_name: ${{ env.RELEASE_VERSION }}
+          name: Local AI Agent Windows Installer ${{ env.RELEASE_VERSION }}
           body_path: app/RELEASE_NOTES.md
           files: |
             dist/Kaptia-Setup.exe
