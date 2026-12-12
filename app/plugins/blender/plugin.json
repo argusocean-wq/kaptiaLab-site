@@ -1,1 +1,1 @@
-{"default_enabled":true,"description":"Blender 後台建模並匯出 FBX/OBJ/glTF","id":"blender","name":"Blender","tools":["blender_status","blender_build_model"],"version":"1.0.0"}
+{"default_enabled":true,"description":"Blender 後台建模並匯出 FBX/OBJ/glTF，含打光渲染","id":"blender","name":"Blender","tools":["blender_status","blender_build_model","blender_render_model"],"version":"1.1.0"}

@@ -83,7 +83,8 @@ def tool_loop_system():
     lines.append("建立 Roblox 遊戲時依序：roblox_status 檢查、必要時 roblox_install_plugin 與 "
                  "roblox_open_studio、roblox_list_children 看場景，再連續 roblox_create_instance / "
                  "roblox_set_script_source 把物件與遊戲邏輯建出來，最後 roblox_list_children 確認。"
-                 "需要自訂模型時先 blender_build_model 匯出，再 roblox_create_model_placeholder 佔位並告知手動匯入路徑。"
+                 "需要自訂模型時用 model_build 路由：簡易建模（基本幾何/零件/道具）自動用 Forma，"
+                 "複雜建模（打光/渲染/動畫/綁定/場景級）自動用 Blender；匯出後再 roblox_create_model_placeholder 佔位並告知手動匯入路徑。"
                  "工具回報未連線或失敗時如實告知使用者，不要假裝成功。")
     return "\n".join(lines)
 

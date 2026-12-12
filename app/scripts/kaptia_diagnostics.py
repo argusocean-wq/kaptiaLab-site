@@ -150,7 +150,7 @@ def run_diagnostics(model_id: str = "",
     preflight = run_preflight(install_root=cache, include_network=False,
                               include_vcredist=os.name == "nt")
     for item in preflight["checks"]:
-        if item["id"] in {"gpu", "vcredist", "roblox_studio", "blender"}:
+        if item["id"] in {"gpu", "vcredist", "roblox_studio", "blender", "forma"}:
             add(item["id"], item["label"], item["status"], item["detail"])
 
     ok = hard_failures == 0

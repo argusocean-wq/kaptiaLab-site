@@ -21,4 +21,20 @@
 
 - `blender_status` 偵測 Blender：環境變數 `KAPTIA_BLENDER_PATH`、設定檔 `blender_path`、PATH、常見安裝目錄。
 - `blender_build_model` 以基本幾何（cube/sphere/cylinder/cone/torus/plane，含位置、縮放、旋轉、顏色）產生 bpy 腳本，用 `blender --background --python` 後台建模，匯出 FBX/OBJ/glTF 到工作區 `models/`（未設工作區時為 `%LOCALAPPDATA%\Kaptia\models`），回報輸出路徑與 log 摘要。
+- `blender_render_model` 複雜建模＋打光渲染：`options` 可設燈光（SUN/POINT/SPOT/AREA、位置、能量、顏色）、相機（位置、旋轉、焦距）、解析度與渲染引擎（Eevee/Cycles），省略時用預設棚燈，輸出 PNG。
 - 產生的腳本只含驗證過的數值與字串，不接受模型提供的任意程式碼。
+
+## Forma（簡易建模）
+
+- Forma 是為 AI agent 設計的 headless 宣告式建模引擎，經 Node.js 以 `npx -y forma-3d@0.4.6 eval` 呼叫（版本釘選，首次使用由 npx 下載，屬正常流程）。需要 Node.js 18 以上（含 npx）；套用模型或安裝流程會自動安裝 Node.js。
+- `forma_status` 檢查 Node/npx 可用性；`forma_build_model` 接受 Forma-Pipe 腳本（例 `part = box(4, 2, 0.4) | cut(cyl(0.5, 1))`）或基本幾何規格（cube/cylinder），匯出 GLB/OBJ/STL；`forma_inspect` 檢查模型檔幾何資訊。
+- forma-3d 為 GPL-3.0-or-later；Local AI Agent 僅以外部程序呼叫，不連結、不打包其程式碼。
+- 匯出的 GLB/OBJ 匯入 Roblox Studio 沿用既有流程：`roblox_create_model_placeholder` 佔位＋Home > Import 3D 手動匯入。
+
+## 建模路由（model_build）
+
+建模任務優先用 `model_build`，依任務自動分流，結果回報使用的引擎與原因：
+
+- **簡易建模 → Forma**：基本幾何、零件、道具、家具、布林切割/倒角等低複雜度任務。
+- **複雜建模 → Blender**：打光、渲染、動畫、骨骼/綁定、粒子、複雜材質/UV、場景級（物件數超過 40）等任務；含打光/渲染需求時走 `blender_render_model` 輸出 PNG。
+- `engine` 可指定 `forma` 或 `blender`，指定時遵從指定、不自動切換；`auto` 時 Forma 失敗或不可用會自動 fallback 到 Blender 並在結果標示 `fallback_from`。
