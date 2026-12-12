@@ -1,10 +1,10 @@
-# KaptiaLab
+# Local AI Agent
 
-KaptiaLab 是以 Windows 桌面為主要目標的本機 AI 助手專案。此倉庫同時包含產品官網與完整應用程式原始碼。
+Local AI Agent 是以 Windows 桌面為主要目標的本機 AI 助手專案。此倉庫同時包含產品官網與完整應用程式原始碼。
 
 ## 專案結構
 
-- `/`：KaptiaLab 官方網站（GitHub Pages）。
+- `/`：Local AI Agent 官方網站（GitHub Pages）。
 - `/app/`：桌面應用程式、安裝器、CLI、Attach、Cloud Compute、VS Code 擴充、測試與技術文件。
 - `/.github/workflows/`：官網部署與網站驗證工作流程。
 
