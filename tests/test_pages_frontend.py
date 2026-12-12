@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from html.parser import HTMLParser
 from pathlib import Path
+import json
 import shutil
 import subprocess
 import tempfile
@@ -45,6 +46,7 @@ class PagesFrontendTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.html = HTML_PATH.read_text(encoding="utf-8")
         cls.catalog = (ROOT / "models.html").read_text(encoding="utf-8")
+        cls.release_notes = json.loads((ROOT / "release-notes.json").read_text(encoding="utf-8"))
         cls.pages_workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
         cls.installer_workflow = (ROOT / ".github/workflows/build-windows-installer.yml").read_text(encoding="utf-8")
         cls.release_notes = (ROOT / "app/RELEASE_NOTES.md").read_text(encoding="utf-8")
@@ -190,6 +192,29 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("grid-template-columns:minmax(0,1fr)", self.html)
         self.assertIn("@media(max-width:800px) and (orientation:landscape)", self.html)
 
+
+
+    def test_model_catalog_supports_all_site_locales_and_redetects_browser_language(self) -> None:
+        locales = ("zh-TW", "zh-CN", "en", "ja", "ko", "fr", "de", "es", "pt-BR", "it", "ru", "ar", "th", "vi", "id")
+        for locale in locales:
+            self.assertIn(f'"{locale}":{{', self.catalog, f"Missing model catalog locale: {locale}")
+        self.assertIn("navigator.languages", self.catalog)
+        self.assertIn('document.documentElement.dir=locale==="ar"?"rtl":"ltr"', self.catalog)
+        self.assertNotIn("localStorage", self.html)
+        self.assertNotIn("savedLanguage", self.html)
+
+    def test_v178_release_notes_are_localized_and_installer_checksum_is_verified(self) -> None:
+        locales = ("zh-TW", "zh-CN", "en", "ja", "ko", "fr", "de", "es", "pt-BR", "it", "ru", "ar", "th", "vi", "id")
+        self.assertIn("v1.78", self.release_notes)
+        for locale in locales:
+            self.assertTrue(self.release_notes["v1.78"].get(locale), f"Missing v1.78 release note locale: {locale}")
+        self.assertIn("release.notes_by_locale && release.notes_by_locale[currentLocale()]", self.html)
+        self.assertIn("Kaptia-Setup.exe.sha256", self.pages_workflow)
+        self.assertIn("sha256sum --check --strict", self.pages_workflow)
+        self.assertIn("notes_by_locale:", self.pages_workflow)
+        checker = (ROOT / "scripts/check_published_site.py").read_text(encoding="utf-8")
+        self.assertIn("hashlib.sha256(installer_bytes).hexdigest()", checker)
+        self.assertIn("expected_size", checker)
 
     def test_local_ai_agent_brand_and_favicon_assets_are_consistent(self) -> None:
         self.assertIn("<title>Local AI Agent", self.html)
