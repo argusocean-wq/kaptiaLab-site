@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import urllib.request
@@ -251,3 +252,115 @@ def ensure_webview2_runtime(
             f"安裝程式 exit code={result.returncode}；{detail}"
         )
     return installed
+
+
+GITHUB_CLI_PACKAGE_ID = "GitHub.cli"
+GITHUB_CLI_TIMEOUT_SECONDS = 900
+
+
+def find_github_cli_executable() -> Path | None:
+    """Find GitHub CLI without reading or changing any GitHub credentials."""
+    from_path = shutil.which("gh")
+    candidates: list[Path] = []
+    if from_path:
+        candidates.append(Path(from_path))
+
+    for root in (os.environ.get("ProgramW6432"), os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):
+        if root:
+            candidates.append(Path(root) / "GitHub CLI" / "gh.exe")
+
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        candidates.append(Path(local_app_data) / "Programs" / "GitHub CLI" / "gh.exe")
+
+    seen: set[str] = set()
+    for candidate in candidates:
+        key = str(candidate).casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            if candidate.is_file():
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
+def probe_github_cli() -> dict[str, str] | None:
+    """Return the installed GitHub CLI path/version; never performs authentication."""
+    executable = find_github_cli_executable()
+    if executable is None:
+        return None
+    result = subprocess.run(
+        [str(executable), "--version"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=20,
+        check=False,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if result.returncode != 0:
+        return None
+    output = (result.stdout or result.stderr).strip().splitlines()
+    version = output[0].strip() if output else "GitHub CLI (version unavailable)"
+    return {"path": str(executable), "version": version}
+
+
+def ensure_github_cli(winget_executable: str | Path | None, *, output_callback=None) -> dict[str, str]:
+    """Install GitHub CLI through WinGet when absent; never log in or change credentials.
+
+    GitHub CLI is an optional companion utility. Missing WinGet is reported as a
+    skip so this optional dependency can never block the core Kaptia installation.
+    """
+    existing = probe_github_cli()
+    if existing:
+        return {"status": "already-installed", **existing}
+
+    if not winget_executable:
+        return {
+            "status": "skipped",
+            "reason": "找不到 winget；已略過 GitHub CLI 安裝，不影響 Local AI Agent。",
+        }
+
+    command = [
+        str(winget_executable), "install", "--id", GITHUB_CLI_PACKAGE_ID,
+        "--exact", "--source", "winget", "--silent",
+        "--accept-package-agreements", "--accept-source-agreements",
+        "--disable-interactivity",
+    ]
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=GITHUB_CLI_TIMEOUT_SECONDS,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("GitHub CLI 安裝逾時（15 分鐘）。") from exc
+
+    output = "\n".join(part for part in (result.stdout, result.stderr) if part).strip()
+    if output_callback and output:
+        for line in output.splitlines():
+            output_callback(line.rstrip())
+
+    if result.returncode not in (0, 3010):
+        detail = output[-1800:]
+        raise RuntimeError(
+            f"winget 安裝 GitHub CLI 失敗（exit code {result.returncode}）。"
+            + (f" {detail}" if detail else "")
+        )
+
+    installed = probe_github_cli()
+    if not installed:
+        raise RuntimeError(
+            "winget 已結束，但找不到 gh.exe。請重新開啟 Windows，或手動執行 "
+            "winget install --id GitHub.cli --source winget。"
+        )
+    return {"status": "installed", **installed}
