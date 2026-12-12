@@ -25,8 +25,6 @@ def load_language_engine():
     quantization = os.environ.get("KAPTIA_QUANTIZATION", "4bit").strip().lower()
     if not model_id:
         raise ValueError("KAPTIA_MODEL_ID 不可為空。")
-    if quantization not in {"4bit", "none"}:
-        raise ValueError("KAPTIA_QUANTIZATION 僅支援 4bit 或 none。")
     cuda_available = torch.cuda.is_available()
     backend = validate_runtime_config(
         cuda_available=cuda_available,
@@ -40,22 +38,27 @@ def load_language_engine():
         model_kwargs["torch_dtype"] = (
             torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
         )
-        if quantization == "4bit":
+        if quantization in {"4bit", "8bit"}:
             try:
                 from transformers import BitsAndBytesConfig
                 import bitsandbytes  # noqa: F401
             except ImportError as exc:
                 raise RuntimeError(
-                    "4-bit 推論依賴 bitsandbytes，但目前環境無法載入。"
+                    "量化推論依賴 bitsandbytes，但目前環境無法載入。"
                     "請確認 Windows、PyTorch、CUDA 與 bitsandbytes 版本相容，"
                     "或在有足夠 VRAM 時將量化方式改為「不量化」。"
                 ) from exc
-            model_kwargs["quantization_config"] = BitsAndBytesConfig(
-                load_in_4bit=True,
-                bnb_4bit_quant_type="nf4",
-                bnb_4bit_use_double_quant=True,
-                bnb_4bit_compute_dtype=model_kwargs["torch_dtype"],
-            )
+            if quantization == "4bit":
+                model_kwargs["quantization_config"] = BitsAndBytesConfig(
+                    load_in_4bit=True,
+                    bnb_4bit_quant_type="nf4",
+                    bnb_4bit_use_double_quant=True,
+                    bnb_4bit_compute_dtype=model_kwargs["torch_dtype"],
+                )
+            else:
+                model_kwargs["quantization_config"] = BitsAndBytesConfig(
+                    load_in_8bit=True,
+                )
     elif backend == "cpu":
         model_kwargs["device_map"] = {"": "cpu"}
         model_kwargs["torch_dtype"] = torch.float32

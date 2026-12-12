@@ -14,6 +14,11 @@ import struct
 from pathlib import Path
 from typing import Any
 
+try:
+    from model_catalog import QUANTIZATION_OPTIONS, estimate_vram_gb, find_model
+except ImportError:
+    from scripts.model_catalog import QUANTIZATION_OPTIONS, estimate_vram_gb, find_model
+
 
 def _check(checks: list[dict[str, str]], key: str, label: str,
            status: str, detail: str) -> None:
@@ -66,17 +71,26 @@ def run_diagnostics(model_id: str = "",
                 if capability < (6, 0):
                     add("gpu_capability", "GPU 運算能力", "fail",
                         f"Compute Capability {cc} 低於 NF4 量化最低要求 6.0。")
-                elif vram_gb < 8:
-                    add("vram", "GPU VRAM", "fail",
-                        f"{vram_gb} GB；低於 Local AI Agent Qwen3-8B 4-bit 的保守最低門檻 8 GB。")
-                elif vram_gb < 12:
-                    add("vram", "GPU VRAM", "warn",
-                        f"{vram_gb} GB；可嘗試 4-bit，但較長上下文可能造成 OOM；建議 12 GB 以上。")
                 else:
-                    add("vram", "GPU VRAM", "pass", f"{vram_gb} GB；符合建議容量。")
-                if quantization == "none" and vram_gb < 20:
-                    add("unquantized_vram", "未量化 VRAM", "fail",
-                        f"{vram_gb} GB；未量化 Qwen3-8B 建議至少 20 GB VRAM。")
+                    entry = find_model(str(model_id).strip())
+                    if entry is not None and quantization in QUANTIZATION_OPTIONS:
+                        needed = estimate_vram_gb(entry["params_b"], quantization)
+                        if needed > vram_gb:
+                            add("vram", "GPU VRAM", "fail",
+                                f"{vram_gb} GB；{entry['name']} 以 {quantization} 預估需要約 {needed} GB 權重 VRAM，"
+                                "請改用較小模型或更強量化。")
+                        elif needed > vram_gb - 2:
+                            add("vram", "GPU VRAM", "warn",
+                                f"{vram_gb} GB；{entry['name']} 以 {quantization} 預估約 {needed} GB，"
+                                "剩餘空間有限，較長上下文可能造成 OOM。")
+                        else:
+                            add("vram", "GPU VRAM", "pass",
+                                f"{vram_gb} GB；{entry['name']} 以 {quantization} 預估約 {needed} GB，容量足夠。")
+                    elif vram_gb < 8:
+                        add("vram", "GPU VRAM", "warn",
+                            f"{vram_gb} GB；僅適合小型模型 4-bit，請在設定中確認預估 VRAM。")
+                    else:
+                        add("vram", "GPU VRAM", "pass", f"{vram_gb} GB。")
             except Exception as exc:
                 gpu_name, vram_gb, capability = None, None, None
                 add("gpu_probe", "GPU 資訊", "fail", f"{type(exc).__name__}: {exc}")
@@ -101,18 +115,18 @@ def run_diagnostics(model_id: str = "",
         add("transformers", "Transformers", "fail",
             f"無法載入：{type(exc).__name__}: {exc}。")
 
-    if quantization == "4bit":
+    if quantization in {"4bit", "8bit"}:
         try:
             bnb = importlib.import_module("bitsandbytes")
-            add("bitsandbytes", "4-bit 量化套件", "pass",
+            add("bitsandbytes", "量化套件", "pass",
                 f"bitsandbytes {getattr(bnb, '__version__', '已載入')} 可被目前 Python 載入。")
         except Exception as exc:
-            add("bitsandbytes", "4-bit 量化套件", "fail",
+            add("bitsandbytes", "量化套件", "fail",
                 f"bitsandbytes 載入失敗：{type(exc).__name__}: {exc}。請檢查 PyTorch、CUDA 與 bitsandbytes 相容性。")
-    elif quantization != "none":
+    elif quantization not in QUANTIZATION_OPTIONS:
         add("quantization", "量化設定", "fail", f"不支援的量化設定：{quantization!r}。")
     else:
-        add("bitsandbytes", "4-bit 量化套件", "pass", "目前設定為不量化，不需要 bitsandbytes。")
+        add("bitsandbytes", "量化套件", "pass", "目前設定為不量化，不需要 bitsandbytes。")
 
     model_id = str(model_id).strip()
     add("model_id", "模型識別碼", "pass" if model_id and len(model_id) <= 200 and not any(c.isspace() for c in model_id) else "fail",

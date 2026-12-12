@@ -20,6 +20,7 @@ try:
     from installer.windows_dependencies import ensure_webview2_runtime
     from kaptia_diagnostics import run_diagnostics
     from kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
+    from model_catalog import QUANTIZATION_OPTIONS, catalog_payload
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -31,6 +32,7 @@ except ImportError:
     from installer.windows_dependencies import ensure_webview2_runtime
     from scripts.kaptia_diagnostics import run_diagnostics
     from scripts.kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
+    from scripts.model_catalog import QUANTIZATION_OPTIONS, catalog_payload
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
@@ -89,10 +91,13 @@ class Bridge:
         settings=_read_settings()
         model=str(settings.get("model_id") or "").strip()
         quant=settings.get("quantization") or os.environ.get("KAPTIA_QUANTIZATION","4bit")
+        gpu_vram_gb=None
         try:
             hw=detect_hardware()
             gpu=", ".join(str(x.get("name","NVIDIA GPU")) for x in hw.gpus) or "未偵測到 NVIDIA GPU"
             hardware=f"{gpu} · RAM {hw.ram_total_gb} GB"
+            vram_values=[x.get("vram_mb") for x in hw.gpus if x.get("vram_mb")]
+            if vram_values: gpu_vram_gb=round(max(vram_values)/1024,1)
         except Exception:
             hardware="硬體資訊暫不可用"
         try:
@@ -109,7 +114,7 @@ class Bridge:
         except (OSError,ValueError):
             build="development"
         return {"build":build,"model_id":model,"model":model.split("/")[-1] if model else "未選擇模型","model_status":model_status,
-                "ready":ready,"status":self.status,"hardware":hardware,"memory":memory,"quantization":quant}
+                "ready":ready,"status":self.status,"hardware":hardware,"memory":memory,"quantization":quant,"model_catalog":catalog_payload(gpu_vram_gb)}
 
     def diagnostics(self):
         settings = _read_settings()
@@ -601,7 +606,7 @@ class Bridge:
         quantization=str(quantization).strip().lower()
         if not model_id or len(model_id)>200 or any(ch.isspace() for ch in model_id):
             return {"ok":False,"error":"模型識別碼格式無效"}
-        if quantization not in {"4bit","none"}:
+        if quantization not in QUANTIZATION_OPTIONS:
             return {"ok":False,"error":"量化方式無效"}
         ROOT.mkdir(parents=True,exist_ok=True)
         data=_read_settings()
