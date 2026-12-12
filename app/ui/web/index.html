@@ -350,7 +350,7 @@ body{background:var(--bg);}
 </main>
 </div><div id="toast"></div>
 <script>
-const $=id=>document.getElementById(id);let busy=false;let activePage='chat';let archiveOffset=0,archiveTotal=0,archiveDetailId='',archiveDetailOffset=0;
+const $=id=>document.getElementById(id);let busy=false;let thinkingLongTimer=null;let thinkingFinishTimer=null;let activePage='chat';let archiveOffset=0,archiveTotal=0,archiveDetailId='',archiveDetailOffset=0;
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
 function switchPage(name){activePage=name;document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===name));$('chat-layout').style.display=name==='chat'?'grid':'none';if(name==='workspace')loadWorkspaceStatus();if(name==='attach'){scanAttachApps();refreshAttachSessions();refreshAttachPending();refreshAttachVisionStatus();}if(name==='github'){loadGitHubRepositories();loadGitHubProposals();}document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===name));$('top-title').textContent=({chat:'新對話',calendar:'行事曆',memory:'個人記憶',github:'GitHub 專案',workspace:'工作區 Agent',files:'本地文件修改',attach:'Attach 桌面連線',settings:'設定',about:'關於'})[name]||'Local AI Agent';if(name==='memory'){loadMemoryFacts();loadConversationArchives()}}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>switchPage(b.dataset.page)));
@@ -391,7 +391,7 @@ function suggestContextualTool(userText){
  const action=document.createElement('button');action.className='context-tool-open';action.textContent='開啟功能';action.onclick=()=>switchPage(hit.page);
  card.append(copy,action);$('messages').append(card);$('messages').scrollTop=$('messages').scrollHeight;
 }
-function setBusy(v){busy=v;$('send').disabled=v;$('state-dot').classList.toggle('ready',!v);$('status-left').textContent=v?'正在回應…':'就緒';$('composer-state').textContent=v?'Local AI Agent 正在處理訊息…':'本機推論 · 對話記憶保存在此電腦'}
+function setBusy(v){busy=v;$('send').disabled=v;$('state-dot').classList.toggle('ready',!v);$('status-left').textContent=v?'正在回應…':'就緒';const state=$('composer-state');state.textContent=v?'Local AI Agent 正在處理訊息…':'本機推論 · 對話記憶保存在此電腦';state.classList.toggle('is-thinking',v);state.classList.toggle('is-complete',!v);state.classList.remove('is-long-thinking');if(thinkingLongTimer)clearTimeout(thinkingLongTimer);if(thinkingFinishTimer)clearTimeout(thinkingFinishTimer);thinkingLongTimer=v?setTimeout(()=>{if(busy)state.classList.add('is-long-thinking')},10000):null;thinkingFinishTimer=!v?setTimeout(()=>state.classList.remove('is-complete'),300):null}
 async function call(name,...args){if(!window.pywebview?.api){toast('桌面服務尚未就緒');return null}try{return await window.pywebview.api[name](...args)}catch(e){toast(String(e));return null}}
 let lastUserPrompt='';
 async function sendChat(){const input=$('chat-input'),value=input.value.trim();if(!value||busy)return;lastUserPrompt=value;input.value='';appendMessage('user',value);setBusy(true);const r=await call('chat',value,$('chat-mode').value);if(!r?.ok){appendMessage('assistant',r?.error||'無法送出訊息',true);setBusy(false)}}
