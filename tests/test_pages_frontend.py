@@ -46,7 +46,7 @@ class PagesFrontendTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.html = HTML_PATH.read_text(encoding="utf-8")
         cls.catalog = (ROOT / "models.html").read_text(encoding="utf-8")
-        cls.release_notes = json.loads((ROOT / "release-notes.json").read_text(encoding="utf-8"))
+        cls.localized_release_notes = json.loads((ROOT / "release-notes.json").read_text(encoding="utf-8"))
         cls.pages_workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
         cls.installer_workflow = (ROOT / ".github/workflows/build-windows-installer.yml").read_text(encoding="utf-8")
         cls.release_notes = (ROOT / "app/RELEASE_NOTES.md").read_text(encoding="utf-8")
@@ -206,9 +206,9 @@ class PagesFrontendTests(unittest.TestCase):
     def test_v178_release_notes_are_localized_and_installer_checksum_is_verified(self) -> None:
         locales = ("zh-TW", "zh-CN", "en", "ja", "ko", "fr", "de", "es", "pt-BR", "it", "ru", "ar", "th", "vi", "id")
         for version in ("v1.78", "v1.84"):
-            self.assertIn(version, self.release_notes)
+            self.assertIn(version, self.localized_release_notes)
             for locale in locales:
-                self.assertTrue(self.release_notes[version].get(locale), f"Missing {version} release note locale: {locale}")
+                self.assertTrue(self.localized_release_notes[version].get(locale), f"Missing {version} release note locale: {locale}")
         self.assertIn("release.notes_by_locale && release.notes_by_locale[currentLocale()]", self.html)
         self.assertIn("Kaptia-Setup.exe.sha256", self.pages_workflow)
         self.assertIn("sha256sum --check --strict", self.pages_workflow)
