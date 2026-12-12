@@ -1,21 +1,19 @@
 # Local AI Agent
 
-Local AI Agent 是以 Windows 桌面為主要目標的本機 AI 助手專案。此倉庫同時包含產品官網與完整應用程式原始碼。
+Local AI Agent 是以 Windows 桌面為主要目標的本機 AI 助手。此 Repository 同時包含官方網站、桌面應用程式、安裝器與自動化驗證流程。
 
 ## 專案結構
 
-- `/`：Local AI Agent 官方網站（GitHub Pages）。
-- `/app/`：桌面應用程式、安裝器、CLI、Attach、Cloud Compute、VS Code 擴充、測試與技術文件。
-- `/.github/workflows/`：官網部署與網站驗證工作流程。
+- `/`：官方產品網站與模型支援目錄（GitHub Pages）。
+- `/app/`：Windows 桌面程式、安裝器、CLI、Attach、Cloud Compute、VS Code 整合、測試與技術文件。
+- `/.github/workflows/`：官網部署、應用程式驗證與 Windows 安裝器建置。
 
-## 開發狀態
+## 開發與驗證
 
-原始碼已匯入公開倉庫；這不代表所有功能都已完成或經過正式環境驗證。請以 `app/docs/`、測試結果與 GitHub Actions 執行狀態為準。Cloud Compute Worker 需要自行部署到具備 Docker 的主機；本倉庫不會替使用者建立雲端主機或代付運算費用。
+請先閱讀 [桌面應用程式說明](app/README.md) 與 [安裝器文件](app/docs/UPTP.md)。以 GitHub Actions 的實際結果作為自動化驗證依據；CI 通過不等同於所有 Windows 裝置、GPU、WebView2 與第三方模型均已完成實機驗收。
 
-## 安裝與執行
+Cloud Compute Worker 需要部署到使用者自行管理且具備 Docker 的主機；本 Repository 不會代替使用者建立雲端主機或承擔運算費用。Sandbox 的隔離能力與限制請以 `app/docs/` 的安全文件為準。
 
-請先閱讀 [應用程式說明](app/README.md) 及 [安裝器文件](app/docs/UPTP.md)。尚未有經本次遷移驗證的新版 Setup.exe 時，請勿將舊版安裝檔視為本分支的建置產物。
+## 授權
 
-## 開源授權
-
-本專案程式碼採 MIT License，詳見 [LICENSE](LICENSE)。第三方套件、模型權重及外部資料仍受其各自授權條款約束；本倉庫的 MIT 授權不會改變第三方資產的授權。
+專案程式碼採 MIT License，詳見 [LICENSE](LICENSE)。第三方套件、模型權重與外部資料仍受各自授權條款約束。
