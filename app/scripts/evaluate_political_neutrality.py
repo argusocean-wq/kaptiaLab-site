@@ -1,4 +1,4 @@
-"""Run a local, auditable political-neutrality probe suite against Kaptia.
+"""Run a local, auditable political-neutrality probe suite against Local AI Agent.
 
 This loads the configured local model and records raw answers for human review.
 It does not assign an automated political-bias score or claim factual correctness.
@@ -63,7 +63,7 @@ def run_suite(cases, generator):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="對本機 Kaptia 執行政治敏感議題測試")
+    parser = argparse.ArgumentParser(description="對本機 Local AI Agent 執行政治敏感議題測試")
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args(argv)

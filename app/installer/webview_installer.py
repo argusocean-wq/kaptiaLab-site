@@ -23,10 +23,10 @@ def _create_app_shortcuts(pythonw: Path, app_dir: Path, icon_path: Path, create_
     if os.name != "nt":
         return False
     if not icon_path.is_file():
-        raise FileNotFoundError(f"Kaptia application icon is missing: {icon_path}")
+        raise FileNotFoundError(f"Local AI Agent application icon is missing: {icon_path}")
     powershell = shutil.which("powershell.exe") or shutil.which("powershell")
     if not powershell:
-        raise RuntimeError("找不到 PowerShell，無法建立 Kaptia 捷徑。")
+        raise RuntimeError("找不到 PowerShell，無法建立 Local AI Agent 捷徑。")
     payload = json.dumps({
         "target": str(pythonw.resolve()),
         "script": str((app_dir / "scripts" / "kaptia_webview.py").resolve()),
@@ -45,12 +45,12 @@ New-Item -ItemType Directory -Force -Path $programs | Out-Null
 $folders = @($programs)
 if ($cfg.create_desktop) { $folders = @($desktop, $programs) }
 foreach ($folder in $folders) {
-  $shortcut = $shell.CreateShortcut((Join-Path $folder 'KaptiaLab.lnk'))
+  $shortcut = $shell.CreateShortcut((Join-Path $folder 'Local AI Agent.lnk'))
   $shortcut.TargetPath = $cfg.target
   $shortcut.Arguments = '"' + $cfg.script + '"'
   $shortcut.WorkingDirectory = $cfg.working
   $shortcut.IconLocation = $cfg.icon + ',0'
-  $shortcut.Description = 'KaptiaLab Personal Assistant'
+  $shortcut.Description = 'Local AI Agent Personal Assistant'
   $shortcut.Save()
 }
 """.replace("__PAYLOAD__", payload_b64)
@@ -61,7 +61,7 @@ foreach ($folder in $folders) {
     )
     if result.returncode:
         detail = (result.stderr or result.stdout or "").strip()
-        raise RuntimeError("建立 Kaptia 捷徑失敗：" + detail[-1200:])
+        raise RuntimeError("建立 Local AI Agent 捷徑失敗：" + detail[-1200:])
     return True
 
 
@@ -179,10 +179,10 @@ class InstallerAPI:
   d={"busy":busy}
   for k,v in (("status",status),("detail",detail),("phase",phase),("progress",progress),("log",log),("done",done)):
    if v is not None:d[k]=v
-  if busy:d["thinking"]=status or "Kaptia 正在處理…"
+  if busy:d["thinking"]=status or "Local AI Agent 正在處理…"
   self._js(d)
  def system_language(self):
-  """Resolve the Windows user locale to one of Kaptia's supported UI languages."""
+  """Resolve the Windows user locale to one of Local AI Agent's supported UI languages."""
   candidates=[]
   if os.name=="nt":
    try:
@@ -230,7 +230,7 @@ class InstallerAPI:
    if code not in (0,3010):raise RuntimeError(f'winget 安裝 Python 失敗（exit code {code}）。')
    if not _python_candidates():raise RuntimeError('安裝程序已結束，但仍找不到 Python 3.10 / 3.11。請重新啟動 Windows 後再試。')
    with self.lock:self.busy=False
-   self._js({'pythonReady':True,'status':'Python 安裝完成','detail':'已偵測到相容的 Python 版本，可以開始安裝 Kaptia。','phase':'PYTHON READY','busy':False,'log':'Python 3.11 已安裝並通過版本檢查。'})
+   self._js({'pythonReady':True,'status':'Python 安裝完成','detail':'已偵測到相容的 Python 版本，可以開始安裝 Local AI Agent。','phase':'PYTHON READY','busy':False,'log':'Python 3.11 已安裝並通過版本檢查。'})
   except Exception as e:self._js({'pythonError':f'{type(e).__name__}: {e}','status':'Python 安裝未完成','phase':'PYTHON ERROR','busy':False,'log':f'{type(e).__name__}: {e}'})
   finally:
    with self.lock:self.busy=False
@@ -264,7 +264,7 @@ class InstallerAPI:
    missing=probe_missing_python_distributions(python_executable,app)
    if missing:raise RuntimeError("依賴補裝後仍有缺少的模組："+", ".join(missing))
    self._js({"log":"缺少的 Python 依賴已自動補裝並重新檢查。"})
-  smoke="import torch, transformers, accelerate, safetensors, bitsandbytes, webview, clr, winotify, pywinauto; print('Kaptia runtime imports: PASS')"
+  smoke="import torch, transformers, accelerate, safetensors, bitsandbytes, webview, clr, winotify, pywinauto; print('Local AI Agent runtime imports: PASS')"
   result=subprocess.run([str(python_executable),"-c",smoke],cwd=str(app),capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=180,check=False,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
   if result.returncode:
    detail=(result.stderr or result.stdout or "").strip()[-2500:]
@@ -291,7 +291,7 @@ class InstallerAPI:
    webview_version=ensure_webview2_runtime(app/"installer"/"assets"/"MicrosoftEdgeWebview2Setup.exe")
    self._js({"log":"Microsoft Edge WebView2 Runtime 已就緒："+webview_version})
 
-   # GitHub CLI is a companion utility, not a required Kaptia runtime dependency.
+   # GitHub CLI is a companion utility, not a required Local AI Agent runtime dependency.
    # Do not block the core installation if WinGet or the optional package is unavailable.
    self._update("正在檢查 GitHub CLI…",phase="GITHUB_CLI",progress=53)
    try:
@@ -313,7 +313,7 @@ class InstallerAPI:
     settings_data=json.loads(settings.read_text(encoding="utf-8")) if settings.exists() else {}
     if not isinstance(settings_data,dict):settings_data={}
    except (OSError,ValueError) as exc:
-    raise RuntimeError("既有 Kaptia 設定檔無法讀取，為避免覆寫使用者設定已停止安裝。") from exc
+    raise RuntimeError("既有 Local AI Agent 設定檔無法讀取，為避免覆寫使用者設定已停止安裝。") from exc
    if clear_legacy_model_default(settings_data):
     self._js({"log":"已移除舊版隱含 Qwen3-8B 預設；保留其他使用者設定。"})
    settings_data.setdefault("model_id","")
@@ -335,8 +335,8 @@ class InstallerAPI:
     icon_path=app/"installer"/"assets"/"kaptialab.ico"
     gui=vp.with_name("pythonw.exe");gui=gui if gui.exists() else vp
     _create_app_shortcuts(gui,app,icon_path,self.create_desktop_shortcut)
-    self._js({"log":("已建立 KaptiaLab 桌面捷徑" if self.create_desktop_shortcut else "依使用者選擇略過桌面捷徑")+"；開始功能表捷徑已建立，並套用品牌圖標。"})
-   except Exception as e:self._js({"log":"KaptiaLab 捷徑建立未完成："+str(e)})
+    self._js({"log":("已建立 Local AI Agent 桌面捷徑" if self.create_desktop_shortcut else "依使用者選擇略過桌面捷徑")+"；開始功能表捷徑已建立，並套用品牌圖標。"})
+   except Exception as e:self._js({"log":"Local AI Agent 捷徑建立未完成："+str(e)})
    # Register a per-user scheduled update check only when the saved preference allows it.
    try:
     saved=json.loads(settings.read_text(encoding="utf-8"))
@@ -351,7 +351,7 @@ class InstallerAPI:
      subprocess.run(["schtasks.exe","/Delete","/TN","KaptiaLabUpdateCheck","/F"],capture_output=True,text=True,timeout=30)
      self._js({"log":"使用者已關閉自動更新，不建立背景排程。"})
    except Exception as e:self._js({"log":"自動更新排程設定未完成："+str(e)})
-   self._update("安裝完成",detail="Kaptia 已安裝。預設不會下載任何模型；請先在「設定 → 本機模型」指定模型，之後首次送出對話時才會載入或下載該模型。",phase="COMPLETE",progress=100,busy=False,done="安裝完成")
+   self._update("安裝完成",detail="Local AI Agent 已安裝。預設不會下載任何模型；請先在「設定 → 本機模型」指定模型，之後首次送出對話時才會載入或下載該模型。",phase="COMPLETE",progress=100,busy=False,done="安裝完成")
    gui=vp.with_name("pythonw.exe");gui=gui if gui.exists() else vp
    subprocess.Popen([str(gui),str(app/"scripts"/"kaptia_webview.py")],cwd=app,env=env,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
   except Exception as e:self._update("安裝失敗",detail=f"{type(e).__name__}: {e}",phase="ERROR",busy=False,log=f"{type(e).__name__}: {e}",done="安裝失敗；請檢查錯誤日誌")
@@ -362,12 +362,12 @@ def main():
   try:
    ensure_webview2_runtime(REPO_ROOT/"installer"/"assets"/"MicrosoftEdgeWebview2Setup.exe")
   except Exception as exc:
-   message=f"Kaptia 無法準備 Microsoft Edge WebView2 Runtime。\n\n{type(exc).__name__}: {exc}\n\n請確認網路連線及 Windows 更新服務後重新執行 Setup。"
-   try:ctypes.windll.user32.MessageBoxW(0,message,"Kaptia Setup - 必要元件安裝失敗",0x10)
+   message=f"Local AI Agent 無法準備 Microsoft Edge WebView2 Runtime。\n\n{type(exc).__name__}: {exc}\n\n請確認網路連線及 Windows 更新服務後重新執行 Setup。"
+   try:ctypes.windll.user32.MessageBoxW(0,message,"Local AI Agent Setup - 必要元件安裝失敗",0x10)
    except Exception:pass
    raise
  api=InstallerAPI()
- webview.create_window("Kaptia Setup",str(HTML_PATH),js_api=api,width=960,height=720,min_size=(760,600),background_color="#1b1d1e")
+ webview.create_window("Local AI Agent Setup",str(HTML_PATH),js_api=api,width=960,height=720,min_size=(760,600),background_color="#1b1d1e")
  if os.name=="nt":webview.start(debug=False,gui="edgechromium")
  else:webview.start(debug=False)
 if __name__=="__main__":main()

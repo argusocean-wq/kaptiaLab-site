@@ -1,10 +1,10 @@
-"""KaptiaLab Cloud Compute client: connects to a user-owned worker, not an LLM API."""
+"""Local AI Agent Cloud Compute client: connects to a user-owned worker, not an LLM API."""
 from __future__ import annotations
 import json, os, urllib.error, urllib.request, uuid
 from typing import Any
 
 PROVIDERS = [
- {"id":"custom","name":"Custom VPS / Dedicated Server","class":"CPU/GPU","status":"supported","connection":"Install Kaptia Worker; provide HTTPS endpoint"},
+ {"id":"custom","name":"Custom VPS / Dedicated Server","class":"CPU/GPU","status":"supported","connection":"Install Local AI Agent Worker; provide HTTPS endpoint"},
  {"id":"hetzner","name":"Hetzner Cloud / Dedicated","class":"CPU","status":"supported","connection":"Manual worker endpoint; GPU depends on rented host"},
  {"id":"digitalocean","name":"DigitalOcean Droplets / GPU Droplets","class":"CPU/GPU","status":"supported","connection":"Manual worker endpoint"},
  {"id":"vultr","name":"Vultr Cloud Compute","class":"CPU/GPU","status":"supported","connection":"Manual worker endpoint"},

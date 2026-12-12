@@ -1,4 +1,4 @@
-"""Kaptia local tools: bounded calculator, optional web search, and vector RAG.
+"""Local AI Agent local tools: bounded calculator, optional web search, and vector RAG.
 
 Vector RAG requires optional sentence-transformers + numpy. Web search requires requests.
 Code execution is deliberately limited to predefined checks; arbitrary Python/shell is not exposed.

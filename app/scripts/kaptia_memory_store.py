@@ -1,4 +1,4 @@
-"""Structured, user-confirmed local memory for Kaptia.
+"""Structured, user-confirmed local memory for Local AI Agent.
 
 Facts are stored in a per-user SQLite database. Conflicting updates are held for
 review and never replace an active fact without an explicit user decision.

@@ -1,4 +1,4 @@
-"""Security and regression tests for Kaptia Agent planning and workspace tools."""
+"""Security and regression tests for Local AI Agent Agent planning and workspace tools."""
 from __future__ import annotations
 
 import json

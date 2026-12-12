@@ -1,6 +1,6 @@
 # UPTP — Universal Packaging Tool Protocol
 
-UPTP is KaptiaLab's local, versioned protocol for discovering packaging capabilities and invoking format adapters. Version 1.0 uses JSON-RPC 2.0 over UTF-8 newline-delimited stdio. JSON carries control metadata only; archive bytes stay in files and are referenced by filesystem paths.
+UPTP is Local AI Agent's local, versioned protocol for discovering packaging capabilities and invoking format adapters. Version 1.0 uses JSON-RPC 2.0 over UTF-8 newline-delimited stdio. JSON carries control metadata only; archive bytes stay in files and are referenced by filesystem paths.
 
 ## Transport and framing
 
@@ -71,7 +71,7 @@ python scripts/kaptia_packager.py --enable-plugin vendor.adapter-id
 
 No third-party entry point is loaded by default. Duplicate format registrations are rejected. Adapter errors are returned as bounded error details.
 
-**Trust boundary:** Python entry points execute in the same process and with the same OS permissions as KaptiaLab. Explicit enablement is consent, not sandboxing. Only enable adapters from trusted publishers. A future isolated worker process should be used for untrusted extensions; do not describe in-process adapters as sandboxed.
+**Trust boundary:** Python entry points execute in the same process and with the same OS permissions as Local AI Agent. Explicit enablement is consent, not sandboxing. Only enable adapters from trusted publishers. A future isolated worker process should be used for untrusted extensions; do not describe in-process adapters as sandboxed.
 
 ## Security invariants
 

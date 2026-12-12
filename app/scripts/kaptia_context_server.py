@@ -1,4 +1,4 @@
-"""Loopback-only context helper for the Kaptia scratch model.
+"""Loopback-only context helper for the Local AI Agent scratch model.
 
 This service never calls an external model or downloads model weights.
 """
@@ -27,7 +27,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         # Do not log source code or user prompts.
-        print("[Kaptia context] " + (fmt % args))
+        print("[Local AI Agent context] " + (fmt % args))
 
     def _send(self, status, payload):
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -104,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {
                 "ok": False,
                 "status": "model_not_ready",
-                "answer": "目前的 Kaptia 從零訓練模型尚無法可靠解釋這段程式碼。請繼續使用合法語料訓練後再試；本功能不會改用任何成品模型。",
+                "answer": "目前的 Local AI Agent 從零訓練模型尚無法可靠解釋這段程式碼。請繼續使用合法語料訓練後再試；本功能不會改用任何成品模型。",
                 "model": "kaptia-scratch-only",
             })
             return
@@ -125,7 +125,7 @@ def main():
     server.tokenizer = tokenizer
     server.model = model
     server.generate = generate
-    print(f"[Kaptia context] Listening on http://{HOST}:{PORT} (loopback only)")
+    print(f"[Local AI Agent context] Listening on http://{HOST}:{PORT} (loopback only)")
     server.serve_forever()
 
 

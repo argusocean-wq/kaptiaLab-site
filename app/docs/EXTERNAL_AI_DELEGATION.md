@@ -1,7 +1,7 @@
 # External AI Delegation — Desktop-only
 
 ## Goal
-Let Claude, ChatGPT, or another compatible AI supervise work while Kaptia Desktop acts as the local execution agent. This capability is Desktop-only; the website and browser chat do not expose it.
+Let Claude, ChatGPT, or another compatible AI supervise work while Local AI Agent Desktop acts as the local execution agent. This capability is Desktop-only; the website and browser chat do not expose it.
 
 ## Stage 1 — approval-gated inbox
 `app/desktop/external_ai_bridge.py` validates task envelopes, enforces expiry and action allowlists, and requires local confirmation before an approval state transition. It does not execute commands or modify files.
@@ -26,10 +26,10 @@ The MCP tool schema does not expose the pairing secret to the model. The MCP pro
 1. User enables delegation in Desktop and configures the local MCP client to launch the stdio server.
 2. External AI calls `submit_task`.
 3. The server writes a bounded, expiring task row to the local SQLite queue.
-4. Kaptia Desktop must read that same queue and show sender, task, requested actions, and target workspace.
+4. Local AI Agent Desktop must read that same queue and show sender, task, requested actions, and target workspace.
 5. The user approves or rejects locally.
 6. Only the Desktop's permission-aware executor may perform approved work.
-7. Kaptia returns execution evidence and test results to the supervisor.
+7. Local AI Agent returns execution evidence and test results to the supervisor.
 
 **Not yet implemented:** Desktop UI polling/approval view, automatic MCP client configuration generation, post-approval executor integration, and result callback to the external AI. Until those stages exist, requests are safely queued but will not execute.
 

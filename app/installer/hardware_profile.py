@@ -1,4 +1,4 @@
-"""Windows hardware discovery and conservative Kaptia runtime profile selection.
+"""Windows hardware discovery and conservative Local AI Agent runtime profile selection.
 
 All values are best-effort observations. Missing GPU telemetry never blocks a CPU
 installation, and no browser-reported hardware values are trusted here.

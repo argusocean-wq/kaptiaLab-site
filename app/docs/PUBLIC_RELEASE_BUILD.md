@@ -29,6 +29,6 @@ No private core repository, private mirror token, Cloudflare Worker, or external
 
 ## Optional Windows GitHub CLI companion
 
-During Kaptia Setup installation, Windows checks for `gh.exe`. If it is missing and WinGet is available, Setup asks WinGet to install the official `GitHub.cli` package. The CLI is downloaded at Setup runtime (not bundled into the Setup executable); the package may request Windows administrator approval because its installer is machine-scoped. A missing WinGet client or failed optional CLI install is logged and does not block Kaptia.
+During Local AI Agent Setup installation, Windows checks for `gh.exe`. If it is missing and WinGet is available, Setup asks WinGet to install the official `GitHub.cli` package. The CLI is downloaded at Setup runtime (not bundled into the Setup executable); the package may request Windows administrator approval because its installer is machine-scoped. A missing WinGet client or failed optional CLI install is logged and does not block Local AI Agent.
 
-Setup verifies `gh --version` but never starts GitHub authentication. This companion utility is separate from Kaptia's REST-based GitHub integration and is not required by Kaptia's own release updater.
+Setup verifies `gh --version` but never starts GitHub authentication. This companion utility is separate from Local AI Agent's REST-based GitHub integration and is not required by Local AI Agent's own release updater.

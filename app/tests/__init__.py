@@ -1,1 +1,1 @@
-"""Kaptia regression test package."""
+"""Local AI Agent regression test package."""

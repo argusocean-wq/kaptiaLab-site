@@ -1,4 +1,4 @@
-"""Tests for Kaptia structured local memory and explicit conflict review."""
+"""Tests for Local AI Agent structured local memory and explicit conflict review."""
 from __future__ import annotations
 
 import sqlite3
@@ -34,17 +34,17 @@ class MemoryStoreTests(unittest.TestCase):
         self.assertNotIn("Visual Studio", self.store.build_context(query_text="development"))
 
     def test_keep_new_supersedes_old_and_activates_new(self):
-        old = self.store.add_fact("project", "language", "Python", "Kaptia")
-        new = self.store.add_fact("project", "language", "C++", "Kaptia")
+        old = self.store.add_fact("project", "language", "Python", "Local AI Agent")
+        new = self.store.add_fact("project", "language", "C++", "Local AI Agent")
         self.store.resolve_conflict(new["fact_id"], "keep_new")
         statuses = {x["fact_id"]: x["status"] for x in self.store.list_facts()}
         self.assertEqual(statuses[old["fact_id"]], "superseded")
         self.assertEqual(statuses[new["fact_id"]], "active")
-        self.assertIn("C++", self.store.build_context(query_text="Kaptia"))
+        self.assertIn("C++", self.store.build_context(query_text="Local AI Agent"))
 
     def test_keep_existing_archives_pending_update(self):
-        old = self.store.add_fact("project", "language", "Python", "Kaptia")
-        new = self.store.add_fact("project", "language", "C++", "Kaptia")
+        old = self.store.add_fact("project", "language", "Python", "Local AI Agent")
+        new = self.store.add_fact("project", "language", "C++", "Local AI Agent")
         self.store.resolve_conflict(new["fact_id"], "keep_existing")
         statuses = {x["fact_id"]: x["status"] for x in self.store.list_facts()}
         self.assertEqual(statuses[old["fact_id"]], "active")
@@ -158,9 +158,9 @@ class MemoryStoreTests(unittest.TestCase):
 
 
     def test_multiple_pending_conflicts_cannot_create_multiple_active_values(self):
-        old = self.store.add_fact("project", "language", "Python", "Kaptia")
-        candidate_a = self.store.add_fact("project", "language", "C++", "Kaptia")
-        candidate_b = self.store.add_fact("project", "language", "Rust", "Kaptia")
+        old = self.store.add_fact("project", "language", "Python", "Local AI Agent")
+        candidate_a = self.store.add_fact("project", "language", "C++", "Local AI Agent")
+        candidate_b = self.store.add_fact("project", "language", "Rust", "Local AI Agent")
         self.store.resolve_conflict(candidate_a["fact_id"], "keep_new")
         self.store.resolve_conflict(candidate_b["fact_id"], "keep_new")
         active = [x for x in self.store.list_facts() if x["status"] == "active"]
@@ -172,9 +172,9 @@ class MemoryStoreTests(unittest.TestCase):
 
 
     def test_keep_existing_restores_original_after_other_candidate_was_accepted(self):
-        original = self.store.add_fact("project", "language", "Python", "Kaptia")
-        accepted = self.store.add_fact("project", "language", "C++", "Kaptia")
-        pending = self.store.add_fact("project", "language", "Rust", "Kaptia")
+        original = self.store.add_fact("project", "language", "Python", "Local AI Agent")
+        accepted = self.store.add_fact("project", "language", "C++", "Local AI Agent")
+        pending = self.store.add_fact("project", "language", "Rust", "Local AI Agent")
         self.store.resolve_conflict(accepted["fact_id"], "keep_new")
         self.store.resolve_conflict(pending["fact_id"], "keep_existing")
         statuses = {x["fact_id"]: x["status"] for x in self.store.list_facts()}

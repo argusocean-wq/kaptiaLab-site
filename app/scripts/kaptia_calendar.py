@@ -1,4 +1,4 @@
-"""Local calendar and opt-in advance reminders for KaptiaLab.
+"""Local calendar and opt-in advance reminders for Local AI Agent.
 
 Reminder delivery is local-only. The scheduler is polled by the desktop workspace;
 it never sends calendar data to a remote service.

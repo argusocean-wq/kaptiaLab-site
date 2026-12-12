@@ -1,4 +1,4 @@
-"""Small dependency-free tests for the Kaptia local knowledge retrieval code."""
+"""Small dependency-free tests for the Local AI Agent local knowledge retrieval code."""
 import importlib.util
 import tempfile
 import unittest

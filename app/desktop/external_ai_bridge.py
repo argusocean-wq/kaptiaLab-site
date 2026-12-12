@@ -30,7 +30,7 @@ class DesktopCommandInbox:
     """Validates and queues requests; never executes commands or writes files."""
     def __init__(self, *, desktop_enabled: bool, max_pending: int = 20) -> None:
         if not desktop_enabled:
-            raise RuntimeError("External AI delegation is available only in Kaptia Desktop.")
+            raise RuntimeError("External AI delegation is available only in Local AI Agent Desktop.")
         if not 1 <= max_pending <= 100:
             raise ValueError("max_pending must be between 1 and 100.")
         self._max_pending = max_pending

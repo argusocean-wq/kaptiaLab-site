@@ -16,7 +16,7 @@ class MCPProtocolError(ValueError):
 class MCPTaskService:
     def __init__(self, db_path: str|Path, pairing_token: str, *, desktop_enabled: bool):
         if desktop_enabled is not True:
-            raise RuntimeError("MCP delegation server is available only in Kaptia Desktop.")
+            raise RuntimeError("MCP delegation server is available only in Local AI Agent Desktop.")
         if not isinstance(pairing_token,str) or len(pairing_token)<32:
             raise ValueError("KAPTIA_DELEGATION_TOKEN must contain at least 32 characters.")
         self.db_path=str(Path(db_path).expanduser())
@@ -94,7 +94,7 @@ class MCPTaskService:
             },"required":["request_id","sender","task","requested_actions","expires_at"]}
             status={"type":"object","properties":{"request_id":{"type":"string"}},"required":["request_id"]}
             return {"jsonrpc":"2.0","id":msg_id,"result":{"tools":[
-              {"name":"submit_task","description":"Submit a task to Kaptia Desktop for local user approval. It never executes the task.","inputSchema":submit},
+              {"name":"submit_task","description":"Submit a task to Local AI Agent Desktop for local user approval. It never executes the task.","inputSchema":submit},
               {"name":"get_task_status","description":"Read the current approval status of a submitted task.","inputSchema":status}
             ]}}
         if method=="tools/call":
@@ -113,12 +113,12 @@ class MCPTaskService:
 
 def main():
     if os.environ.get("KAPTIA_DESKTOP")!="1":
-        print("Kaptia MCP bridge can only run from Kaptia Desktop.",file=sys.stderr); return 2
+        print("Local AI Agent MCP bridge can only run from Local AI Agent Desktop.",file=sys.stderr); return 2
     token=os.environ.get("KAPTIA_DELEGATION_TOKEN","")
     db_path=os.environ.get("KAPTIA_DELEGATION_DB",str(Path.home()/".kaptiaLab"/"delegation.sqlite3"))
     try: service=MCPTaskService(db_path,token,desktop_enabled=True)
     except (OSError,ValueError,RuntimeError) as exc:
-        print(f"Kaptia MCP bridge startup failed: {exc}",file=sys.stderr); return 2
+        print(f"Local AI Agent MCP bridge startup failed: {exc}",file=sys.stderr); return 2
     while True:
         raw=sys.stdin.buffer.readline(MAX_LINE_BYTES+1)
         if not raw: break

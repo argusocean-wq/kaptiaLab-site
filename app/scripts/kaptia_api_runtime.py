@@ -18,7 +18,7 @@ except ImportError:
 
 
 def _normalise_messages(messages: list[dict[str, str]]) -> list[dict[str, str]]:
-    """Always apply Kaptia's persona in ordinary chat without overriding workflow prompts."""
+    """Always apply Local AI Agent's persona in ordinary chat without overriding workflow prompts."""
     filtered = [
         {"role": str(message.get("role", "user")), "content": str(message.get("content", ""))}
         for message in messages

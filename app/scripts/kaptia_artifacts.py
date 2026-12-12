@@ -1,4 +1,4 @@
-"""Export Kaptia content into validated, readable deliverable formats."""
+"""Export Local AI Agent content into validated, readable deliverable formats."""
 import csv
 import hashlib
 import io

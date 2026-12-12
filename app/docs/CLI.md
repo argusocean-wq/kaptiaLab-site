@@ -1,10 +1,10 @@
-# Kaptia CLI
+# Local AI Agent CLI
 
-The CLI is a terminal entry point for Kaptia chat, diagnostics, and the consent-based Windows Attach workflow. It is not a general-purpose system shell.
+The CLI is a terminal entry point for Local AI Agent chat, diagnostics, and the consent-based Windows Attach workflow. It is not a general-purpose system shell.
 
 ## Start
 
-From the installed Kaptia core directory (or a source checkout):
+From the installed Local AI Agent core directory (or a source checkout):
 
     python -m scripts.kaptia_cli --help
     python -m scripts.kaptia_cli chat
@@ -54,7 +54,7 @@ The console requires the exact confirmation string ATTACH <window_id> before cre
 
 ## Cloud Compute
 
-Cloud Compute connects to a server rented and managed by the user. It is not an LLM API. Configure the worker endpoint and token in the desktop Cloud Compute page; the token is held in memory only and must be entered again after restarting Kaptia.
+Cloud Compute connects to a server rented and managed by the user. It is not an LLM API. Configure the worker endpoint and token in the desktop Cloud Compute page; the token is held in memory only and must be entered again after restarting Local AI Agent.
 
 List supported hosting options:
 

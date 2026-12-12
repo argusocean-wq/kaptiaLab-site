@@ -1,4 +1,4 @@
-"""Preflight diagnostics for Kaptia's local model runtime.
+"""Preflight diagnostics for Local AI Agent's local model runtime.
 
 This module deliberately imports heavy ML libraries only when diagnostics run.
 It reports actionable checks and never silently switches a CUDA model to CPU.
@@ -38,7 +38,7 @@ def run_diagnostics(model_id: str = "",
     architecture = platform.machine().lower()
     python_bits = struct.calcsize("P") * 8
     add("platform", "作業系統", "pass" if system == "Windows" and architecture in {"amd64", "x86_64"} else "warn",
-        f"{system} / {architecture}；Kaptia 主要驗證目標為 Windows x64。")
+        f"{system} / {architecture}；Local AI Agent 主要驗證目標為 Windows x64。")
     add("python", "Python 執行環境", "pass" if python_bits == 64 and sys_version_supported() else "fail",
         f"Python {platform.python_version()} / {python_bits}-bit；需要 64 位元 Python 3.10 或 3.11。")
 
@@ -68,7 +68,7 @@ def run_diagnostics(model_id: str = "",
                         f"Compute Capability {cc} 低於 NF4 量化最低要求 6.0。")
                 elif vram_gb < 8:
                     add("vram", "GPU VRAM", "fail",
-                        f"{vram_gb} GB；低於 Kaptia Qwen3-8B 4-bit 的保守最低門檻 8 GB。")
+                        f"{vram_gb} GB；低於 Local AI Agent Qwen3-8B 4-bit 的保守最低門檻 8 GB。")
                 elif vram_gb < 12:
                     add("vram", "GPU VRAM", "warn",
                         f"{vram_gb} GB；可嘗試 4-bit，但較長上下文可能造成 OOM；建議 12 GB 以上。")

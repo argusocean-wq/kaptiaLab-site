@@ -1,4 +1,4 @@
-"""Composition root for Kaptia's independent Security Core."""
+"""Composition root for Local AI Agent's independent Security Core."""
 from __future__ import annotations
 
 import os

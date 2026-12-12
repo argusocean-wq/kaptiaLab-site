@@ -1,13 +1,13 @@
 # Attach — Desktop Application Connection
 
-Attach lets Kaptia connect to a visible, already-running Windows application window.
+Attach lets Local AI Agent connect to a visible, already-running Windows application window.
 
 ## User flow
 
 1. Open **Attach 桌面連線**.
 2. Scan visible top-level windows.
 3. Select one exact window and confirm attachment.
-4. Kaptia receives a short-lived session bound to that HWND and PID.
+4. Local AI Agent receives a short-lived session bound to that HWND and PID.
 5. Inspect UI Automation controls. Each click or text-entry action requires a fresh user approval.
 6. Detach at any time; sessions also expire after one hour and are cleared when the application exits.
 
@@ -31,7 +31,7 @@ If the optional dependency is unavailable, process/window discovery still works,
 
 ## Vision fallback for applications without UI Automation
 
-The Attach page includes an **Install Vision components** action. It runs the fixed requirements file in Kaptia’s own Python environment. Developers can also install the same optional dependencies manually:
+The Attach page includes an **Install Vision components** action. It runs the fixed requirements file in Local AI Agent’s own Python environment. Developers can also install the same optional dependencies manually:
 
     python -m pip install -r requirements-attach-vision.txt
 

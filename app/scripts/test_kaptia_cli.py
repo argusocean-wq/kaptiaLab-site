@@ -1,4 +1,4 @@
-"""Tests for the Kaptia CLI entry point."""
+"""Tests for the Local AI Agent CLI entry point."""
 import os
 import unittest
 from unittest import mock

@@ -1,4 +1,4 @@
-"""Allowlisted local tools for Kaptia.
+"""Allowlisted local tools for Local AI Agent.
 
 Tools are intentionally narrow: no arbitrary shell, no arbitrary filesystem writes,
 no network access, and no destructive commands. Every result includes status metadata.

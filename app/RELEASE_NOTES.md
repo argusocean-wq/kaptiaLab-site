@@ -1,4 +1,4 @@
-# Kaptia Windows Installer — Release Notes
+# Local AI Agent Windows Installer — Release Notes
 
 ## Release type
 Maintenance rebuild. The desktop application runtime is unchanged in this release; no new inference backend or modality is claimed.
@@ -24,7 +24,7 @@ The supported-model catalog is a website information page. It does not automatic
 
 ## Windows GitHub CLI companion
 
-- Kaptia Setup now detects an existing GitHub CLI installation and skips duplicate downloads.
+- Local AI Agent Setup now detects an existing GitHub CLI installation and skips duplicate downloads.
 - If GitHub CLI is missing and WinGet is available, Setup installs the official `GitHub.cli` package and verifies it with `gh --version`.
-- This is an optional companion: missing WinGet or a failed CLI installation does not block Kaptia.
-- Setup does not sign in to GitHub or create credentials. The built-in REST integration and Kaptia application updater remain independent of the CLI.
+- This is an optional companion: missing WinGet or a failed CLI installation does not block Local AI Agent.
+- Setup does not sign in to GitHub or create credentials. The built-in REST integration and Local AI Agent application updater remain independent of the CLI.

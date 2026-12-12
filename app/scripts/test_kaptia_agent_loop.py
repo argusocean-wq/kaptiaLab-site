@@ -93,7 +93,7 @@ class AgentLoopTests(unittest.TestCase):
             calls.append(messages[:])
             if len(calls) == 1:
                 return json.dumps({"action": "tool", "name": "search_project_knowledge",
-                                   "arguments": {"query": "Kaptia", "top_k": 2}})
+                                   "arguments": {"query": "Local AI Agent", "top_k": 2}})
             return json.dumps({"action": "done", "summary": "完成"})
         result = run_tool_loop(generate, "查專案", lambda name, args: {"ok": True, "results": [{"text": "sample"}]})
         self.assertEqual(len(result["results"]), 1)
@@ -110,7 +110,7 @@ class AgentLoopTests(unittest.TestCase):
         count = []
         def generate(messages, **kwargs):
             return json.dumps({"action": "tool", "name": "search_project_knowledge",
-                               "arguments": {"query": "Kaptia", "top_k": 1}})
+                               "arguments": {"query": "Local AI Agent", "top_k": 1}})
         result = run_tool_loop(generate, "task",
                                lambda name, args: count.append(name) or {"ok": True},
                                max_steps=2)

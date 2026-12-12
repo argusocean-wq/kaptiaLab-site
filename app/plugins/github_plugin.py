@@ -1,4 +1,4 @@
-"""User-authorized GitHub integration for Kaptia Desktop.
+"""User-authorized GitHub integration for Local AI Agent Desktop.
 
 Credentials are stored only through an OS keyring backend. Read operations are
 available after connection; every repository write requires an explicit
@@ -126,7 +126,7 @@ class GitHubPlugin:
     def _app_client_id(self) -> str:
         value = os.environ.get("KAPTIA_GITHUB_APP_CLIENT_ID", "").strip()
         if not value or len(value) > 128 or not re.fullmatch(r"[A-Za-z0-9_.-]+", value):
-            raise GitHubPluginError("尚未設定 KaptiaLab GitHub App Client ID；請先完成 GitHub App 註冊設定。")
+            raise GitHubPluginError("尚未設定 Local AI Agent GitHub App Client ID；請先完成 GitHub App 註冊設定。")
         return value
 
     def _oauth_post(self, url: str, values: dict[str, str]) -> dict[str, Any]:
@@ -346,7 +346,7 @@ class GitHubPlugin:
     @staticmethod
     def _require_approval(user_approved: bool) -> None:
         if user_approved is not True:
-            raise GitHubPluginError("此操作必須由使用者在 Kaptia Desktop 明確確認。")
+            raise GitHubPluginError("此操作必須由使用者在 Local AI Agent Desktop 明確確認。")
 
     def create_branch(self, branch: str, base_branch: str, *, user_approved: bool = False) -> dict:
         self._require_approval(user_approved)
@@ -409,7 +409,7 @@ class GitHubPlugin:
             self._pending_proposals[proposal_id] = item
             return {"ok": True, "proposal_id": proposal_id, "status": "pending_approval",
                     "repository": self._repository, "kind": kind, "preview": preview,
-                    "message": "已建立提案；尚未修改 GitHub。請在 Kaptia Desktop 的 GitHub 待批准清單確認。"}
+                    "message": "已建立提案；尚未修改 GitHub。請在 Local AI Agent Desktop 的 GitHub 待批准清單確認。"}
 
     def propose_branch(self, branch: str, base_branch: str) -> dict[str, Any]:
         branch, base_branch = self._validate_branch(branch), self._validate_branch(base_branch)

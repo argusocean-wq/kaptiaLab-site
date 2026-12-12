@@ -1,16 +1,16 @@
-# KaptiaLab Cloud Compute
+# Local AI Agent Cloud Compute
 
-Cloud Compute connects Kaptia to a server that the user rents and controls. It is remote compute, not a Claude/GPT/LLM API. Kaptia's configured local model remains responsible for conversation, planning, and result integration.
+Cloud Compute connects Local AI Agent to a server that the user rents and controls. It is remote compute, not a Claude/GPT/LLM API. Local AI Agent's configured local model remains responsible for conversation, planning, and result integration.
 
 ## Architecture
 - Desktop client sends an explicitly approved, bounded task to the user's worker over HTTPS.
 - Worker authenticates a bearer token, validates task type and limits, then runs a fixed entrypoint inside Docker.
-- Worker returns job status and bounded stdout/stderr. Kaptia remains the coordinator.
+- Worker returns job status and bounded stdout/stderr. Local AI Agent remains the coordinator.
 - Initial release does not create, resize, pay for, or terminate cloud instances. Users create their own server account and install the worker.
 
 ## Provider compatibility
 
-"Connectable" means a user may install the worker on a Linux server rented from the provider and configure its HTTPS endpoint. It does not mean Kaptia provisions instances, guarantees a GPU, or supports provider billing APIs.
+"Connectable" means a user may install the worker on a Linux server rented from the provider and configure its HTTPS endpoint. It does not mean Local AI Agent provisions instances, guarantees a GPU, or supports provider billing APIs.
 
 | Provider | Potential host type | Worker connection |
 |---|---|---|
@@ -46,7 +46,7 @@ Requirements: Linux server, Docker Engine, Python 3.11+, HTTPS reverse proxy, an
 2. Set KAPTIA_CLOUD_TOKEN to a random secret of at least 24 characters.
 3. Install dependencies from requirements-cloud-worker.txt.
 4. Start behind a TLS reverse proxy, for example: uvicorn cloud_worker.app:app --host 127.0.0.1 --port 8787.
-5. Set KAPTIA_CLOUD_ENDPOINT=https://your-worker.example and KAPTIA_CLOUD_TOKEN on the Kaptia client machine.
+5. Set KAPTIA_CLOUD_ENDPOINT=https://your-worker.example and KAPTIA_CLOUD_TOKEN on the Local AI Agent client machine.
 
 Do not expose the worker directly over public HTTP. Do not commit tokens or put them in screenshots/logs. Docker isolation reduces risk but is not a guarantee against all container escape or host-level vulnerabilities. Run the worker on a dedicated server account/VM, keep Docker and the host patched, and do not mount sensitive host directories into task containers.
 
@@ -63,7 +63,7 @@ Do not expose the worker directly over public HTTP. Do not commit tokens or put 
 - Worker returns bounded stdout/stderr. Persistent artifact transfer and full project-folder sync are not yet implemented.
 
 ## Privacy and cost
-Only task source explicitly submitted to Cloud Compute is transferred. Treat it as data leaving the PC. Review project files and secrets before submission. Cloud compute is billed by the provider; Kaptia does not charge or control the cloud account. Stop or delete rented instances in the provider console when finished.
+Only task source explicitly submitted to Cloud Compute is transferred. Treat it as data leaving the PC. Review project files and secrets before submission. Cloud compute is billed by the provider; Local AI Agent does not charge or control the cloud account. Stop or delete rented instances in the provider console when finished.
 
 ## Not yet implemented
 - Provider API-based instance creation/stop/billing estimates.

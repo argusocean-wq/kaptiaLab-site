@@ -1,4 +1,4 @@
-"""Unified Kaptia command-line interface.
+"""Unified Local AI Agent command-line interface.
 
 Run with: python -m scripts.kaptia_cli [chat|attach|doctor]
 The CLI exposes only predefined operations; it is not a system shell.
@@ -40,7 +40,7 @@ def _attach_repl() -> int:
         print("Attach CLI 目前只支援 Windows。", file=sys.stderr)
         return 2
     api = _load_attach()
-    print("Kaptia Attach CLI")
+    print("Local AI Agent Attach CLI")
     print("命令：list | connect <window_id> | inspect <session_id> | ocr <session_id>")
     print("click <session_id> <selector-json> | type <session_id> <selector-json> <text>")
     print("vision-click <session_id> <x> <y> | vision-type <session_id> <x,y> <ASCII-text>")
@@ -152,10 +152,10 @@ def _cloud_command(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="kaptia",
-        description="KaptiaLab CLI — terminal chat, diagnostics, and consent-based desktop Attach.")
-    parser.add_argument("--version", action="version", version=f"Kaptia CLI {VERSION}")
+        description="Local AI Agent CLI — terminal chat, diagnostics, and consent-based desktop Attach.")
+    parser.add_argument("--version", action="version", version=f"Local AI Agent CLI {VERSION}")
     sub = parser.add_subparsers(dest="command")
-    chat = sub.add_parser("chat", help="Start interactive Kaptia terminal chat.")
+    chat = sub.add_parser("chat", help="Start interactive Local AI Agent terminal chat.")
     chat.add_argument("--mode", choices=("fast", "deep"), default=None)
     chat.add_argument("--provider", choices=("local", "openai-compatible"), default=None)
     sub.add_parser("attach", help="Open the interactive, consent-based desktop Attach console.")

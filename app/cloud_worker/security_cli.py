@@ -8,7 +8,7 @@ from security.manager import SecurityManager
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Kaptia Linux Worker security administration")
+    parser = argparse.ArgumentParser(description="Local AI Agent Linux Worker security administration")
     parser.add_argument("action", choices=("status", "lock", "unlock"))
     args = parser.parse_args()
     manager = SecurityManager()

@@ -1,4 +1,4 @@
-# KaptiaLab M1 — Core Foundation
+# Local AI Agent M1 — Core Foundation
 
 Status: implementation slice in progress. This document describes the M1 contract, not a claim that the full employee workforce or cloud runtime is complete.
 

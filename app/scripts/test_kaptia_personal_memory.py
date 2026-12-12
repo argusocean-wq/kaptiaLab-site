@@ -1,4 +1,4 @@
-"""Tests for Kaptia's per-user persistent conversation memory."""
+"""Tests for Local AI Agent's per-user persistent conversation memory."""
 import json
 import os
 import tempfile
