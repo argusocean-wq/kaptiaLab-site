@@ -168,7 +168,29 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("new AbortController()", self.sw)
         self.assertIn("if (response.status >= 500)", self.sw)
         self.assertIn("A storage/quota failure must not discard a good network response", self.sw)
-        self.assertIn("const CACHE = \"kaptia-pages-v23\"", self.sw)
+        self.assertIn("const CACHE = \"kaptia-pages-v24\"", self.sw)
+
+    def test_interface_preview_is_clickable_but_composer_is_inert(self) -> None:
+        self.assertIn("interface-preview", self.parser.ids)
+        self.assertIn("pvShell", self.parser.ids)
+        # Preview is the last main section, after requirements.
+        self.assertGreater(self.html.index('id="interface-preview"'),
+                           self.html.index('id="requirements"'))
+        self.assertLess(self.html.index('id="interface-preview"'),
+                        self.html.index("</main>"))
+        for view in ("chat", "models", "plugins", "settings"):
+            self.assertIn(f'data-pv-view="{view}"', self.html)
+            self.assertIn(f'data-pv-panel="{view}"', self.html)
+        # Interactive simulation: view switching, filters, card selection,
+        # suggestion demos, plugin toggles, dark mode, apply model.
+        for marker in ("function showView", "function renderFilters",
+                       "function renderModels", "function showDemo",
+                       "data-pv-plugin", "pv-dark", "pvApply",
+                       "阿里巴巴（Alibaba）", "去限制／低拒絕"):
+            self.assertIn(marker, self.html)
+        # Typing box is visual only: disabled, placeholder, no send handler.
+        self.assertIn('id="pvComposer" rows="2" placeholder="輸入訊息" disabled', self.html)
+        self.assertNotIn("點擊試試", self.html)
 
 
     def test_local_multimodal_ecosystem_has_complete_locale_copy(self) -> None:
