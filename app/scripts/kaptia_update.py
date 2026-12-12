@@ -58,13 +58,30 @@ def get_text(url, limit=4096):
     return get_bytes(url, limit).decode("utf-8").strip()
 
 
+def parse_release_tag(tag):
+    """Return the build number for a supported release tag, or None.
+
+    The installer workflow encodes build N as v{N // 100}.{N % 100:02d}
+    (build 192 is published as v1.92), so the inverse mapping is
+    major * 100 + minor. The legacy kaptia-build-N form is still accepted
+    so older releases remain updatable.
+    """
+    legacy = re.fullmatch(r"kaptia-build-([0-9]+)", tag)
+    if legacy:
+        return int(legacy.group(1))
+    current = re.fullmatch(r"v([0-9]+)\.([0-9]{2})", tag)
+    if current:
+        return int(current.group(1)) * 100 + int(current.group(2))
+    return None
+
+
 def latest_release_manifest():
     release = get_json(RELEASE_API)
     if release.get("draft") or not release.get("published_at"):
         raise RuntimeError("Latest public release is not published")
     tag = str(release.get("tag_name", ""))
-    match = re.fullmatch(r"kaptia-build-([0-9]+)", tag)
-    if not match:
+    build_number = parse_release_tag(tag)
+    if build_number is None:
         raise RuntimeError("Latest public release does not use a supported Local AI Agent build tag")
     assets = {
         str(asset.get("name", "")): asset
@@ -90,7 +107,7 @@ def latest_release_manifest():
 
     return {
         "schema": 1,
-        "build_number": int(match.group(1)),
+        "build_number": build_number,
         "tag": tag,
         "source_commit": str(release.get("target_commitish", "unknown")),
         "setup": {
