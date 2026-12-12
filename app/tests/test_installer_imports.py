@@ -16,4 +16,6 @@ def test_installer_modules_import_from_app_root():
     assert callable(bootstrapper.main)
     assert callable(bootstrapper.InstallerAPI)
     assert callable(dependencies.ensure_webview2_runtime)
+    assert callable(dependencies.ensure_github_cli)
+    assert callable(dependencies.probe_github_cli)
     assert callable(dependencies.probe_missing_python_distributions)
