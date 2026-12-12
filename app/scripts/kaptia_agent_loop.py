@@ -7,7 +7,8 @@ require separate explicit user approval in the desktop UI.
 import json
 import re
 
-MAX_TOOL_STEPS = 4
+MAX_TOOL_STEPS = 24
+DEFAULT_TOOL_STEPS = 4
 MAX_ARGUMENT_CHARS = 1_050_000
 MAX_RESULT_CHARS = 7000
 
@@ -46,6 +47,47 @@ TOOL_SCHEMAS = {
 }
 
 
+def _plugin_schemas():
+    """Schemas/descriptions from enabled directory plugins (app/plugins/)."""
+    try:
+        import sys
+        from pathlib import Path
+        app_dir = str(Path(__file__).resolve().parents[1])
+        if app_dir not in sys.path:
+            sys.path.insert(0, app_dir)
+        from plugins.registry import plugin_tool_descriptions, plugin_tool_schemas
+        return plugin_tool_schemas(), plugin_tool_descriptions()
+    except Exception:
+        return {}, {}
+
+
+def all_tool_schemas():
+    schemas = dict(TOOL_SCHEMAS)
+    plugin_schemas, _ = _plugin_schemas()
+    for name, schema in plugin_schemas.items():
+        schemas.setdefault(name, schema)
+    return schemas
+
+
+def tool_loop_system():
+    """Planner prompt, extended with enabled plugin tools."""
+    schemas, descriptions = _plugin_schemas()
+    extra = [name for name in schemas if name not in TOOL_SCHEMAS]
+    if not extra:
+        return TOOL_LOOP_SYSTEM
+    lines = [TOOL_LOOP_SYSTEM, "插件工具（參數欄位必須完全符合，型別見說明）："]
+    for name in sorted(extra):
+        fields = ", ".join(f'"{key}": ...' for key in schemas[name])
+        lines.append(f'{{"action":"tool","name":"{name}","arguments":{{{fields}}}}}'
+                     f" — {descriptions.get(name, '')}")
+    lines.append("建立 Roblox 遊戲時依序：roblox_status 檢查、必要時 roblox_install_plugin 與 "
+                 "roblox_open_studio、roblox_list_children 看場景，再連續 roblox_create_instance / "
+                 "roblox_set_script_source 把物件與遊戲邏輯建出來，最後 roblox_list_children 確認。"
+                 "需要自訂模型時先 blender_build_model 匯出，再 roblox_create_model_placeholder 佔位並告知手動匯入路徑。"
+                 "工具回報未連線或失敗時如實告知使用者，不要假裝成功。")
+    return "\n".join(lines)
+
+
 def _parse_json(raw):
     raw = re.sub(r"^\s*```(?:json)?\s*", "", str(raw).strip(), flags=re.I)
     raw = re.sub(r"\s*```\s*$", "", raw)
@@ -67,12 +109,13 @@ def _validate_request(request):
     if request.get("action") != "tool":
         raise ValueError("action 只能是 tool 或 done")
     name = request.get("name")
-    if name not in TOOL_SCHEMAS:
+    schemas = all_tool_schemas()
+    if name not in schemas:
         raise ValueError("工具名稱不在允許清單")
     args = request.get("arguments")
     if not isinstance(args, dict):
         raise ValueError("arguments 必須是 JSON object")
-    schema = TOOL_SCHEMAS[name]
+    schema = schemas[name]
     if set(args) != set(schema):
         raise ValueError("工具參數欄位不符合固定 schema")
     for key, expected in schema.items():
@@ -150,12 +193,12 @@ def _validate_request(request):
     return {"action": "tool", "name": name, "arguments": args}
 
 
-def run_tool_loop(generate, user_text, dispatch_tool, max_steps=MAX_TOOL_STEPS):
+def run_tool_loop(generate, user_text, dispatch_tool, max_steps=DEFAULT_TOOL_STEPS):
     """Run bounded tool calls, then return auditable events and serialized context."""
     if not isinstance(max_steps, int) or isinstance(max_steps, bool) or not 1 <= max_steps <= MAX_TOOL_STEPS:
         raise ValueError(f"max_steps 必須介於 1 到 {MAX_TOOL_STEPS}")
     messages = [
-        {"role": "system", "content": TOOL_LOOP_SYSTEM},
+        {"role": "system", "content": tool_loop_system()},
         {"role": "user", "content": "使用者任務：\n" + user_text[:5000]
          + "\n請只選擇必要的工具；若不需要工具就回傳 done。"},
     ]

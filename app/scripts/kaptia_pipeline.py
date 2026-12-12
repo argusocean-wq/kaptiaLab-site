@@ -227,12 +227,14 @@ def _run_preflight_tools(generate, user_text):
         "自動選工具", "工具流程", "tool orchestration", "use tools", "dependency check",
     )
     explicit_tool_intent = any(term in lower for term in tool_intent_terms)
+    plugin_task = any(term in lower for term in ("roblox", "blender", "studio 建", "做一個遊戲", "建模"))
     check_requested = any(term in lower for term in (
         "跑測試", "執行測試", "執行檢查", "驗證程式", "run tests", "run checks"
     ))
-    if run_tool_loop is not None and (explicit_tool_intent or check_requested):
+    if run_tool_loop is not None and (explicit_tool_intent or check_requested or plugin_task):
         try:
-            agent_result = run_tool_loop(generate, user_text, dispatch_tool, max_steps=4)
+            agent_result = run_tool_loop(generate, user_text, dispatch_tool,
+                                         max_steps=16 if plugin_task else 4)
             events.extend(agent_result["events"])
             if agent_result["context"]:
                 snippets.append(agent_result["context"])
