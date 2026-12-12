@@ -25,6 +25,7 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "release-notes.json"
       - "favicon.ico"
       - "models.html"
       - "manifest.webmanifest"
