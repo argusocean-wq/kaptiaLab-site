@@ -21,8 +21,23 @@ QUANTIZATION_OPTIONS = {
 
 CATEGORIES = {
     "official": "官方模型",
-    "community": "社群模型（低拒絕）",
+    "community": "社群模型（非官方）",
     "custom": "自訂",
+}
+
+# Factual labels shown as badges in the settings UI. Every catalog entry
+# carries "official" or "unofficial"; low-refusal community fine-tunes also
+# carry "uncensored" so users never mistake them for official releases.
+TAG_LABELS = {
+    "official": "官方",
+    "unofficial": "非官方",
+    "uncensored": "去限制／低拒絕",
+    "gated": "需接受授權",
+    "moe": "MoE",
+    "reasoning": "推理",
+    "coding": "程式",
+    "multilingual": "多語言",
+    "multimodal": "多模態",
 }
 
 # Every id below was verified to exist via the Hugging Face API
@@ -34,49 +49,64 @@ CATEGORIES = {
 MODEL_CATALOG = [
     # --- Official models ---
     {"id": "Qwen/Qwen3-4B-Instruct-2507", "name": "Qwen3 4B Instruct", "params_b": 4.0,
-     "category": "official", "license": "Apache-2.0", "gated": False,
+     "category": "official", "license": "Apache-2.0", "gated": False, "tags": ["official", "multilingual"],
      "description": "輕量官方指令模型，中英文表現佳，適合 8GB VRAM。"},
     {"id": "mistralai/Mistral-7B-Instruct-v0.3", "name": "Mistral 7B Instruct v0.3", "params_b": 7.2,
-     "category": "official", "license": "Apache-2.0", "gated": False,
+     "category": "official", "license": "Apache-2.0", "gated": False, "tags": ["official", "coding"],
      "description": "官方指令模型，英文與程式能力穩定。"},
     {"id": "meta-llama/Llama-3.1-8B-Instruct", "name": "Llama 3.1 8B Instruct", "params_b": 8.0,
-     "category": "official", "license": "Llama 3.1 Community License", "gated": True,
+     "category": "official", "license": "Llama 3.1 Community License", "gated": True, "tags": ["official", "gated", "multilingual"],
      "description": "Meta 官方指令模型；需先在 Hugging Face 接受授權。"},
     {"id": "Qwen/Qwen3-8B", "name": "Qwen3 8B", "params_b": 8.2,
-     "category": "official", "license": "Apache-2.0", "gated": False,
+     "category": "official", "license": "Apache-2.0", "gated": False, "tags": ["official", "reasoning", "multilingual"],
      "description": "官方混合推理模型，中英文均衡，入門推薦。"},
     {"id": "google/gemma-3-4b-it", "name": "Gemma 3 4B IT", "params_b": 4.3,
-     "category": "official", "license": "Gemma Terms of Use", "gated": True,
+     "category": "official", "license": "Gemma Terms of Use", "gated": True, "tags": ["official", "gated", "multimodal"],
      "description": "Google 官方多模態指令模型；需先接受 Gemma 條款。"},
     {"id": "Qwen/Qwen3-14B", "name": "Qwen3 14B", "params_b": 14.8,
-     "category": "official", "license": "Apache-2.0", "gated": False,
+     "category": "official", "license": "Apache-2.0", "gated": False, "tags": ["official", "reasoning", "multilingual"],
      "description": "高品質官方模型，推理與中文明顯優於 8B 級距。"},
     {"id": "microsoft/phi-4", "name": "Phi-4 14B", "params_b": 14.7,
-     "category": "official", "license": "MIT", "gated": False,
+     "category": "official", "license": "MIT", "gated": False, "tags": ["official", "reasoning"],
      "description": "Microsoft 官方模型，數學與推理強，英文為主。"},
     {"id": "deepseek-ai/DeepSeek-R1-Distill-Qwen-14B", "name": "DeepSeek R1 Distill Qwen 14B",
-     "params_b": 14.8, "category": "official", "license": "MIT", "gated": False,
+     "params_b": 14.8, "category": "official", "license": "MIT", "gated": False, "tags": ["official", "reasoning"],
      "description": "DeepSeek 官方蒸餾推理模型，擅長逐步推理。"},
     {"id": "Qwen/Qwen3-30B-A3B-Instruct-2507", "name": "Qwen3 30B-A3B Instruct (MoE)",
-     "params_b": 30.5, "category": "official", "license": "Apache-2.0", "gated": False,
+     "params_b": 30.5, "category": "official", "license": "Apache-2.0", "gated": False, "tags": ["official", "moe", "multilingual"],
      "description": "MoE 架構，總參數 30B、每 token 啟用約 3B，速度快但權重仍佔 30B 記憶體。"},
     {"id": "Qwen/Qwen3-32B", "name": "Qwen3 32B", "params_b": 32.8,
-     "category": "official", "license": "Apache-2.0", "gated": False,
+     "category": "official", "license": "Apache-2.0", "gated": False, "tags": ["official", "reasoning", "multilingual"],
      "description": "目錄中品質最高的官方模型，建議 24GB VRAM 以 4-bit 運行。"},
     # --- Community low-refusal models (not official releases) ---
     {"id": "dphn/Dolphin3.0-Llama3.2-3B", "name": "Dolphin 3.0 Llama 3.2 3B", "params_b": 3.1,
-     "category": "community", "license": "Llama 3.2 Community License（繼承）", "gated": False,
+     "category": "community", "license": "Llama 3.2 Community License（繼承）", "gated": False, "tags": ["unofficial", "uncensored"],
      "description": "社群微調模型，拒絕率較低；非官方釋出，請自行確認授權與用途責任。"},
     {"id": "dphn/Dolphin3.0-Llama3.1-8B", "name": "Dolphin 3.0 Llama 3.1 8B", "params_b": 8.0,
-     "category": "community", "license": "Llama 3.1 Community License（繼承）", "gated": False,
+     "category": "community", "license": "Llama 3.1 Community License（繼承）", "gated": False, "tags": ["unofficial", "uncensored", "coding"],
      "description": "社群微調模型，拒絕率較低；非官方釋出，請自行確認授權與用途責任。"},
     {"id": "cognitivecomputations/dolphin-2.9.4-llama3.1-8b", "name": "Dolphin 2.9.4 Llama 3.1 8B",
      "params_b": 8.0, "category": "community",
-     "license": "Llama 3.1 Community License（繼承）", "gated": False,
+     "license": "Llama 3.1 Community License（繼承）", "gated": False, "tags": ["unofficial", "uncensored"],
      "description": "社群微調模型，拒絕率較低；非官方釋出，請自行確認授權與用途責任。"},
     {"id": "NousResearch/Hermes-3-Llama-3.1-8B", "name": "Hermes 3 Llama 3.1 8B", "params_b": 8.0,
-     "category": "community", "license": "Llama 3 Community License（繼承）", "gated": False,
+     "category": "community", "license": "Llama 3 Community License（繼承）", "gated": False, "tags": ["unofficial", "uncensored"],
      "description": "Nous Research 社群模型，指令遵循強、拒絕率較低；非官方釋出。"},
+    {"id": "NousResearch/Hermes-4-14B", "name": "Hermes 4 14B", "params_b": 14.8,
+     "category": "community", "license": "Apache-2.0", "gated": False,
+     "tags": ["unofficial", "reasoning"],
+     "description": "Nous Research 社群模型，混合推理、指令遵循強；非官方釋出。"},
+    {"id": "huihui-ai/Qwen3-14B-abliterated", "name": "Qwen3 14B Abliterated（huihui-ai）",
+     "params_b": 14.8, "category": "community", "license": "Apache-2.0（繼承）",
+     "gated": True, "tags": ["unofficial", "uncensored", "gated", "multilingual"],
+     "description": "社群去限制（abliterated）版本，拒絕率大幅降低；非官方釋出，"
+                    "需先在 Hugging Face 接受存取條款，請自行確認用途責任。"},
+    {"id": "cognitivecomputations/Dolphin3.0-R1-Mistral-24B",
+     "name": "Dolphin 3.0 R1 Mistral 24B", "params_b": 24.0,
+     "category": "community", "license": "Apache-2.0", "gated": False,
+     "tags": ["unofficial", "uncensored", "reasoning", "coding"],
+     "description": "社群微調推理模型，拒絕率較低，是目錄中最大的非官方模型；"
+                    "非官方釋出，請自行確認授權與用途責任。"},
 ]
 
 
@@ -95,32 +125,64 @@ def find_model(model_id: str) -> dict | None:
     return None
 
 
-def recommended_model_ids(vram_gb: float | None) -> set[str]:
-    """Recommend the largest official model that fits, reserving KV-cache room.
-
-    Without detected VRAM, flag the high-quality 14B/32B tiers so users see
-    where the quality jump is.
-    """
-    if not vram_gb:
-        return {"Qwen/Qwen3-14B", "Qwen/Qwen3-32B"}
+def _largest_fitting(vram_gb: float, category: str | None) -> dict | None:
     budget = float(vram_gb) - 1.5
     fitting = [e for e in MODEL_CATALOG
-               if e["category"] == "official" and not e["gated"]
+               if (category is None or e["category"] == category)
+               and not e["gated"]
                and estimate_vram_gb(e["params_b"], "4bit") <= budget]
-    if not fitting:
-        return {"Qwen/Qwen3-4B-Instruct-2507"}
-    best = max(fitting, key=lambda e: e["params_b"])
-    return {best["id"]}
+    return max(fitting, key=lambda e: e["params_b"]) if fitting else None
+
+
+def recommendations(vram_gb: float | None) -> dict:
+    """Return {"official": id, "overall": id} picks for the detected VRAM.
+
+    The overall pick is the largest model that fits and may be an unofficial
+    community model; the official pick is always kept alongside it so users
+    can tell the two apart. Gated models are never recommended because they
+    need license acceptance before download. Without detected VRAM, flag the
+    high-quality official tiers.
+    """
+    if not vram_gb:
+        return {"official": "Qwen/Qwen3-14B", "overall": "Qwen/Qwen3-32B"}
+    official = _largest_fitting(vram_gb, "official")
+    overall = _largest_fitting(vram_gb, None)
+    fallback = "Qwen/Qwen3-4B-Instruct-2507"
+    return {
+        "official": official["id"] if official else fallback,
+        "overall": overall["id"] if overall else fallback,
+    }
+
+
+def recommended_model_ids(vram_gb: float | None) -> set[str]:
+    picks = recommendations(vram_gb)
+    return {picks["official"], picks["overall"]}
+
+
+def _recommendation_labels(entry: dict, picks: dict) -> list[str]:
+    labels = []
+    if entry["id"] == picks["official"]:
+        labels.append("★ 官方推薦")
+    if entry["id"] == picks["overall"] and picks["overall"] != picks["official"]:
+        if "unofficial" in entry["tags"]:
+            suffix = "非官方·去限制" if "uncensored" in entry["tags"] else "非官方"
+            labels.append(f"★ 整體推薦（{suffix}）")
+        else:
+            labels.append("★ 整體推薦")
+    return labels
 
 
 def catalog_payload(vram_gb: float | None = None) -> dict:
     """JSON-serializable catalog for the settings UI bridge."""
-    recommended = recommended_model_ids(vram_gb)
+    picks = recommendations(vram_gb)
+    recommended = {picks["official"], picks["overall"]}
     models = []
     for entry in MODEL_CATALOG:
         item = dict(entry)
         item["category_label"] = CATEGORIES[entry["category"]]
         item["recommended"] = entry["id"] in recommended
+        item["recommendation_labels"] = _recommendation_labels(entry, picks)
+        item["tag_labels"] = [TAG_LABELS[tag] for tag in entry["tags"]]
         item["vram_gb"] = {mode: estimate_vram_gb(entry["params_b"], mode)
                            for mode in QUANTIZATION_OPTIONS}
         models.append(item)
