@@ -76,14 +76,12 @@ body{color-scheme:light;background:var(--bg);color:var(--text);font-family:var(-
 .top-actions{gap:8px}
 .subtle{color:var(--muted);border:1px solid transparent;border-radius:6px;padding:7px 10px;font-size:11px;background:transparent}
 .subtle:hover{background:var(--panel2);border-color:var(--line);color:var(--text)}
-/* CSS-only theme control: native checkbox state, no application JS. */
-.theme-switch{display:inline-flex;align-items:center;gap:7px;min-height:30px;color:var(--muted);font:10px/1 var(--font-ui);cursor:pointer;user-select:none}
-.theme-switch input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.theme-switch-track{width:28px;height:16px;border:1px solid var(--line-strong);border-radius:99px;background:var(--panel2);display:flex;align-items:center;padding:2px;transition:background .18s,border-color .18s}
-.theme-switch-track>span{display:block;width:10px;height:10px;border-radius:50%;background:var(--muted);transform:translateX(0);transition:transform .18s,background .18s}
-.theme-switch input:checked+.theme-switch-track{background:var(--accent);border-color:var(--accent)}
-.theme-switch input:checked+.theme-switch-track>span{background:var(--accent-contrast);transform:translateX(12px)}
-.theme-switch input:focus-visible+.theme-switch-track{outline:2px solid var(--line-strong);outline-offset:3px}
+.theme-select{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:6px 10px;font:11px var(--font-ui);cursor:pointer}
+.theme-select:focus{outline:2px solid var(--line-strong);outline-offset:2px}
+.gear-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;transition:background .16s,border-color .16s,color .16s}
+.gear-btn svg{width:18px;height:18px}
+.gear-btn:hover{background:var(--panel2);border-color:var(--line);color:var(--text)}
+.gear-btn:active{transform:translateY(1px)}
 .workspace-body{grid-template-columns:minmax(0,1fr);background:var(--bg)}
 .right-panel{display:none}
 .chat-area{min-width:0;position:relative}
@@ -122,16 +120,17 @@ body{color-scheme:light;background:var(--bg);color:var(--text);font-family:var(-
 .message-content code{padding:.12em .35em;border:1px solid var(--line);border-radius:4px;background:var(--panel2);font:.88em/1.5 var(--font-code)}
 .message-content pre code{padding:0;border:0;background:transparent;font:inherit}
 .composer-wrap{flex-shrink:0;padding:10px 24px 20px;background:var(--bg);display:flex;justify-content:center}
-.composer{width:min(700px,100%);background:var(--panel);border:1px solid var(--line-strong);border-radius:9px;box-shadow:var(--shadow-soft);transition:border-color .16s,box-shadow .16s}
+.composer{position:relative;width:min(700px,100%);background:var(--panel);border:1px solid var(--line-strong);border-radius:24px;box-shadow:var(--shadow-soft);transition:border-color .16s,box-shadow .16s}
 .composer:focus-within{border-color:var(--muted);box-shadow:var(--shadow)}
-.composer textarea{display:block;width:100%;min-height:52px;max-height:220px;field-sizing:content;resize:none;overflow-y:auto;background:transparent;border:0;outline:0;color:var(--text);padding:15px 16px 8px;font:14px/1.75 var(--font-reading)}
+.composer-type-icon{position:absolute;left:16px;top:16px;width:18px;height:18px;color:var(--muted);pointer-events:none}.composer-type-icon svg{width:100%;height:100%;display:block}
+.composer textarea{display:block;width:100%;min-height:52px;max-height:220px;field-sizing:content;resize:none;overflow-y:auto;background:transparent;border:0;outline:0;color:var(--text);padding:15px 16px 8px 44px;font:14px/1.75 var(--font-reading)}
 .composer textarea::placeholder{color:var(--subtle);font-family:var(--font-reading)}
 .composer-bottom{padding:7px 9px 9px 15px}
 .composer-note{font:10px/1.5 var(--font-ui);color:var(--muted)}
 .composer-tools{gap:8px}
-.mode{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:7px 9px;font:10px var(--font-ui)}
+.mode{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:7px 14px;cursor:pointer;font:10px var(--font-ui)}
 .mode:focus,.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--line-strong);outline-offset:2px}
-.send{width:32px;height:32px;border:1px solid var(--accent);border-radius:6px;background:var(--accent);color:var(--accent-contrast);font:16px var(--font-ui);transition:transform .16s,background .16s,color .16s}
+.send{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;border:1px solid var(--accent);border-radius:50%;cursor:pointer;background:var(--accent);color:var(--accent-contrast);font:16px var(--font-ui);transition:transform .16s,background .16s,color .16s}
 .send:hover:not(:disabled){transform:translateY(-1px)}
 .send:active:not(:disabled){transform:translateY(1px)}
 .send:disabled{opacity:.3;cursor:default}
@@ -163,9 +162,10 @@ body{color-scheme:light;background:var(--bg);color:var(--text);font-family:var(-
 button,input,select,textarea{font-family:var(--font-ui)}
 button:focus-visible{outline:2px solid var(--line-strong);outline-offset:2px}
 ::selection{background:var(--line-strong);color:var(--text)}
-/* Dark theme: visible native checkbox, no application state or handler changes. */
-body:has(#theme-switch:checked){color-scheme:dark;--bg:#111111;--side:#151515;--panel:#181818;--panel2:#202020;--line:#303030;--line-strong:#575757;--text:#ededed;--muted:#a0a0a0;--soft:#c0c0c0;--accent:#eeeeee;--accent-contrast:#111111;--green:#aaaaaa;--danger:#c5c5c5;--shadow:0 8px 26px rgba(0,0,0,.28);--shadow-soft:0 2px 9px rgba(0,0,0,.2)}
-body:has(#theme-switch:checked) .dot.ready{background:#b8b8b8}
+/* Dark theme via theme dropdown (dark, or system + prefers-color-scheme). */
+body:has(#theme-select option[value="dark"]:checked){color-scheme:dark;--bg:#111111;--side:#151515;--panel:#181818;--panel2:#202020;--line:#303030;--line-strong:#575757;--text:#ededed;--muted:#a0a0a0;--soft:#c0c0c0;--accent:#eeeeee;--accent-contrast:#111111;--green:#aaaaaa;--danger:#c5c5c5;--shadow:0 8px 26px rgba(0,0,0,.28);--shadow-soft:0 2px 9px rgba(0,0,0,.2)}
+body:has(#theme-select option[value="dark"]:checked) .dot.ready{background:#b8b8b8}
+@media(prefers-color-scheme:dark){body:has(#theme-select option[value="system"]:checked){color-scheme:dark;--bg:#111111;--side:#151515;--panel:#181818;--panel2:#202020;--line:#303030;--line-strong:#575757;--text:#ededed;--muted:#a0a0a0;--soft:#c0c0c0;--accent:#eeeeee;--accent-contrast:#111111;--green:#aaaaaa;--danger:#c5c5c5;--shadow:0 8px 26px rgba(0,0,0,.28);--shadow-soft:0 2px 9px rgba(0,0,0,.2)}body:has(#theme-select option[value="system"]:checked) .dot.ready{background:#b8b8b8}}
 @media(max-width:850px){
  .app{grid-template-columns:220px minmax(0,1fr)}
  .topbar{padding:0 18px}
@@ -182,8 +182,7 @@ body:has(#theme-switch:checked) .dot.ready{background:#b8b8b8}
  .crumb{gap:6px;min-width:0;overflow:hidden}
  .crumb strong,.crumb span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .top-actions{gap:4px}
- .theme-switch{gap:5px}
- .theme-switch-label{display:none}
+ .theme-select{padding:5px 7px}
  .subtle{padding:6px 7px}
  .messages{padding:25px 15px 18px;gap:26px}
  .welcome{padding:65px 0 28px}
@@ -191,8 +190,9 @@ body:has(#theme-switch:checked) .dot.ready{background:#b8b8b8}
  .welcome p{font-size:13px}
  .suggestions{grid-template-columns:1fr}
  .composer-wrap{padding:8px 10px 14px}
- .composer{border-radius:8px}
- .composer textarea{min-height:48px;padding:12px 13px 7px}
+ .composer{border-radius:20px}
+ .composer textarea{min-height:48px;padding:12px 13px 7px 40px}
+ .composer-type-icon{left:13px;top:13px}
  .page{padding:24px 15px}
 }
 
@@ -248,7 +248,7 @@ body{background:var(--bg);}
  <div class="side-bottom">LOCAL SESSION<br><span id="local-status">尚未載入模型</span></div>
 </aside>
 <main class="main">
- <header class="topbar"><div class="crumb"><span class="dot" id="state-dot"></span><strong id="top-title">新對話</strong><span style="color:#737b7d">/</span><span id="model-label">Local AI Agent Assistant</span></div><div class="top-actions"><label class="theme-switch" for="theme-switch" title="切換淺色／深色介面"><input type="checkbox" id="theme-switch" aria-label="切換深色模式"><span class="theme-switch-track" aria-hidden="true"><span></span></span><span class="theme-switch-label">深色</span></label><button class="subtle" data-page="settings">設定</button></div></header>
+ <header class="topbar"><div class="crumb"><span class="dot" id="state-dot"></span><strong id="top-title">新對話</strong><span style="color:#737b7d">/</span><span id="model-label">Local AI Agent Assistant</span></div><div class="top-actions"><select class="theme-select" id="theme-select" aria-label="主題" title="主題"><option value="light">淺色</option><option value="dark">深色</option><option value="system">系統</option></select><button class="gear-btn" data-page="settings" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button></div></header>
  <section class="workspace-body" id="chat-layout">
   <div class="chat-area">
    <div class="messages" id="messages">
@@ -256,7 +256,7 @@ body{background:var(--bg);}
      <div class="suggestions"><button class="suggestion" data-prompt="幫我整理今天要完成的工作"><strong>整理工作</strong></button><button class="suggestion" data-prompt="解釋這段程式碼，並指出可能的問題"><strong>理解程式碼</strong></button><button class="suggestion" data-prompt="幫我規劃一個專案的實作步驟"><strong>規劃專案</strong></button><button class="suggestion" data-prompt="用簡單的方式解釋一個我不懂的概念"><strong>學習新概念</strong></button></div>
     </div>
    </div>
-   <div class="composer-wrap"><div class="composer"><textarea id="chat-input" rows="2" placeholder="輸入訊息"></textarea><div class="composer-bottom"><span class="composer-note" id="composer-state">本機推論</span><div class="composer-tools"><select class="mode" id="chat-mode"><option value="fast">快速</option><option value="deep">深度</option></select><button class="send" id="send" title="傳送">↑</button></div></div></div></div>
+   <div class="composer-wrap"><div class="composer"><span class="composer-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></span><textarea id="chat-input" rows="2" placeholder="輸入訊息"></textarea><div class="composer-bottom"><span class="composer-note" id="composer-state">本機推論</span><div class="composer-tools"><select class="mode" id="chat-mode"><option value="fast">快速</option><option value="deep">深度</option></select><button class="send" id="send" title="傳送">↑</button></div></div></div></div>
   </div>
   <aside class="right-panel"><div class="right-title">工作區資訊</div>
    <div class="info-card"><div class="info-label">ASSISTANT</div><div class="info-value">Local AI Agent</div></div>
@@ -400,6 +400,7 @@ async function call(name,...args){if(!window.pywebview?.api){toast('桌面服務
 async function loadPlugins(){const root=$('plugin-list');const r=await call('plugins_list');root.textContent='';if(!r?.ok){root.textContent=r?.error||'';return}r.plugins.forEach(p=>{const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:10px;color:#d4dada;font-size:12px;margin:8px 0';const box=document.createElement('input');box.type='checkbox';box.checked=!!p.enabled;box.onchange=async()=>{const s=await call('plugin_set_enabled',p.id,box.checked);if(!s?.ok){box.checked=!box.checked;toast(s?.error||'儲存失敗')}};const label=document.createElement('span');label.textContent=p.name+(p.version?' '+p.version:'');row.append(box,label);root.append(row)})}
 let lastUserPrompt='';
 async function sendChat(){const input=$('chat-input'),value=input.value.trim();if(!value||busy)return;lastUserPrompt=value;input.value='';appendMessage('user',value);setBusy(true);const r=await call('chat',value,$('chat-mode').value);if(!r?.ok){appendMessage('assistant',r?.error||'無法送出訊息',true);setBusy(false)}}
+(()=>{const t=$('theme-select');try{const v=localStorage.getItem('local-ai-agent-theme');if(v&&[...t.options].some(o=>o.value===v))t.value=v}catch(e){}t.onchange=()=>{try{localStorage.setItem('local-ai-agent-theme',t.value)}catch(e){}}})();
 $('send').onclick=sendChat;$('chat-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
 window.kaptiaChatUpdate=d=>{if(d.status){$('composer-state').textContent=d.status;$('status-left').textContent=d.status}if(d.answer){appendMessage('assistant',d.answer);if(!d.github_setup_required)suggestContextualTool(lastUserPrompt);setBusy(false)}if(d.error){appendMessage('assistant',d.error,true);setBusy(false)}if(d.github_setup_required){switchPage('github');(async()=>{const s=await call('github_plugin_status');if(s?.ok&&!s.installed&&window.confirm('偵測到你需要使用 GitHub，但 GitHub 外掛尚未安裝。現在安裝必要的安全憑證元件嗎？')){const b=$('install-github-plugin');b.disabled=true;const r=await call('github_install_dependencies',true);b.disabled=false;toast(r?.ok?'GitHub 外掛安裝完成':(r?.error||'安裝失敗'));await refreshGitHubPluginStatus()}})()}};
 

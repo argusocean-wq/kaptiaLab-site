@@ -17,6 +17,21 @@ class DesktopLayoutTests(unittest.TestCase):
         self.assertIn(".main{width:auto;min-width:0;min-height:0;}", HTML)
         self.assertIn(".workspace-body,.chat-area,.messages,.composer-wrap{width:100%;min-width:0;}", HTML)
 
+    def test_composer_and_topbar_controls(self) -> None:
+        # Round send button, capsule mode pill, type icon, large radius.
+        self.assertIn(".send{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;border:1px solid var(--accent);border-radius:50%", HTML)
+        self.assertIn(".mode{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:999px", HTML)
+        self.assertIn("composer-type-icon", HTML)
+        self.assertIn("border-radius:24px", HTML)
+        self.assertIn('placeholder="輸入訊息"', HTML)
+        # Theme is a dropdown (no toggle), settings is a gear icon button.
+        self.assertIn('id="theme-select"', HTML)
+        self.assertIn('<option value="light">淺色</option>', HTML)
+        self.assertIn('<option value="dark">深色</option>', HTML)
+        self.assertIn('<option value="system">系統</option>', HTML)
+        self.assertNotIn("theme-switch", HTML)
+        self.assertIn('class="gear-btn" data-page="settings" aria-label="設定" title="設定"', HTML)
+
     def test_responsive_breakpoints_are_preserved(self) -> None:
         self.assertIn("@media(max-width:850px)", HTML)
         self.assertIn(".app{grid-template-columns:220px minmax(0,1fr)}", HTML)

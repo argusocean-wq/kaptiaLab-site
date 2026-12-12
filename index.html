@@ -218,12 +218,18 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 .pv-msg p{margin:0;font-family:Georgia,"Noto Serif TC",serif;font-size:14px;line-height:1.95;color:var(--pv-text)}
 .pv-msg.user p{padding-left:14px;border-left:2px solid var(--pv-line2)}
 .pv-composer-wrap{flex-shrink:0;padding:10px 24px 18px;display:flex;justify-content:center}
-.pv-composer{width:min(640px,100%);background:var(--pv-panel);border:1px solid var(--pv-line2);border-radius:9px}
-.pv-composer textarea{display:block;width:100%;min-height:52px;resize:none;background:transparent;border:0;outline:0;color:var(--pv-text);padding:15px 16px 8px;font:inherit;font-size:14px;cursor:default}
+.pv-composer{position:relative;width:min(640px,100%);background:var(--pv-panel);border:1px solid var(--pv-line2);border-radius:24px}
+.pv-type-icon{position:absolute;left:16px;top:16px;width:18px;height:18px;color:var(--pv-muted);pointer-events:none}.pv-type-icon svg{width:100%;height:100%;display:block}
+.pv-composer-tools{display:flex;align-items:center;gap:8px}
+.pv-mode{background:var(--pv-panel2);border:1px solid var(--pv-line);color:var(--pv-muted);border-radius:999px;padding:7px 14px;font:inherit;font-size:11px;cursor:pointer}
+.pv-top-actions{display:flex;align-items:center;gap:8px}
+.pv-theme-select{background:var(--pv-panel2);border:1px solid var(--pv-line);color:var(--pv-muted);border-radius:99px;padding:6px 10px;font:inherit;font-size:11px;cursor:pointer}
+.pv-gear-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:50%;background:transparent;color:var(--pv-muted);cursor:pointer;transition:background .16s,border-color .16s,color .16s}.pv-gear-btn svg{width:18px;height:18px}.pv-gear-btn:hover{background:var(--pv-panel2);border-color:var(--pv-line);color:var(--pv-text)}.pv-gear-btn:active{transform:translateY(1px)}
+.pv-composer textarea{display:block;width:100%;min-height:52px;resize:none;background:transparent;border:0;outline:0;color:var(--pv-text);padding:15px 16px 8px 44px;font:inherit;font-size:14px;cursor:default}
 .pv-composer textarea::placeholder{color:var(--pv-muted)}
 .pv-composer-bottom{display:flex;align-items:center;justify-content:space-between;padding:7px 9px 9px 15px}
 .pv-composer-note{font-size:10px;color:var(--pv-muted)}
-.pv-send{width:32px;height:32px;border:1px solid var(--pv-accent);border-radius:6px;background:var(--pv-accent);color:var(--pv-accent-fg);font-size:16px;opacity:.3;cursor:default}
+.pv-send{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;border:1px solid var(--pv-accent);border-radius:50%;background:var(--pv-accent);color:var(--pv-accent-fg);font-size:16px;opacity:.3;cursor:default}
 .pv-page{padding:30px clamp(20px,5%,64px)}
 .pv-page h3{font-size:20px;font-weight:550;letter-spacing:-.3px;margin:0 0 18px;color:var(--pv-text)}
 .pv-filters{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
@@ -339,7 +345,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
   </aside>
   <div class="pv-main">
     <div class="pv-topbar">
-      <div class="pv-crumb"><span class="pv-dot"></span><strong id="pvViewTitle">新對話</strong><span>/</span><span id="pvModelLabel">Qwen3 8B</span></div>
+      <div class="pv-crumb"><span class="pv-dot"></span><strong id="pvViewTitle">新對話</strong><span>/</span><span id="pvModelLabel">Qwen3 8B</span></div><div class="pv-top-actions"><select class="pv-theme-select" id="pvTheme" aria-label="主題" title="主題"><option value="light" data-pv-i18n="themeLight">淺色</option><option value="dark" data-pv-i18n="themeDark">深色</option><option value="system" data-pv-i18n="themeSystem">系統</option></select><button type="button" class="pv-gear-btn" data-pv-view="settings" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button></div>
     </div>
 
     <div class="pv-view active" data-pv-panel="chat">
@@ -358,9 +364,9 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
           <div class="pv-msg"><span class="pv-msg-role">Local AI Agent</span><p id="pvReplyText"></p></div>
         </div>
       </div>
-      <div class="pv-composer-wrap"><div class="pv-composer">
+      <div class="pv-composer-wrap"><div class="pv-composer"><span class="pv-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></span>
         <textarea id="pvComposer" rows="2" placeholder="輸入訊息" disabled aria-disabled="true"></textarea>
-        <div class="pv-composer-bottom"><span class="pv-composer-note" data-pv-i18n="localInference">本機推論</span><button type="button" class="pv-send" disabled aria-hidden="true" tabindex="-1">↑</button></div>
+        <div class="pv-composer-bottom"><span class="pv-composer-note" data-pv-i18n="localInference">本機推論</span><div class="pv-composer-tools"><select class="pv-mode" id="pvMode" aria-label="模式"><option value="fast" data-pv-i18n="modeFast">快速</option><option value="deep" data-pv-i18n="modeDeep">深度</option></select><button type="button" class="pv-send" disabled aria-hidden="true" tabindex="-1">↑</button></div></div>
       </div></div>
     </div>
 
@@ -399,7 +405,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
           <div style="margin-top:14px"><button type="button" class="pv-primary" id="pvApply" data-pv-i18n="apply">套用模型</button><span class="pv-status" id="pvApplyStatus"></span></div>
         </div>
         <div class="pv-card">
-          <div class="pv-row"><span data-pv-i18n="darkMode">深色模式</span><label class="pv-switch"><input type="checkbox" id="pvDark"><span class="pv-switch-track"><span></span></span></label></div>
+          <div class="pv-row"><span data-pv-i18n="theme">主題</span><select class="pv-select" id="pvThemeSettings" aria-label="主題"><option value="light" data-pv-i18n="themeLight">淺色</option><option value="dark" data-pv-i18n="themeDark">深色</option><option value="system" data-pv-i18n="themeSystem">系統</option></select></div>
           <div class="pv-row"><span data-pv-i18n="autoUpdate">自動更新</span><label class="pv-switch"><input type="checkbox" checked><span class="pv-switch-track"><span></span></span></label></div>
           <div class="pv-row"><span data-pv-i18n="localMemory">本機記憶</span><label class="pv-switch"><input type="checkbox" checked><span class="pv-switch-track"><span></span></span></label></div>
         </div>
@@ -886,9 +892,9 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
   const BYTES_PER_PARAM = {"4bit":0.55,"8bit":1.05,"none":2.1};
 
   const COPY = {
-    "zh-TW":{title:"介面預覽",workspace:"個人助理工作區",newChat:"新對話",models:"模型",plugins:"插件",settings:"設定",recent:"最近訊息",welcome:"把想法放在這裡。",you:"你",localInference:"本機推論",localModel:"本機模型",noQuant:"不量化",estVram:"預估 VRAM",apply:"套用模型",darkMode:"深色模式",autoUpdate:"自動更新",localMemory:"本機記憶",placeholder:"輸入訊息",enabled:"已啟用",disabled:"已停用",applied:"已套用",about:"約",filters:{all:"全部",chinese:"會中文",reasoning:"思考能力強",recommended:"推薦",official:"官方",unofficial:"非官方"},tags:{official:"官方",unofficial:"非官方",uncensored:"去限制／低拒絕",gated:"需接受授權",chinese:"會中文",reasoning:"推理"},recOfficial:"★ 官方推薦",recOverall:"★ 整體推薦",downloads:"下載量"},
-    "zh-CN":{title:"界面预览",workspace:"个人助理工作区",newChat:"新对话",models:"模型",plugins:"插件",settings:"设置",recent:"最近消息",welcome:"把想法放在这里。",you:"你",localInference:"本地推理",localModel:"本地模型",noQuant:"不量化",estVram:"预估 VRAM",apply:"应用模型",darkMode:"深色模式",autoUpdate:"自动更新",localMemory:"本地记忆",placeholder:"输入消息",enabled:"已启用",disabled:"已停用",applied:"已应用",about:"约",filters:{all:"全部",chinese:"会中文",reasoning:"思考能力强",recommended:"推荐",official:"官方",unofficial:"非官方"},tags:{official:"官方",unofficial:"非官方",uncensored:"去限制／低拒绝",gated:"需接受授权",chinese:"会中文",reasoning:"推理"},recOfficial:"★ 官方推荐",recOverall:"★ 整体推荐",downloads:"下载量"},
-    "en":{title:"Interface preview",workspace:"Personal assistant workspace",newChat:"New chat",models:"Models",plugins:"Plugins",settings:"Settings",recent:"Recent",welcome:"Put your ideas here.",you:"You",localInference:"Local inference",localModel:"Local model",noQuant:"No quantization",estVram:"Estimated VRAM",apply:"Apply model",darkMode:"Dark mode",autoUpdate:"Automatic updates",localMemory:"Local memory",placeholder:"Message",enabled:"Enabled",disabled:"Disabled",applied:"Applied",about:"~",filters:{all:"All",chinese:"Chinese",reasoning:"Strong reasoning",recommended:"Recommended",official:"Official",unofficial:"Unofficial"},tags:{official:"Official",unofficial:"Unofficial",uncensored:"Uncensored / low-refusal",gated:"License required",chinese:"Chinese",reasoning:"Reasoning"},recOfficial:"★ Official pick",recOverall:"★ Overall pick",downloads:"Downloads"}
+    "zh-TW":{title:"介面預覽",workspace:"個人助理工作區",newChat:"新對話",models:"模型",plugins:"插件",settings:"設定",recent:"最近訊息",welcome:"把想法放在這裡。",you:"你",localInference:"本機推論",localModel:"本機模型",noQuant:"不量化",estVram:"預估 VRAM",apply:"套用模型",theme:"主題",themeLight:"淺色",themeDark:"深色",themeSystem:"系統",modeFast:"快速",modeDeep:"深度",autoUpdate:"自動更新",localMemory:"本機記憶",placeholder:"輸入訊息",enabled:"已啟用",disabled:"已停用",applied:"已套用",about:"約",filters:{all:"全部",chinese:"會中文",reasoning:"思考能力強",recommended:"推薦",official:"官方",unofficial:"非官方"},tags:{official:"官方",unofficial:"非官方",uncensored:"去限制／低拒絕",gated:"需接受授權",chinese:"會中文",reasoning:"推理"},recOfficial:"★ 官方推薦",recOverall:"★ 整體推薦",downloads:"下載量"},
+    "zh-CN":{title:"界面预览",workspace:"个人助理工作区",newChat:"新对话",models:"模型",plugins:"插件",settings:"设置",recent:"最近消息",welcome:"把想法放在这里。",you:"你",localInference:"本地推理",localModel:"本地模型",noQuant:"不量化",estVram:"预估 VRAM",apply:"应用模型",theme:"主题",themeLight:"浅色",themeDark:"深色",themeSystem:"系统",modeFast:"快速",modeDeep:"深度",autoUpdate:"自动更新",localMemory:"本地记忆",placeholder:"输入消息",enabled:"已启用",disabled:"已停用",applied:"已应用",about:"约",filters:{all:"全部",chinese:"会中文",reasoning:"思考能力强",recommended:"推荐",official:"官方",unofficial:"非官方"},tags:{official:"官方",unofficial:"非官方",uncensored:"去限制／低拒绝",gated:"需接受授权",chinese:"会中文",reasoning:"推理"},recOfficial:"★ 官方推荐",recOverall:"★ 整体推荐",downloads:"下载量"},
+    "en":{title:"Interface preview",workspace:"Personal assistant workspace",newChat:"New chat",models:"Models",plugins:"Plugins",settings:"Settings",recent:"Recent",welcome:"Put your ideas here.",you:"You",localInference:"Local inference",localModel:"Local model",noQuant:"No quantization",estVram:"Estimated VRAM",apply:"Apply model",theme:"Theme",themeLight:"Light",themeDark:"Dark",themeSystem:"System",modeFast:"Fast",modeDeep:"Deep",autoUpdate:"Automatic updates",localMemory:"Local memory",placeholder:"Message",enabled:"Enabled",disabled:"Disabled",applied:"Applied",about:"~",filters:{all:"All",chinese:"Chinese",reasoning:"Strong reasoning",recommended:"Recommended",official:"Official",unofficial:"Unofficial"},tags:{official:"Official",unofficial:"Unofficial",uncensored:"Uncensored / low-refusal",gated:"License required",chinese:"Chinese",reasoning:"Reasoning"},recOfficial:"★ Official pick",recOverall:"★ Overall pick",downloads:"Downloads"}
   };
   let copy = COPY["zh-TW"];
   let selected = MODELS[1];
@@ -999,8 +1005,15 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
       status.textContent = box.checked ? copy.enabled : copy.disabled;
     });
   });
-  $("pvDark").addEventListener("change", event => {
-    shell.classList.toggle("pv-dark", event.target.checked);
+  const pvThemeSelects = [$("pvTheme"), $("pvThemeSettings")];
+  function applyPvTheme(value){
+    const dark = value === "dark" ||
+      (value === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    shell.classList.toggle("pv-dark", dark);
+    pvThemeSelects.forEach(sel => { if (sel) sel.value = value; });
+  }
+  pvThemeSelects.forEach(sel => {
+    if (sel) sel.addEventListener("change", event => applyPvTheme(event.target.value));
   });
 
   function applyPreviewLanguage(lang){
