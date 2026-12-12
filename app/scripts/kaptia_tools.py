@@ -171,6 +171,16 @@ def dispatch_tool(name, arguments):
         })
     except ImportError:
         pass
+    # Directory plugins (app/plugins/<id>/plugin.json) contribute tools when
+    # enabled in settings; see plugins/registry.py.
+    try:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        from plugins.registry import load_plugin_tools
+        for tool_name, tool_function in load_plugin_tools().items():
+            registry.setdefault(tool_name, tool_function)
+    except Exception:
+        pass
     function = registry.get(name)
     if function is None:
         return _result(str(name), False, error="工具不存在或未獲允許",

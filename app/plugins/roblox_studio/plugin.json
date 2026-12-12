@@ -1,0 +1,1 @@
+{"default_enabled":true,"description":"開啟 Roblox Studio 並依功能描述建立遊戲物件與腳本","id":"roblox_studio","name":"Roblox Studio","tools":["roblox_status","roblox_install_plugin","roblox_open_studio","roblox_create_instance","roblox_set_properties","roblox_set_script_source","roblox_delete_instance","roblox_list_children","roblox_create_model_placeholder"],"version":"1.0.0"}
