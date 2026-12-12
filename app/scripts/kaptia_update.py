@@ -82,7 +82,7 @@ def latest_release_manifest():
     tag = str(release.get("tag_name", ""))
     build_number = parse_release_tag(tag)
     if build_number is None:
-        raise RuntimeError("Latest public release does not use a supported Kaptia build tag")
+        raise RuntimeError("Latest public release does not use a supported Local AI Agent build tag")
     assets = {
         str(asset.get("name", "")): asset
         for asset in release.get("assets", [])
