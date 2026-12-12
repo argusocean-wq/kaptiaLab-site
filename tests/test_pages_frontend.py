@@ -76,7 +76,9 @@ class PagesFrontendTests(unittest.TestCase):
     def test_model_catalog_is_staged_and_smoke_checked(self) -> None:
         self.assertIn('"models.html"', self.pages_workflow)
         self.assertIn("cp index.html models.html manifest.webmanifest sw.js .nojekyll _site/", self.pages_workflow)
-        self.assertIn('"model_catalog": (base + "models.html", "text/html")', (ROOT / "scripts/check_published_site.py").read_text(encoding="utf-8"))
+        self.assertIn("cp favicon.ico _site/favicon.ico", self.pages_workflow)
+        self.assertIn("cp assets/favicon-32.png assets/favicon.svg _site/assets/", self.pages_workflow)
+        self.assertIn('"model_catalog": base + "models.html"', (ROOT / "scripts/check_published_site.py").read_text(encoding="utf-8"))
 
     def test_installer_release_uses_detailed_release_notes(self) -> None:
         self.assertIn("body_path: app/RELEASE_NOTES.md", self.installer_workflow)
@@ -115,6 +117,10 @@ class PagesFrontendTests(unittest.TestCase):
     def test_releases_and_installer_stay_on_same_origin(self) -> None:
         self.assertIn('const releasesUrl = "./releases.json"', self.html)
         self.assertIn('const downloadUrl = "./downloads/Kaptia-Setup.exe"', self.html)
+        self.assertIn('const url = new URL("./downloads/Kaptia-Setup.exe",location.href)', self.html)
+        self.assertIn('installer.file_name === "Kaptia-Setup.exe"', self.html)
+        self.assertIn('a.download = "Kaptia-Setup.exe"', self.html)
+        self.assertNotIn("LAA-Setup.exe", self.html)
         self.assertIn('downloadReady === true', self.html)
         self.assertNotIn("github.com", self.html.lower())
         self.assertNotIn("raw.githubusercontent.com", self.html.lower())
@@ -160,7 +166,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("new AbortController()", self.sw)
         self.assertIn("if (response.status >= 500)", self.sw)
         self.assertIn("A storage/quota failure must not discard a good network response", self.sw)
-        self.assertIn("const CACHE = \"kaptia-pages-v20\"", self.sw)
+        self.assertIn("const CACHE = \"kaptia-pages-v21\"", self.sw)
 
 
     def test_local_multimodal_ecosystem_has_complete_locale_copy(self) -> None:
@@ -183,6 +189,21 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("@media(max-width:420px)", self.html)
         self.assertIn("grid-template-columns:minmax(0,1fr)", self.html)
         self.assertIn("@media(max-width:800px) and (orientation:landscape)", self.html)
+
+
+    def test_local_ai_agent_brand_and_favicon_assets_are_consistent(self) -> None:
+        self.assertIn("<title>Local AI Agent", self.html)
+        self.assertNotIn("KAPTIA SETUP", self.html)
+        for icon_ref in (
+            "favicon.ico?v=20261212-1",
+            "assets/favicon-32.png?v=20261212-1",
+            "assets/favicon.svg?v=20261212-1",
+        ):
+            self.assertIn(icon_ref, self.html)
+            self.assertIn(icon_ref, self.catalog)
+        manifest = (ROOT / "manifest.webmanifest").read_text(encoding="utf-8")
+        self.assertIn('"name": "Local AI Agent', manifest)
+        self.assertIn('"short_name": "LAA"', manifest)
 
 
 if __name__ == "__main__":

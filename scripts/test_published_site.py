@@ -1,16 +1,17 @@
 """Unit tests for the Pages post-deployment health checker; no network access."""
-import io
 import json
 import unittest
 from unittest.mock import patch
 
 try:
     import check_published_site as checker
-except ImportError:  # Also support python -m unittest scripts.test_published_site.
+except ImportError:
     from scripts import check_published_site as checker
 
 _normalise_base = checker._normalise_base
 verify_deployed_site = checker.verify_deployed_site
+BASE = "https://argusocean-wq.github.io/kaptiaLab-site/"
+VERSION = "20261212-1"
 
 
 class FakeResponse:
@@ -33,6 +34,60 @@ class FakeResponse:
         return self.body
 
 
+def valid_payloads(installer_tag="v9.0.0"):
+    html = (
+        '<title>Local AI Agent — Local Multimodal AI Ecosystem</title>'
+        '<div id="releaseList"></div><dialog id="setupDialog"></dialog>'
+        '<select>' + "".join(
+            f'<option value="{locale}"></option>'
+            for locale in ("zh-TW", "zh-CN", "en", "ja", "ko", "fr", "de", "es", "pt-BR", "it", "ru", "ar", "th", "vi", "id")
+        ) + '</select>'
+        f'<link rel="icon" href="./favicon.ico?v={VERSION}">'
+        f'<link rel="icon" href="./assets/favicon-32.png?v={VERSION}">'
+        f'<link rel="icon" href="./assets/favicon.svg?v={VERSION}">'
+    )
+    catalog = (
+        '<title>Local AI Agent — Supported model catalog</title>'
+        '<p>Supported model catalog AutoModelForCausalLM tokenizer.json</p>'
+        f'<link rel="icon" href="./favicon.ico?v={VERSION}">'
+        f'<link rel="icon" href="./assets/favicon-32.png?v={VERSION}">'
+        f'<link rel="icon" href="./assets/favicon.svg?v={VERSION}">'
+    )
+    service_worker = 'const CACHE = "kaptia-pages-v21"; const NAVIGATION_TIMEOUT_MS = 8000;'
+    manifest = json.dumps({
+        "name": "Local AI Agent — Personal AI Assistant",
+        "short_name": "LAA",
+        "icons": [
+            {"src": f"./assets/favicon-32.png?v={VERSION}", "type": "image/png", "sizes": "32x32"},
+            {"src": f"./assets/favicon.svg?v={VERSION}", "type": "image/svg+xml", "sizes": "any"},
+        ],
+    })
+    installer = b"MZ" + (b"0" * 2048)
+    releases = json.dumps({
+        "releases": [{"tag_name": "v9.0.0"}],
+        "downloadReady": True,
+        "installer": {
+            "file_name": "Kaptia-Setup.exe",
+            "tag_name": installer_tag,
+            "size_bytes": len(installer),
+        },
+    })
+    ico = bytes((0, 0, 1, 0)) + (b"\x00" * 18)
+    png = bytes((137, 80, 78, 71, 13, 10, 26, 10)) + (b"\x00" * 24)
+    svg = b"<svg xmlns='http://www.w3.org/2000/svg'></svg>"
+    return {
+        BASE: (html, "text/html"),
+        BASE + "models.html": (catalog, "text/html"),
+        BASE + "sw.js": (service_worker, "text/javascript"),
+        BASE + "manifest.webmanifest": (manifest, "application/manifest+json"),
+        BASE + "releases.json": (releases, "application/json"),
+        BASE + f"favicon.ico?v={VERSION}": (ico, "image/x-icon"),
+        BASE + f"assets/favicon-32.png?v={VERSION}": (png, "image/png"),
+        BASE + f"assets/favicon.svg?v={VERSION}": (svg, "image/svg+xml"),
+        BASE + "downloads/Kaptia-Setup.exe": (installer, "application/octet-stream"),
+    }
+
+
 class PublishedSiteTests(unittest.TestCase):
     def test_requires_https_and_rejects_query(self):
         with self.assertRaises(ValueError):
@@ -46,58 +101,23 @@ class PublishedSiteTests(unittest.TestCase):
         self.assertEqual(host, "example.github.io")
 
     def test_valid_published_assets_pass(self):
-        base = "https://example.github.io/kaptia/"
-        html = '<title>kaptiaLab</title><div id="releaseList"></div><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select>'
-        sw = 'const CACHE = "kaptia-pages-v20"; const NAVIGATION_TIMEOUT_MS = 8000;'
-        catalog = '<title>Supported model catalog</title><p>AutoModelForCausalLM tokenizer.json</p>'
-        manifest = json.dumps({"name": "kaptiaLab"})
-        installer = b"MZ" + (b"0" * 2048)
-        releases = json.dumps({
-            "releases": [{"tag_name": "v9.0.0"}],
-            "downloadReady": True,
-            "installer": {
-                "file_name": "Kaptia-Setup.exe",
-                "tag_name": "v9.0.0",
-                "size_bytes": len(installer),
-            },
-        })
-        responses = [
-            FakeResponse(html, base, "text/html"),
-            FakeResponse(catalog, base + "models.html", "text/html"),
-            FakeResponse(sw, base + "sw.js", "text/javascript"),
-            FakeResponse(manifest, base + "manifest.webmanifest", "application/manifest+json"),
-            FakeResponse(releases, base + "releases.json", "application/json"),
-            FakeResponse(installer, base + "downloads/Kaptia-Setup.exe", "application/octet-stream"),
-        ]
-        with patch.object(checker, "urlopen", side_effect=responses):
-            result = verify_deployed_site(base)
-        self.assertEqual(set(result), {"html", "model_catalog", "service_worker", "manifest", "releases", "installer"})
+        payloads = valid_payloads()
+
+        def fake_urlopen(request, timeout):
+            body, content_type = payloads[request.full_url]
+            return FakeResponse(body, request.full_url, content_type)
+
+        with patch.object(checker, "urlopen", side_effect=fake_urlopen):
+            result = verify_deployed_site(BASE)
+        self.assertEqual(
+            set(result),
+            {"html", "model_catalog", "service_worker", "manifest", "releases",
+             "favicon_ico", "favicon_png", "favicon_svg", "installer"},
+        )
         self.assertIn("Windows PE file present", result["installer"])
-        self.assertNotIn("SHA-256", result["installer"])
 
     def test_installer_version_mismatch_fails_closed(self):
-        base = "https://example.github.io/kaptia/"
-        html = '<title>kaptiaLab</title><div id="releaseList"></div><button data-setup-open></button><dialog id="setupDialog"></dialog><select><option value="zh-TW"></option><option value="zh-CN"></option><option value="en"></option><option value="ja"></option><option value="ko"></option></select>'
-        sw = 'const CACHE = "kaptia-pages-v20"; const NAVIGATION_TIMEOUT_MS = 8000;'
-        catalog = '<title>Supported model catalog</title><p>AutoModelForCausalLM tokenizer.json</p>'
-        manifest = json.dumps({"name": "kaptiaLab"})
-        installer = b"MZ" + (b"0" * 2048)
-        releases = json.dumps({
-            "releases": [{"tag_name": "v9.0.0"}],
-            "downloadReady": True,
-            "installer": {
-                "file_name": "Kaptia-Setup.exe",
-                "tag_name": "v8.9.0",
-            },
-        })
-        payloads = {
-            base: (html, "text/html"),
-            base + "models.html": (catalog, "text/html"),
-            base + "sw.js": (sw, "text/javascript"),
-            base + "manifest.webmanifest": (manifest, "application/manifest+json"),
-            base + "releases.json": (releases, "application/json"),
-            base + "downloads/Kaptia-Setup.exe": (installer, "application/octet-stream"),
-        }
+        payloads = valid_payloads(installer_tag="v8.9.0")
 
         def fake_urlopen(request, timeout):
             body, content_type = payloads[request.full_url]
@@ -106,16 +126,14 @@ class PublishedSiteTests(unittest.TestCase):
         with patch.object(checker, "urlopen", side_effect=fake_urlopen):
             with patch.object(checker.time, "sleep"):
                 with self.assertRaisesRegex(RuntimeError, "版本標籤"):
-                    verify_deployed_site(base)
+                    verify_deployed_site(BASE)
 
     def test_cross_host_redirect_is_rejected(self):
-        base = "https://example.github.io/kaptia/"
         fake = FakeResponse("<title>other</title>", "https://other-domain.example/")
         with patch.object(checker, "urlopen", return_value=fake):
-            with self.assertRaisesRegex(RuntimeError, "重新導向"):
-                # Patch sleep so the expected failure test finishes immediately.
-                with patch.object(checker.time, "sleep"):
-                    verify_deployed_site(base)
+            with patch.object(checker.time, "sleep"):
+                with self.assertRaisesRegex(RuntimeError, "重新導向"):
+                    verify_deployed_site(BASE)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Post-deployment smoke checks for the public Kaptia Pages shell."""
+"""Post-deployment smoke checks for the public Local AI Agent Pages shell."""
 from __future__ import annotations
 
 import json
@@ -10,10 +10,11 @@ from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 
-USER_AGENT = "Kaptia-Pages-SmokeCheck/1.0"
+USER_AGENT = "Local-AI-Agent-Pages-SmokeCheck/1.1"
 TIMEOUT_SECONDS = 15
 ATTEMPTS = 6
 RETRY_DELAY_SECONDS = 5
+ICON_VERSION = "20261212-1"
 
 
 def _normalise_base(raw_url: str) -> tuple[str, str]:
@@ -42,91 +43,111 @@ def _fetch(url: str, expected_host: str) -> tuple[bytes, str]:
     with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
         final = urlsplit(response.geturl())
         if final.scheme != "https" or not final.hostname or final.hostname.lower() != expected_host:
-            raise RuntimeError(
-                f"不允許的跨網域或降級重新導向：{response.geturl()}"
-            )
+            raise RuntimeError(f"不允許的跨網域或降級重新導向：{response.geturl()}")
         status = getattr(response, "status", 200)
         if status != 200:
             raise RuntimeError(f"HTTP 狀態不是 200：{status}（{url}）")
         return response.read(), response.headers.get("Content-Type", "")
 
 
+def _require_content_type(actual: str, accepted: tuple[str, ...], label: str) -> None:
+    value = (actual or "").lower()
+    if not any(token in value for token in accepted):
+        raise RuntimeError(f"{label} Content-Type 不符合預期：{actual}")
+
+
 def verify_deployed_site(raw_url: str) -> dict[str, str]:
-    """Fetch the HTML shell and its core public assets; refuse cross-host redirects."""
+    """Fetch all public shell assets and reject stale identity or cross-host redirects."""
     base, host = _normalise_base(raw_url)
+    icon_ico_url = base + f"favicon.ico?v={ICON_VERSION}"
+    icon_png_url = base + f"assets/favicon-32.png?v={ICON_VERSION}"
+    icon_svg_url = base + f"assets/favicon.svg?v={ICON_VERSION}"
     checks = {
-        "html": (base, "text/html"),
-        "model_catalog": (base + "models.html", "text/html"),
-        "service_worker": (base + "sw.js", "javascript"),
-        "manifest": (base + "manifest.webmanifest", "json"),
-        "releases": (base + "releases.json", "json"),
-        "favicon": (base + "assets/favicon.svg?v=20261206", "image/svg+xml"),
-        "installer": (base + "downloads/Kaptia-Setup.exe", "binary"),
+        "html": base,
+        "model_catalog": base + "models.html",
+        "service_worker": base + "sw.js",
+        "manifest": base + "manifest.webmanifest",
+        "releases": base + "releases.json",
+        "favicon_ico": icon_ico_url,
+        "favicon_png": icon_png_url,
+        "favicon_svg": icon_svg_url,
+        "installer": base + "downloads/Kaptia-Setup.exe",
     }
     last_error: Exception | None = None
     for attempt in range(1, ATTEMPTS + 1):
         try:
             results: dict[str, str] = {}
-            html, html_type = _fetch(checks["html"][0], host)
+
+            html, html_type = _fetch(checks["html"], host)
             html_text = html.decode("utf-8", errors="replace")
-            if not any(name in html_text for name in ("Kaptia", "kaptiaLab")) or 'id="releaseList"' not in html_text:
-                raise RuntimeError("部署後 HTML 缺少預期產品標題或版本公告區塊")
-            if not all(f'value="{locale}"' in html_text for locale in ("zh-TW", "zh-CN", "en", "ja", "ko")) or 'id="setupDialog"' not in html_text:
-                raise RuntimeError("部署後 HTML 缺少五語言 Setup 選擇器或下載檢查視窗")
-            if "html" not in html_type.lower():
-                raise RuntimeError(f"HTML Content-Type 不符合預期：{html_type}")
-            if 'href="./assets/favicon.svg?v=20261206"' not in html_text:
-                raise RuntimeError("首頁 favicon link 或版本快取參數缺失")
-            results["html"] = "200 + expected shell markers and favicon link"
+            _require_content_type(html_type, ("html",), "首頁")
+            if "<title>Local AI Agent" not in html_text or 'id="releaseList"' not in html_text:
+                raise RuntimeError("首頁缺少 Local AI Agent 標題或版本公告區塊")
+            if 'id="setupDialog"' not in html_text:
+                raise RuntimeError("首頁缺少 Setup 相容性檢查視窗")
+            required_locales = (
+                "zh-TW", "zh-CN", "en", "ja", "ko", "fr", "de", "es",
+                "pt-BR", "it", "ru", "ar", "th", "vi", "id",
+            )
+            if not all(f'value="{locale}"' in html_text for locale in required_locales):
+                raise RuntimeError("首頁缺少完整 15 語言選擇器")
+            icon_refs = (
+                f"./favicon.ico?v={ICON_VERSION}",
+                f"./assets/favicon-32.png?v={ICON_VERSION}",
+                f"./assets/favicon.svg?v={ICON_VERSION}",
+            )
+            if not all(icon_ref in html_text for icon_ref in icon_refs):
+                raise RuntimeError("首頁缺少 ICO、PNG 或 SVG favicon 參照")
+            results["html"] = "200 + LAA shell, Setup dialog, 15 locales and 3 favicon references"
 
-            catalog_bytes, catalog_type = _fetch(checks["model_catalog"][0], host)
+            catalog_bytes, catalog_type = _fetch(checks["model_catalog"], host)
             catalog_text = catalog_bytes.decode("utf-8", errors="replace")
-            if "Supported model catalog" not in catalog_text or "AutoModelForCausalLM" not in catalog_text or "tokenizer.json" not in catalog_text:
-                raise RuntimeError("Published model catalog is missing verified runtime/artifact compatibility markers")
-            if "html" not in catalog_type.lower():
-                raise RuntimeError(f"Model catalog Content-Type does not match HTML: {catalog_type}")
-            if 'href="./assets/favicon.svg?v=20261206"' not in catalog_text:
-                raise RuntimeError("模型目錄頁 favicon link 或版本快取參數缺失")
-            results["model_catalog"] = "200 + supported runtime and artifact compatibility markers"
+            _require_content_type(catalog_type, ("html",), "模型目錄")
+            if "<title>Local AI Agent" not in catalog_text:
+                raise RuntimeError("模型目錄頁缺少 Local AI Agent 標題")
+            for marker in ("Supported model catalog", "AutoModelForCausalLM", "tokenizer.json"):
+                if marker not in catalog_text:
+                    raise RuntimeError(f"模型目錄頁缺少必要相容性標記：{marker}")
+            if not all(icon_ref in catalog_text for icon_ref in icon_refs):
+                raise RuntimeError("模型目錄頁缺少 ICO、PNG 或 SVG favicon 參照")
+            results["model_catalog"] = "200 + LAA identity and runtime/artifact compatibility markers"
 
-            favicon_bytes, favicon_type = _fetch(checks["favicon"][0], host)
-            try:
-                root = ET.fromstring(favicon_bytes)
-            except ET.ParseError as exc:
-                raise RuntimeError(f"Published favicon is not valid XML/SVG: {exc}") from exc
-            if root.tag.split("}")[-1] != "svg":
-                raise RuntimeError("Published favicon document root is not SVG")
-            if "svg" not in favicon_type.lower():
-                raise RuntimeError(f"Favicon Content-Type does not match SVG: {favicon_type}")
-            results["favicon"] = f"200 + valid SVG ({len(favicon_bytes)} bytes)"
-
-            sw_bytes, sw_type = _fetch(checks["service_worker"][0], host)
+            sw_bytes, sw_type = _fetch(checks["service_worker"], host)
             sw_text = sw_bytes.decode("utf-8", errors="replace")
-            if "kaptia-pages-v20" not in sw_text or "NAVIGATION_TIMEOUT_MS" not in sw_text:
+            _require_content_type(sw_type, ("javascript", "ecmascript", "text/plain"), "Service Worker")
+            if 'const CACHE = "kaptia-pages-v21"' not in sw_text or "NAVIGATION_TIMEOUT_MS" not in sw_text:
                 raise RuntimeError("Service Worker 版本或逾時保護標記不符預期")
-            if "javascript" not in sw_type.lower() and "ecmascript" not in sw_type.lower() and "text/plain" not in sw_type.lower():
-                raise RuntimeError(f"Service Worker Content-Type 不符合預期：{sw_type}")
-            results["service_worker"] = "200 + expected cache/timeout markers"
+            results["service_worker"] = "200 + v21 cache, timeout and offline fallback markers"
 
-            manifest_bytes, manifest_type = _fetch(checks["manifest"][0], host)
+            manifest_bytes, manifest_type = _fetch(checks["manifest"], host)
+            _require_content_type(manifest_type, ("json", "manifest", "text/plain"), "Web manifest")
             manifest = json.loads(manifest_bytes.decode("utf-8"))
-            if not isinstance(manifest, dict) or not (str(manifest.get("name", "")).lower().startswith("kaptia") or manifest.get("short_name") == "Kaptia"):
-                raise RuntimeError("Web manifest JSON 格式或產品名稱不符預期")
-            if "json" not in manifest_type.lower() and "manifest" not in manifest_type.lower() and "text/plain" not in manifest_type.lower():
-                raise RuntimeError(f"Manifest Content-Type 不符合預期：{manifest_type}")
-            results["manifest"] = "200 + valid JSON/name"
+            if not isinstance(manifest, dict):
+                raise RuntimeError("Web manifest JSON 格式不正確")
+            if not str(manifest.get("name", "")).lower().startswith("local ai agent") or manifest.get("short_name") != "LAA":
+                raise RuntimeError("Web manifest 品牌名稱或短名稱不是 Local AI Agent / LAA")
+            manifest_icons = manifest.get("icons")
+            if not isinstance(manifest_icons, list):
+                raise RuntimeError("Web manifest 缺少 icons 陣列")
+            required_icon_entries = {
+                (f"./assets/favicon-32.png?v={ICON_VERSION}", "image/png", "32x32"),
+                (f"./assets/favicon.svg?v={ICON_VERSION}", "image/svg+xml", "any"),
+            }
+            actual_icon_entries = {
+                (item.get("src"), item.get("type"), item.get("sizes"))
+                for item in manifest_icons if isinstance(item, dict)
+            }
+            if not required_icon_entries.issubset(actual_icon_entries):
+                raise RuntimeError("Web manifest 缺少版本化 PNG / SVG 圖標")
+            results["manifest"] = "200 + LAA name, short name and versioned PNG/SVG icons"
 
-            release_bytes, release_type = _fetch(checks["releases"][0], host)
+            release_bytes, release_type = _fetch(checks["releases"], host)
+            _require_content_type(release_type, ("json", "text/plain"), "版本資訊")
             release_data = json.loads(release_bytes.decode("utf-8"))
             if not isinstance(release_data, dict) or not isinstance(release_data.get("releases"), list):
                 raise RuntimeError("版本資訊 JSON 格式不符預期")
-            if release_data.get("downloadReady") is not True:
-                raise RuntimeError("版本資訊未標記安裝程式可下載")
-            if not release_data["releases"]:
-                raise RuntimeError("版本資訊沒有已發布版本")
-            if "json" not in release_type.lower() and "text/plain" not in release_type.lower():
-                raise RuntimeError(f"版本資訊 Content-Type 不符合預期：{release_type}")
-
+            if release_data.get("downloadReady") is not True or not release_data["releases"]:
+                raise RuntimeError("版本資訊沒有可下載的已發布版本")
             latest_tag = str(release_data["releases"][0].get("tag_name", ""))
             installer_meta = release_data.get("installer")
             if not isinstance(installer_meta, dict):
@@ -135,14 +156,39 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
                 raise RuntimeError("安裝檔 metadata 的檔名不符預期")
             if installer_meta.get("tag_name") != latest_tag or not latest_tag:
                 raise RuntimeError("安裝檔版本標籤與最新發布版本不一致")
-            results["releases"] = "200 + same-origin release metadata and installer version match"
+            if int(installer_meta.get("size_bytes", 0)) < 1024:
+                raise RuntimeError("安裝檔 metadata 大小不合理")
+            results["releases"] = "200 + latest release and installer metadata are consistent"
 
-            installer_bytes, installer_type = _fetch(checks["installer"][0], host)
+            ico_bytes, ico_type = _fetch(checks["favicon_ico"], host)
+            if len(ico_bytes) < 22 or ico_bytes[:4] != bytes((0, 0, 1, 0)):
+                raise RuntimeError("Published favicon.ico 缺失或 ICO 簽章無效")
+            _require_content_type(ico_type, ("image/x-icon", "image/vnd.microsoft.icon", "application/octet-stream"), "ICO favicon")
+            results["favicon_ico"] = f"200 + valid ICO ({len(ico_bytes)} bytes)"
+
+            png_bytes, png_type = _fetch(checks["favicon_png"], host)
+            png_signature = bytes((137, 80, 78, 71, 13, 10, 26, 10))
+            if len(png_bytes) < 32 or not png_bytes.startswith(png_signature):
+                raise RuntimeError("Published favicon PNG 缺失或 PNG 簽章無效")
+            _require_content_type(png_type, ("image/png",), "PNG favicon")
+            results["favicon_png"] = f"200 + valid PNG ({len(png_bytes)} bytes)"
+
+            svg_bytes, svg_type = _fetch(checks["favicon_svg"], host)
+            try:
+                svg_root = ET.fromstring(svg_bytes)
+            except ET.ParseError as exc:
+                raise RuntimeError(f"Published favicon SVG XML 無效：{exc}") from exc
+            if svg_root.tag.split("}")[-1] != "svg":
+                raise RuntimeError("Published favicon SVG 根元素不是 svg")
+            _require_content_type(svg_type, ("image/svg+xml",), "SVG favicon")
+            results["favicon_svg"] = f"200 + valid SVG ({len(svg_bytes)} bytes)"
+
+            installer_bytes, _ = _fetch(checks["installer"], host)
             if len(installer_bytes) < 1024 or not installer_bytes.startswith(b"MZ"):
                 raise RuntimeError("官網安裝檔缺失、過小或不是 Windows PE 檔案")
             results["installer"] = f"200 + Windows PE file present ({len(installer_bytes)} bytes)"
-
             return results
+
         except (HTTPError, URLError, TimeoutError, OSError, RuntimeError, ValueError, json.JSONDecodeError) as exc:
             last_error = exc
             if attempt < ATTEMPTS:
@@ -161,7 +207,7 @@ def main() -> int:
     try:
         result = verify_deployed_site(sys.argv[1])
     except Exception as exc:
-        print(f"[FAIL] Kaptia Pages not healthy: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"[FAIL] Local AI Agent Pages not healthy: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
     for name, status in result.items():
         print(f"[PASS] {name}: {status}")

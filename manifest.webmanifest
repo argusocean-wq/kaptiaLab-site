@@ -1,7 +1,7 @@
 {
-  "name": "LAA — Personal AI Assistant",
+  "name": "Local AI Agent — Personal AI Assistant",
   "short_name": "LAA",
-  "description": "LAA 個人 AI 助手、每台電腦獨立的本機對話記憶與下載資訊",
+  "description": "Local AI Agent 個人 AI 助手、每台電腦獨立的本機對話記憶與下載資訊",
   "start_url": "./",
   "scope": "./",
   "display": "browser",
@@ -9,7 +9,13 @@
   "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "./assets/favicon.svg?v=20261206",
+      "src": "./assets/favicon-32.png?v=20261212-1",
+      "sizes": "32x32",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/favicon.svg?v=20261212-1",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

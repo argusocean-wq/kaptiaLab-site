@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
-<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=20261206">
-<link rel="shortcut icon" href="./assets/favicon.svg?v=20261206">
-<link rel="apple-touch-icon" href="./assets/favicon.svg?v=20261206">
+<link rel="icon" href="./favicon.ico?v=20261212-1" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png?v=20261212-1">
+<link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=20261212-1">
+<link rel="apple-touch-icon" href="./assets/favicon-32.png?v=20261212-1">
 
 <meta name="description" content="Local AI Agent 是以本機運算為核心、模型無關且可擴充的本地端多模態 AI 生態系統，整合模型、工具、工作流程與使用者掌控的運算資源。">
 <title>Local AI Agent — Local Multimodal AI Ecosystem</title>
@@ -228,7 +229,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 
 <dialog class="setup-dialog" id="setupDialog" aria-labelledby="setupDialogTitle">
   <div class="setup-dialog-inner">
-    <div class="eyebrow">KAPTIA SETUP</div>
+    <div class="eyebrow">LOCAL AI AGENT SETUP</div>
     <h2 id="setupDialogTitle">選擇語言與檢查電腦</h2>
     <p id="setupDialogIntro">先選擇安裝語言，再進行初步相容性檢查。完整 GPU、VRAM 與記憶體資訊會由 Windows 安裝程式在本機確認。</p>
     <div class="setup-field">
@@ -272,7 +273,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 (() => {
   // Background particle interaction is disabled.
   const releasesUrl = "./releases.json";
-  const downloadUrl = "./downloads/LAA-Setup.exe";
+  const downloadUrl = "./downloads/Kaptia-Setup.exe";
   const list = document.getElementById("releaseList");
 
   const releaseCopy={
@@ -331,7 +332,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
       const links = node("div", "release-links");
       const a = node("a", "", releaseText(6));
       a.href = downloadUrl;
-      a.setAttribute("download", "LAA-Setup.exe");
+      a.setAttribute("download", "Kaptia-Setup.exe");
       links.appendChild(a);
       card.appendChild(links);
 
@@ -340,7 +341,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
       integrity.appendChild(node("p", "release-meta", "SHA-256（下載後可比對）"));
       integrity.appendChild(node("code", "integrity-hash", installerMetadata.sha256));
       integrity.appendChild(node("p", "release-meta", "Windows PowerShell 驗證指令（請按實際下載位置調整路徑）："));
-      integrity.appendChild(node("code", "integrity-command", '(Get-FileHash -LiteralPath "$env:USERPROFILE\\Downloads\\LAA-Setup.exe" -Algorithm SHA256).Hash'));
+      integrity.appendChild(node("code", "integrity-command", '(Get-FileHash -LiteralPath "$env:USERPROFILE\\Downloads\\Kaptia-Setup.exe" -Algorithm SHA256).Hash'));
       card.appendChild(integrity);
     }
     return card;
@@ -360,7 +361,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
       button.textContent = ready
         ? (id === "topDownload" ? "下載安裝程式" : "下載 Windows 安裝程式")
         : "目前無法下載";
-      if (ready) button.setAttribute("download", "LAA-Setup.exe");
+      if (ready) button.setAttribute("download", "Kaptia-Setup.exe");
       else button.removeAttribute("download");
       button.setAttribute("aria-disabled", ready ? "false" : "true");
     }
@@ -379,7 +380,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
       // Version gate only: SHA-256 is displayed as optional information, not used to block downloads.
       const versionReady = data.downloadReady === true
         && installer
-        && installer.file_name === "LAA-Setup.exe"
+        && installer.file_name === "Kaptia-Setup.exe"
         && latestTag.length > 0
         && String(installer.tag_name || "") === latestTag
         && Number.isSafeInteger(installer.size_bytes)
@@ -663,7 +664,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     if(confirm.disabled) return;
     const lang = language.value;
     applyLanguage();
-    const url = new URL("./downloads/LAA-Setup.exe",location.href);
+    const url = new URL("./downloads/Kaptia-Setup.exe",location.href);
     url.searchParams.set("lang",lang);
     url.searchParams.set("profile","hardware-auto");
     dialog.close();
@@ -671,7 +672,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     // the current universal executable may ignore them until its launcher supports this contract.
     const a = document.createElement("a");
     a.href = url.href;
-    a.download = "LAA-Setup.exe";
+    a.download = "Kaptia-Setup.exe";
     document.body.appendChild(a);
     a.click();
     a.remove();
