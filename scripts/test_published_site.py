@@ -1,4 +1,5 @@
 """Unit tests for the Pages post-deployment health checker; no network access."""
+import hashlib
 import json
 import unittest
 from unittest.mock import patch
@@ -63,6 +64,8 @@ def valid_payloads(installer_tag="v9.0.0"):
         ],
     })
     installer = b"MZ" + (b"0" * 2048)
+    installer_sha256 = hashlib.sha256(installer).hexdigest()
+    checksum = f"{installer_sha256}  Kaptia-Setup.exe\n"
     releases = json.dumps({
         "releases": [{"tag_name": "v9.0.0"}],
         "downloadReady": True,
@@ -70,6 +73,7 @@ def valid_payloads(installer_tag="v9.0.0"):
             "file_name": "Kaptia-Setup.exe",
             "tag_name": installer_tag,
             "size_bytes": len(installer),
+            "sha256": installer_sha256,
         },
     })
     ico = bytes((0, 0, 1, 0)) + (b"\x00" * 18)
@@ -85,6 +89,7 @@ def valid_payloads(installer_tag="v9.0.0"):
         BASE + f"assets/favicon-32.png?v={VERSION}": (png, "image/png"),
         BASE + f"assets/favicon.svg?v={VERSION}": (svg, "image/svg+xml"),
         BASE + "downloads/Kaptia-Setup.exe": (installer, "application/octet-stream"),
+        BASE + "downloads/Kaptia-Setup.exe.sha256": (checksum, "text/plain"),
     }
 
 
@@ -112,7 +117,7 @@ class PublishedSiteTests(unittest.TestCase):
         self.assertEqual(
             set(result),
             {"html", "model_catalog", "service_worker", "manifest", "releases",
-             "favicon_ico", "favicon_png", "favicon_svg", "installer"},
+             "favicon_ico", "favicon_png", "favicon_svg", "installer_checksum", "installer"},
         )
         self.assertIn("Windows PE file present", result["installer"])
 
@@ -126,6 +131,38 @@ class PublishedSiteTests(unittest.TestCase):
         with patch.object(checker, "urlopen", side_effect=fake_urlopen):
             with patch.object(checker.time, "sleep"):
                 with self.assertRaisesRegex(RuntimeError, "版本標籤"):
+                    verify_deployed_site(BASE)
+
+
+    def test_installer_checksum_mismatch_fails_closed(self):
+        payloads = valid_payloads()
+        payloads[BASE + "downloads/Kaptia-Setup.exe.sha256"] = (
+            ("0" * 64) + "  Kaptia-Setup.exe\n", "text/plain"
+        )
+
+        def fake_urlopen(request, timeout):
+            body, content_type = payloads[request.full_url]
+            return FakeResponse(body, request.full_url, content_type)
+
+        with patch.object(checker, "urlopen", side_effect=fake_urlopen):
+            with patch.object(checker.time, "sleep"):
+                with self.assertRaisesRegex(RuntimeError, "SHA-256"):
+                    verify_deployed_site(BASE)
+
+    def test_installer_size_mismatch_fails_closed(self):
+        payloads = valid_payloads()
+        metadata_url = BASE + "releases.json"
+        releases = json.loads(payloads[metadata_url][0])
+        releases["installer"]["size_bytes"] += 1
+        payloads[metadata_url] = (json.dumps(releases), "application/json")
+
+        def fake_urlopen(request, timeout):
+            body, content_type = payloads[request.full_url]
+            return FakeResponse(body, request.full_url, content_type)
+
+        with patch.object(checker, "urlopen", side_effect=fake_urlopen):
+            with patch.object(checker.time, "sleep"):
+                with self.assertRaisesRegex(RuntimeError, "大小"):
                     verify_deployed_site(BASE)
 
     def test_cross_host_redirect_is_rejected(self):
