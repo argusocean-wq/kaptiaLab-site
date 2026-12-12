@@ -1,7 +1,9 @@
 """Post-deployment smoke checks for the public Local AI Agent Pages shell."""
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -72,6 +74,7 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
         "favicon_png": icon_png_url,
         "favicon_svg": icon_svg_url,
         "installer": base + "downloads/Kaptia-Setup.exe",
+        "installer_checksum": base + "downloads/Kaptia-Setup.exe.sha256",
     }
     last_error: Exception | None = None
     for attempt in range(1, ATTEMPTS + 1):
@@ -156,9 +159,13 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
                 raise RuntimeError("安裝檔 metadata 的檔名不符預期")
             if installer_meta.get("tag_name") != latest_tag or not latest_tag:
                 raise RuntimeError("安裝檔版本標籤與最新發布版本不一致")
-            if int(installer_meta.get("size_bytes", 0)) < 1024:
+            expected_size = int(installer_meta.get("size_bytes", 0))
+            if expected_size < 1024:
                 raise RuntimeError("安裝檔 metadata 大小不合理")
-            results["releases"] = "200 + latest release and installer metadata are consistent"
+            expected_sha256 = str(installer_meta.get("sha256", "")).lower()
+            if not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+                raise RuntimeError("版本資訊缺少有效的安裝檔 SHA-256")
+            results["releases"] = "200 + latest release, version, size and SHA-256 metadata are present"
 
             ico_bytes, ico_type = _fetch(checks["favicon_ico"], host)
             if len(ico_bytes) < 22 or ico_bytes[:4] != bytes((0, 0, 1, 0)):
@@ -183,10 +190,28 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
             _require_content_type(svg_type, ("image/svg+xml",), "SVG favicon")
             results["favicon_svg"] = f"200 + valid SVG ({len(svg_bytes)} bytes)"
 
+            checksum_bytes, checksum_type = _fetch(checks["installer_checksum"], host)
+            _require_content_type(checksum_type, ("text/plain", "application/octet-stream"), "安裝檔 checksum")
+            checksum_text = checksum_bytes.decode("ascii", errors="replace")
+            checksum_match = re.fullmatch(
+                r"\\s*([0-9a-fA-F]{64})\\s+\\*?Kaptia-Setup\\.exe\\s*",
+                checksum_text,
+            )
+            if not checksum_match:
+                raise RuntimeError("官網安裝檔 checksum sidecar 格式無效")
+            if checksum_match.group(1).lower() != expected_sha256:
+                raise RuntimeError("checksum sidecar 與 releases.json 的 SHA-256 不一致")
+            results["installer_checksum"] = "200 + sidecar checksum matches release metadata"
+
             installer_bytes, _ = _fetch(checks["installer"], host)
             if len(installer_bytes) < 1024 or not installer_bytes.startswith(b"MZ"):
                 raise RuntimeError("官網安裝檔缺失、過小或不是 Windows PE 檔案")
-            results["installer"] = f"200 + Windows PE file present ({len(installer_bytes)} bytes)"
+            if len(installer_bytes) != expected_size:
+                raise RuntimeError("官網安裝檔實際大小與 releases.json 不一致")
+            actual_sha256 = hashlib.sha256(installer_bytes).hexdigest()
+            if actual_sha256 != expected_sha256:
+                raise RuntimeError("官網安裝檔 SHA-256 與 releases.json 不一致")
+            results["installer"] = f"200 + Windows PE, size and SHA-256 verified ({len(installer_bytes)} bytes)"
             return results
 
         except (HTTPError, URLError, TimeoutError, OSError, RuntimeError, ValueError, json.JSONDecodeError) as exc:
