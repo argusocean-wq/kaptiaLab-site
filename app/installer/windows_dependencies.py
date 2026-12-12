@@ -366,3 +366,53 @@ def ensure_github_cli(winget_executable: str | Path | None, *, output_callback=N
             "winget install --id GitHub.cli --source winget。"
         )
     return {"status": "installed", **installed}
+
+
+VCREDIST_PACKAGE_ID = "Microsoft.VCRedist.2015+.x64"
+VCREDIST_TIMEOUT_SECONDS = 900
+
+
+def ensure_vcredist(winget_executable: str | Path | None, *, output_callback=None) -> dict[str, str]:
+    """Install VC++ 2015-2022 x64 runtime via WinGet when missing, then re-verify.
+
+    Required by torch/bitsandbytes native wheels.  Unlike GitHub CLI this is
+    not optional: without winget it raises so Setup stops with a clear
+    message instead of installing over a base that cannot load the runtime.
+    """
+    from scripts.environment_preflight import probe_vcredist
+
+    existing = probe_vcredist()
+    if existing:
+        return {"status": "already-installed", "version": existing}
+    if not winget_executable:
+        raise RuntimeError(
+            "缺少 Microsoft Visual C++ Redistributable，且此電腦未提供 winget。"
+            "請從 Microsoft 官方網站安裝 VC++ 2015-2022 x64 後重新執行 Setup。")
+    command = [
+        str(winget_executable), "install", "--id", VCREDIST_PACKAGE_ID,
+        "--exact", "--source", "winget", "--silent",
+        "--accept-package-agreements", "--accept-source-agreements",
+        "--disable-interactivity",
+    ]
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=VCREDIST_TIMEOUT_SECONDS, check=False,
+            **no_window_kwargs(),
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("VC++ Redistributable 安裝逾時（15 分鐘）。") from exc
+    output = "\n".join(part for part in (result.stdout, result.stderr) if part).strip()
+    if output_callback and output:
+        for line in output.splitlines():
+            output_callback(line.rstrip())
+    if result.returncode not in (0, 3010):
+        raise RuntimeError(
+            f"winget 安裝 VC++ Redistributable 失敗（exit code {result.returncode}）。"
+            + (f" {output[-1200:]}" if output else ""))
+    installed = probe_vcredist()
+    if not installed:
+        raise RuntimeError(
+            "winget 已結束，但複查仍找不到 VC++ Redistributable。"
+            "請重新啟動 Windows 後再執行 Setup。")
+    return {"status": "installed", "version": installed}
