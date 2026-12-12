@@ -205,9 +205,10 @@ class PagesFrontendTests(unittest.TestCase):
 
     def test_v178_release_notes_are_localized_and_installer_checksum_is_verified(self) -> None:
         locales = ("zh-TW", "zh-CN", "en", "ja", "ko", "fr", "de", "es", "pt-BR", "it", "ru", "ar", "th", "vi", "id")
-        self.assertIn("v1.78", self.release_notes)
-        for locale in locales:
-            self.assertTrue(self.release_notes["v1.78"].get(locale), f"Missing v1.78 release note locale: {locale}")
+        for version in ("v1.78", "v1.84"):
+            self.assertIn(version, self.release_notes)
+            for locale in locales:
+                self.assertTrue(self.release_notes[version].get(locale), f"Missing {version} release note locale: {locale}")
         self.assertIn("release.notes_by_locale && release.notes_by_locale[currentLocale()]", self.html)
         self.assertIn("Kaptia-Setup.exe.sha256", self.pages_workflow)
         self.assertIn("sha256sum --check --strict", self.pages_workflow)
