@@ -7,6 +7,10 @@ import webview
 APP_DIR=Path(__file__).resolve().parent.parent
 if str(APP_DIR) not in sys.path: sys.path.insert(0,str(APP_DIR))
 try:
+    from no_window import no_window_kwargs
+except ImportError:
+    from scripts.no_window import no_window_kwargs
+try:
     from local_document_session import LocalDocumentSession
 except ImportError:
     from scripts.local_document_session import LocalDocumentSession
@@ -191,7 +195,7 @@ class Bridge:
             proc=subprocess.run([PYTHON,"-m","pip","install","-r",str(requirements)],
                 cwd=str(APP_DIR),capture_output=True,text=True,encoding="utf-8",
                 errors="replace",timeout=600,shell=False,
-                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+                **no_window_kwargs())
             if proc.returncode:
                 output=((proc.stdout or "")+"\\n"+(proc.stderr or ""))[-2500:]
                 return {"ok":False,"error":"GitHub 外掛依賴安裝失敗："+output}
@@ -400,7 +404,7 @@ class Bridge:
                 [PYTHON,"-m","pip","install","-r",str(requirements)],
                 cwd=str(APP_DIR),capture_output=True,text=True,encoding="utf-8",
                 errors="replace",timeout=900,shell=False,
-                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),
+                **no_window_kwargs(),
             )
             output=(proc.stdout or "")+"\n"+(proc.stderr or "")
             if proc.returncode:
@@ -760,14 +764,14 @@ class Bridge:
                 gui=Path(PYTHON).with_name("pythonw.exe")
                 executable=gui if gui.exists() else Path(PYTHON)
                 task_cmd=f'"{executable}" "{updater}"'
-                result=subprocess.run(["schtasks.exe","/Create","/SC","HOURLY","/MO","6","/TN",task_name,"/TR",task_cmd,"/F"],capture_output=True,text=True,timeout=30)
+                result=subprocess.run(["schtasks.exe","/Create","/SC","HOURLY","/MO","6","/TN",task_name,"/TR",task_cmd,"/F"],capture_output=True,text=True,timeout=30,**no_window_kwargs())
                 if result.returncode!=0:
                     settings["auto_updates"]=False
                     temp.write_text(json.dumps(settings,ensure_ascii=False,indent=2),encoding="utf-8")
                     temp.replace(SETTINGS_PATH)
                     return {"ok":False,"error":"無法建立自動更新排程："+(result.stderr or result.stdout).strip()}
             else:
-                result=subprocess.run(["schtasks.exe","/Delete","/TN",task_name,"/F"],capture_output=True,text=True,timeout=30)
+                result=subprocess.run(["schtasks.exe","/Delete","/TN",task_name,"/F"],capture_output=True,text=True,timeout=30,**no_window_kwargs())
                 if result.returncode!=0 and "cannot find" not in (result.stderr or result.stdout).lower() and "cannot find" not in (result.stdout or "").lower():
                     # The persisted opt-out remains authoritative: the updater exits before network access.
                     return {"ok":True,"auto_updates":False,"warning":"設定已關閉；舊排程尚未移除，但更新器會在連線前退出。"}
@@ -784,7 +788,7 @@ class Bridge:
             gui=Path(PYTHON).with_name("pythonw.exe")
             executable=str(gui if gui.exists() else Path(PYTHON))
             subprocess.Popen([executable,str(updater)],cwd=str(APP_DIR),
-                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+                **no_window_kwargs())
             return {"ok":True,"message":"已啟動背景更新檢查；若有新版會顯示通知"}
         except Exception as exc:
             return {"ok":False,"error":f"{type(exc).__name__}: {exc}"}

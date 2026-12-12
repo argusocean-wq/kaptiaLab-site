@@ -9,6 +9,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:
+    from no_window import no_window_kwargs
+except ImportError:
+    from scripts.no_window import no_window_kwargs
+
 ROOT = Path(__file__).resolve().parents[1]
 MAX_READ_BYTES = 256_000
 READ_ALLOWLIST = {
@@ -75,7 +80,8 @@ def run_project_check(check_name, timeout_seconds=120):
     try:
         proc = subprocess.run(CHECKS[check_name], cwd=ROOT, text=True,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              timeout=timeout_seconds, check=False, shell=False)
+                              timeout=timeout_seconds, check=False, shell=False,
+                              **no_window_kwargs())
         output = proc.stdout[-12000:]
         return _result("run_project_check", proc.returncode == 0,
                        check=check_name, exit_code=proc.returncode, output=output,

@@ -11,6 +11,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+try:
+    from no_window import no_window_kwargs
+except ImportError:
+    from scripts.no_window import no_window_kwargs
+
 APP_ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Kaptia"
 CONFIG_PATH = APP_ROOT / "context_menu.json"
 REG_ROOT = r"Software\Classes"
@@ -136,7 +141,7 @@ def run_for_paths(paths):
                 raise RuntimeError("找不到已安裝的 Local AI Agent 執行環境或模型 checkpoint。請先完成安裝與起步訓練。")
             subprocess.Popen([str(python), str(app)], cwd=str(root / "app"),
                 env={**os.environ, "KAPTIA_SCRATCH_CHECKPOINT": str(checkpoint)},
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                **no_window_kwargs(),
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             deadline = time.monotonic() + 20
             while time.monotonic() < deadline:

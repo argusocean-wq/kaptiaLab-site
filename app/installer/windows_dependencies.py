@@ -16,6 +16,8 @@ import urllib.request
 from pathlib import Path
 from typing import Iterable
 
+from scripts.no_window import no_window_kwargs
+
 WEBVIEW2_CLIENT_GUID = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 WEBVIEW2_BOOTSTRAPPER_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 MAX_BOOTSTRAPPER_BYTES = 25 * 1024 * 1024
@@ -115,7 +117,7 @@ def probe_missing_python_distributions(
         errors="replace",
         timeout=90,
         check=False,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        **no_window_kwargs(),
     )
     if result.returncode != 0:
         raise RuntimeError(
@@ -157,7 +159,7 @@ def verify_microsoft_authenticode_signature(executable: str | Path) -> str:
         errors="replace",
         timeout=30,
         check=False,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        **no_window_kwargs(),
     )
     if result.returncode != 0:
         raise RuntimeError(
@@ -239,7 +241,7 @@ def ensure_webview2_runtime(
             errors="replace",
             timeout=RUNTIME_TIMEOUT_SECONDS,
             check=False,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            **no_window_kwargs(),
         )
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("Microsoft WebView2 Runtime 安裝逾時（15 分鐘）。") from exc
@@ -300,7 +302,7 @@ def probe_github_cli() -> dict[str, str] | None:
         errors="replace",
         timeout=20,
         check=False,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        **no_window_kwargs(),
     )
     if result.returncode != 0:
         return None
@@ -340,7 +342,7 @@ def ensure_github_cli(winget_executable: str | Path | None, *, output_callback=N
             errors="replace",
             timeout=GITHUB_CLI_TIMEOUT_SECONDS,
             check=False,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            **no_window_kwargs(),
         )
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("GitHub CLI 安裝逾時（15 分鐘）。") from exc

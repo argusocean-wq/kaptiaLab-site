@@ -12,6 +12,11 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import messagebox
 
+try:
+    from no_window import no_window_kwargs
+except ImportError:
+    from scripts.no_window import no_window_kwargs
+
 ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Kaptia"
 VERSION_PATH = ROOT / "version.json"
 STATE_PATH = ROOT / "update-state.json"
@@ -206,7 +211,8 @@ def offer_update(manifest):
         if not proceed:
             save_state({"defer_until": int(time.time()) + 86400, "last_deferred_tag": tag})
             return
-        subprocess.Popen([str(installer)], cwd=str(update_dir))
+        # GUI installer: CREATE_NO_WINDOW only suppresses a console; its window still shows.
+        subprocess.Popen([str(installer)], cwd=str(update_dir), **no_window_kwargs())
         root = tk.Tk()
         root.withdraw()
         messagebox.showinfo(
