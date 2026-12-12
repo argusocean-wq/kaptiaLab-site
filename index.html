@@ -325,8 +325,9 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     head.appendChild(info);
     head.appendChild(node("span", "release-badge", isLatest ? releaseText(3) : releaseText(4)));
     card.appendChild(head);
-    const notes = typeof release.body === "string" && release.body.trim()
-      ? release.body.trim().slice(0, 4000) : releaseText(5);
+    const localizedNotes = release.notes_by_locale && release.notes_by_locale[currentLocale()];
+    const notes = typeof localizedNotes === "string" && localizedNotes.trim()
+      ? localizedNotes.trim().slice(0, 4000) : releaseText(5);
     card.appendChild(node("p", "release-notes", notes));
     if (isLatest && installerMetadata) {
       const links = node("div", "release-links");
@@ -338,9 +339,9 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 
       const integrity = node("div", "release-integrity");
       integrity.appendChild(node("p", "release-meta", releaseText(8) + formatBytes(installerMetadata.size_bytes)));
-      integrity.appendChild(node("p", "release-meta", "SHA-256（下載後可比對）"));
+      integrity.appendChild(node("p", "release-meta", releaseText(9)));
       integrity.appendChild(node("code", "integrity-hash", installerMetadata.sha256));
-      integrity.appendChild(node("p", "release-meta", "Windows PowerShell 驗證指令（請按實際下載位置調整路徑）："));
+      integrity.appendChild(node("p", "release-meta", releaseText(10)));
       integrity.appendChild(node("code", "integrity-command", '(Get-FileHash -LiteralPath "$env:USERPROFILE\\Downloads\\Kaptia-Setup.exe" -Algorithm SHA256).Hash'));
       card.appendChild(integrity);
     }
