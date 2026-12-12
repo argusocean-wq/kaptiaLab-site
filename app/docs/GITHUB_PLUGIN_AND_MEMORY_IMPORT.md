@@ -1,5 +1,23 @@
 # GitHub Plugin and Memory Import
 
+## Windows GitHub CLI companion
+
+On Windows, Kaptia Setup checks for the GitHub CLI executable (`gh.exe`). If it is missing and WinGet is available, Setup runs the following official package install through the WinGet source:
+
+```powershell
+winget install --id GitHub.cli --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+The package is downloaded by WinGet during the Setup installation; it is not bundled inside the Kaptia Setup executable and is not installed merely by downloading the Setup file in a browser. The GitHub CLI Windows package is machine-scoped, so Windows may request administrator approval. If WinGet is unavailable or the optional CLI installation fails, Kaptia Setup records the reason and continues installing the desktop application.
+
+Setup verifies the installation by running `gh.exe --version`. It does **not** run `gh auth login`, create a GitHub token, reuse Kaptia credentials, or grant repository permissions. The CLI is a separate command-line utility. Kaptia's built-in GitHub integration continues to use the GitHub REST API and its own OS credential-vault flow; Kaptia's automatic application updater also works directly with the public release API and does not depend on GitHub CLI.
+
+To update the standalone GitHub CLI later, use WinGet's upgrade command:
+
+```powershell
+winget upgrade --id GitHub.cli --exact --source winget
+```
+
 ## GitHub Desktop plugin
 
 The integration is exposed only through Kaptia Desktop's Python bridge. It uses the official GitHub REST API over HTTPS.
