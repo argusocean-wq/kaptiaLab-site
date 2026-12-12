@@ -59,6 +59,36 @@ class AutomaticUpdatePreferenceTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "trusted public site repository|trusted"):
                 kaptia_update.latest_release_manifest()
 
+    def test_parse_release_tag_accepts_current_and_legacy_forms(self):
+        # The installer workflow publishes build 192 as v1.92.
+        self.assertEqual(kaptia_update.parse_release_tag("v1.92"), 192)
+        self.assertEqual(kaptia_update.parse_release_tag("v0.07"), 7)
+        self.assertEqual(kaptia_update.parse_release_tag("kaptia-build-42"), 42)
+
+    def test_parse_release_tag_rejects_unsupported_forms(self):
+        for tag in ("v1.100", "v1", "1.92", "release-192", ""):
+            self.assertIsNone(kaptia_update.parse_release_tag(tag), tag)
+
+    def test_latest_public_release_manifest_accepts_current_tag(self):
+        tag = "v1.92"
+        setup_url = f"{kaptia_update.RELEASE_ASSET_BASE}/{tag}/Kaptia-Setup.exe"
+        checksum_url = f"{kaptia_update.RELEASE_ASSET_BASE}/{tag}/Kaptia-Setup.exe.sha256"
+        release = {
+            "draft": False,
+            "published_at": "2026-11-01T00:00:00Z",
+            "tag_name": tag,
+            "target_commitish": "main",
+            "assets": [
+                {"name": "Kaptia-Setup.exe", "browser_download_url": setup_url, "size": 12000000},
+                {"name": "Kaptia-Setup.exe.sha256", "browser_download_url": checksum_url, "size": 86},
+            ],
+        }
+        digest = "a" * 64
+        with patch.object(kaptia_update, "get_json", return_value=release), \
+             patch.object(kaptia_update, "get_text", return_value=f"{digest}  Kaptia-Setup.exe"):
+            manifest = kaptia_update.latest_release_manifest()
+        self.assertEqual(manifest["build_number"], 192)
+        self.assertEqual(manifest["tag"], tag)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
