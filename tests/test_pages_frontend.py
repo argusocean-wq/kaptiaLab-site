@@ -205,7 +205,7 @@ class PagesFrontendTests(unittest.TestCase):
 
     def test_v178_release_notes_are_localized_and_installer_checksum_is_verified(self) -> None:
         locales = ("zh-TW", "zh-CN", "en", "ja", "ko", "fr", "de", "es", "pt-BR", "it", "ru", "ar", "th", "vi", "id")
-        for version in ("v1.78", "v1.84"):
+        for version in ("v1.78", "v1.79", "v1.80", "v1.83", "v1.84"):
             self.assertIn(version, self.localized_release_notes)
             for locale in locales:
                 self.assertTrue(self.localized_release_notes[version].get(locale), f"Missing {version} release note locale: {locale}")
