@@ -5,6 +5,7 @@ on:
     branches: ["main"]
     paths:
       - "index.html"
+      - "favicon.ico"
       - "models.html"
       - "manifest.webmanifest"
       - "sw.js"
@@ -23,6 +24,7 @@ on:
   pull_request:
     paths:
       - "index.html"
+      - "favicon.ico"
       - "models.html"
       - "manifest.webmanifest"
       - "sw.js"
@@ -81,7 +83,8 @@ jobs:
           set -euo pipefail
           mkdir -p _site/downloads _site/assets
           cp index.html models.html manifest.webmanifest sw.js .nojekyll _site/
-          cp assets/favicon.svg _site/assets/
+          cp favicon.ico _site/favicon.ico
+          cp assets/favicon-32.png assets/favicon.svg _site/assets/
 
           # Publish version information as same-origin JSON; never expose GitHub release URLs to visitors.
           all_releases="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=10")"

@@ -1,6 +1,6 @@
-const CACHE = "kaptia-pages-v20";
+const CACHE = "kaptia-pages-v21";
 const APP_SHELL = ["./", "./index.html", "./models.html"];
-const OPTIONAL_FILES = ["./manifest.webmanifest"];
+const OPTIONAL_FILES = ["./manifest.webmanifest", "./favicon.ico", "./assets/favicon-32.png", "./assets/favicon.svg"];
 const NAVIGATION_TIMEOUT_MS = 8000;
 
 self.addEventListener("install", event => {
