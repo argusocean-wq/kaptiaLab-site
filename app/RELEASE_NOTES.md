@@ -3,6 +3,10 @@
 ## Release type
 Maintenance rebuild. The desktop application runtime is unchanged in this release; no new inference backend or modality is claimed.
 
+## Versioning
+- Installer release labels now use the `vM.mm` format derived from the installer workflow build number.
+- The website normalizes legacy build-number release labels for display while preserving the original release tag as the download source.
+
 ## Website changes included in this release announcement
 - The homepage “Explore the multimodal ecosystem” action now opens a dedicated supported-model catalog page.
 - The catalog documents the currently integrated Transformers text-generation path, model source options, accepted weight/tokenizer artifacts, and quantization choices.
