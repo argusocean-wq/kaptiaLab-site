@@ -78,7 +78,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("cp index.html models.html manifest.webmanifest sw.js .nojekyll _site/", self.pages_workflow)
         self.assertIn("cp favicon.ico _site/favicon.ico", self.pages_workflow)
         self.assertIn("cp assets/favicon-32.png assets/favicon.svg _site/assets/", self.pages_workflow)
-        self.assertIn('"model_catalog": (base + "models.html", "text/html")', (ROOT / "scripts/check_published_site.py").read_text(encoding="utf-8"))
+        self.assertIn('"model_catalog": base + "models.html"', (ROOT / "scripts/check_published_site.py").read_text(encoding="utf-8"))
 
     def test_installer_release_uses_detailed_release_notes(self) -> None:
         self.assertIn("body_path: app/RELEASE_NOTES.md", self.installer_workflow)
