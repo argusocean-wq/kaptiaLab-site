@@ -9,7 +9,7 @@ if str(REPO_ROOT) not in sys.path:sys.path.insert(0,str(REPO_ROOT))
 HTML_PATH=Path(getattr(sys,"_MEIPASS",REPO_ROOT))/"ui"/"web"/"installer.html"
 from installer.hardware_profile import detect_hardware
 from scripts.kaptia_locale import get_language, set_language
-from installer.windows_dependencies import ensure_webview2_runtime, probe_missing_python_distributions
+from installer.windows_dependencies import ensure_github_cli, ensure_webview2_runtime, probe_missing_python_distributions
 from scripts.kaptia_runtime_config import clear_legacy_model_default
 try:
  from installer.build_info import BUILD_NUMBER, BUILD_TAG, SOURCE_COMMIT, SOURCE_SHA256
@@ -290,6 +290,21 @@ class InstallerAPI:
    self._update("正在檢查 Microsoft Edge WebView2…",phase="WEBVIEW2",progress=50)
    webview_version=ensure_webview2_runtime(app/"installer"/"assets"/"MicrosoftEdgeWebview2Setup.exe")
    self._js({"log":"Microsoft Edge WebView2 Runtime 已就緒："+webview_version})
+
+   # GitHub CLI is a companion utility, not a required Kaptia runtime dependency.
+   # Do not block the core installation if WinGet or the optional package is unavailable.
+   self._update("正在檢查 GitHub CLI…",phase="GITHUB_CLI",progress=53)
+   try:
+    github_cli=ensure_github_cli(_winget_path(),output_callback=lambda line:self._js({"log":line}))
+    if github_cli["status"]=="installed":
+     self._js({"log":"GitHub CLI 已安裝並驗證："+github_cli["version"]})
+    elif github_cli["status"]=="already-installed":
+     self._js({"log":"偵測到 GitHub CLI 已安裝，略過重複安裝："+github_cli["version"]})
+    else:
+     self._js({"log":github_cli.get("reason","GitHub CLI 安裝已略過。")})
+   except Exception as github_error:
+    self._js({"log":"GitHub CLI 自動安裝未完成（不影響 Local AI Agent 安裝）："+str(github_error)})
+
    self._update("正在分析硬體…",phase="HARDWARE",progress=55)
    self.hardware=self.hardware or detect_hardware()
    (ROOT/"hardware-report.json").write_text(json.dumps(self.hardware.to_dict(),ensure_ascii=False,indent=2),encoding="utf-8")
