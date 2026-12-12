@@ -1,0 +1,1 @@
+{"default_enabled":true,"description":"建模路由：簡易用 Forma、複雜（打光/渲染）用 Blender","id":"modeling","name":"建模路由","tools":["model_build"],"version":"1.0.0"}

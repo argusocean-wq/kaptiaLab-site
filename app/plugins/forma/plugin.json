@@ -1,0 +1,1 @@
+{"default_enabled":true,"description":"Forma 簡易建模（經 Node.js / npx 呼叫 forma-3d）","id":"forma","name":"Forma","tools":["forma_status","forma_build_model","forma_inspect"],"version":"1.0.0"}

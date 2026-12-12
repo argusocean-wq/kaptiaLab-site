@@ -227,7 +227,7 @@ def _run_preflight_tools(generate, user_text):
         "自動選工具", "工具流程", "tool orchestration", "use tools", "dependency check",
     )
     explicit_tool_intent = any(term in lower for term in tool_intent_terms)
-    plugin_task = any(term in lower for term in ("roblox", "blender", "studio 建", "做一個遊戲", "建模"))
+    plugin_task = any(term in lower for term in ("roblox", "blender", "forma", "studio 建", "做一個遊戲", "建模", "打光", "渲染"))
     check_requested = any(term in lower for term in (
         "跑測試", "執行測試", "執行檢查", "驗證程式", "run tests", "run checks"
     ))

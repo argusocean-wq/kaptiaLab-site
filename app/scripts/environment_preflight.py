@@ -191,6 +191,9 @@ def _probe_optional_tools() -> dict[str, bool]:
             "*/RobloxStudioBeta.exe"))) if (local / "Roblox" / "Versions").is_dir() else False
     blender = bool(shutil.which("blender") or os.environ.get("KAPTIA_BLENDER_PATH"))
     node = bool(shutil.which("node"))
+    # Forma runs through npx (forma-3d npm package); Node+npx present
+    # means the simple-modeling engine is reachable on first use.
+    forma = bool(node and shutil.which("npx"))
     if not blender and os.name == "nt":
         for env_name in ("ProgramFiles", "ProgramW6432"):
             root = os.environ.get(env_name)
@@ -198,7 +201,7 @@ def _probe_optional_tools() -> dict[str, bool]:
                     "Blender*/blender.exe")):
                 blender = True
                 break
-    return {"roblox_studio": roblox, "blender": blender, "node": node}
+    return {"roblox_studio": roblox, "blender": blender, "node": node, "forma": forma}
 
 
 def run_preflight(
@@ -320,6 +323,7 @@ def run_preflight(
     tools = (probes.get("optional_tools") or _probe_optional_tools)()
     for tool_id, label in (("roblox_studio", "Roblox Studio（插件）"),
                            ("blender", "Blender（插件）"),
+                           ("forma", "Forma 簡易建模（插件，經 Node.js）"),
                            ("node", "Node.js（插件／工具）")):
         present = bool(tools.get(tool_id))
         _check(checks, tool_id, label, "pass" if present else "warn",
