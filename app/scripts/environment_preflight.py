@@ -1,0 +1,353 @@
+"""Shared environment preflight for the installer and desktop diagnostics.
+
+One check list drives both surfaces so Setup and the desktop app never
+disagree about what is missing.  Every check is classified by how a failure
+is handled:
+
+- ``auto``     -- Setup can fix it during this install (pip packages,
+  VC++ Redistributable / GitHub CLI / WebView2 via winget or the official
+  bootstrapper) and re-verifies afterwards.
+- ``manual``   -- cannot be fixed silently (GPU driver too old, disk full,
+  no network, unsupported OS/architecture).  Setup stops and reports
+  exactly what is missing instead of installing over a broken base.
+- ``optional`` -- plugin companions (Roblox Studio, Blender) and CPU-only
+  mode; reported, never blocking.
+
+GPU drivers are never installed silently: that needs user consent and a
+reboot.  An old driver is reported with the official download page.
+"""
+from __future__ import annotations
+
+import os
+import platform
+import re
+import shutil
+import subprocess
+import urllib.request
+from pathlib import Path
+from typing import Any, Callable
+
+try:
+    from no_window import no_window_kwargs
+except ImportError:  # package import (scripts.environment_preflight)
+    from scripts.no_window import no_window_kwargs
+
+NVIDIA_DRIVER_URL = "https://www.nvidia.com/Download/index.aspx"
+PYTORCH_INDEX_BASE = "https://download.pytorch.org/whl"
+NETWORK_PROBE_URLS = (
+    "https://pypi.org/simple/",
+    PYTORCH_INDEX_BASE + "/",
+)
+# Free space Setup needs for the venv + torch wheels before any model cache.
+MIN_INSTALL_FREE_GB = 8.0
+LOW_INSTALL_FREE_GB = 15.0
+
+# (minimum driver-supported CUDA, torch wheel variant).  The driver reports
+# the newest CUDA it supports; pick the newest wheel index not above it so
+# the installed torch can actually run on the installed driver.
+_CUDA_WHEEL_LADDER = (
+    ((12, 8), "cu128"),
+    ((12, 6), "cu126"),
+    ((12, 4), "cu124"),
+    ((12, 1), "cu121"),
+    ((11, 8), "cu118"),
+)
+MIN_SUPPORTED_CUDA = _CUDA_WHEEL_LADDER[-1][0]
+
+
+def _check(checks: list[dict[str, Any]], check_id: str, label: str,
+           status: str, detail: str, action: str = "none") -> None:
+    checks.append({"id": check_id, "label": label, "status": status,
+                   "detail": detail, "action": action})
+
+
+def parse_cuda_version(value: object) -> tuple[int, int] | None:
+    if not isinstance(value, str):
+        return None
+    match = re.fullmatch(r"\s*(\d+)\.(\d+)\s*", value)
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+def choose_torch_variant(has_nvidia_gpu: bool,
+                         driver_cuda: tuple[int, int] | None) -> dict[str, Any]:
+    """Pick the torch wheel variant matching the GPU/driver reality.
+
+    Returns ``variant`` (``cuXXX``/``cpu``/``None`` when the driver is too
+    old for every supported CUDA wheel), the pip ``index_url`` and a
+    human-readable ``reason``.
+    """
+    if not has_nvidia_gpu:
+        return {"variant": "cpu", "index_url": f"{PYTORCH_INDEX_BASE}/cpu",
+                "reason": "未偵測到 NVIDIA GPU，安裝 CPU 版 PyTorch。"}
+    if driver_cuda is None:
+        # GPU present but nvidia-smi did not report a CUDA ceiling; cu121 is
+        # the conservative broadly-supported choice, verified after install
+        # by the runtime import/CUDA smoke check.
+        return {"variant": "cu121", "index_url": f"{PYTORCH_INDEX_BASE}/cu121",
+                "reason": "無法讀取驅動支援的 CUDA 版本，保守選用 cu121，安裝後會複查 CUDA 可用性。"}
+    for minimum, variant in _CUDA_WHEEL_LADDER:
+        if driver_cuda >= minimum:
+            return {"variant": variant,
+                    "index_url": f"{PYTORCH_INDEX_BASE}/{variant}",
+                    "reason": f"驅動支援 CUDA {driver_cuda[0]}.{driver_cuda[1]}，選用 {variant} 版 PyTorch。"}
+    return {"variant": None, "index_url": None,
+            "reason": (f"驅動僅支援 CUDA {driver_cuda[0]}.{driver_cuda[1]}，低於最低需求 "
+                       f"{MIN_SUPPORTED_CUDA[0]}.{MIN_SUPPORTED_CUDA[1]}；請先更新 NVIDIA 驅動程式："
+                       f"{NVIDIA_DRIVER_URL}")}
+
+
+def parse_nvidia_smi(text: str) -> dict[str, Any]:
+    """Parse plain ``nvidia-smi`` output (header + GPU table)."""
+    driver = None
+    cuda = None
+    header = re.search(r"Driver Version:\s*([0-9.]+).*?CUDA Version:\s*([0-9.]+)",
+                       text or "", re.DOTALL)
+    if header:
+        driver = header.group(1)
+        cuda = parse_cuda_version(header.group(2))
+    gpus = []
+    for line in (text or "").splitlines():
+        match = re.match(r"\|\s*\d+\s+(.+?)\s{2,}(?:WDDM|TCC)\b", line)
+        if match:
+            gpus.append({"name": match.group(1).strip()})
+    # Memory lines look like "|  0%   42C    P8    ... |  1234MiB / 16384MiB |"
+    memories = re.findall(r"(\d+)MiB\s*/\s*(\d+)MiB", text or "")
+    for gpu, (_used, total) in zip(gpus, memories):
+        gpu["vram_mb"] = int(total)
+    return {"driver_version": driver, "cuda_supported": cuda, "gpus": gpus}
+
+
+def probe_nvidia() -> dict[str, Any]:
+    """Best-effort nvidia-smi probe; absence means CPU mode, not failure."""
+    exe = shutil.which("nvidia-smi")
+    if not exe and os.name == "nt":
+        candidate = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) \
+            / "NVIDIA Corporation" / "NVSMI" / "nvidia-smi.exe"
+        exe = str(candidate) if candidate.is_file() else None
+    if not exe:
+        return {"driver_version": None, "cuda_supported": None, "gpus": []}
+    try:
+        result = subprocess.run([exe], capture_output=True, text=True,
+                                encoding="utf-8", errors="replace",
+                                timeout=15, check=False, **no_window_kwargs())
+    except (OSError, subprocess.SubprocessError):
+        return {"driver_version": None, "cuda_supported": None, "gpus": []}
+    if result.returncode != 0:
+        return {"driver_version": None, "cuda_supported": None, "gpus": []}
+    return parse_nvidia_smi(result.stdout)
+
+
+def probe_network(urls: tuple[str, ...] = NETWORK_PROBE_URLS,
+                  opener: Callable[..., Any] | None = None) -> dict[str, bool]:
+    """Check download sources are reachable (HEAD, short timeout)."""
+    open_url = opener or urllib.request.urlopen
+    reachable: dict[str, bool] = {}
+    for url in urls:
+        request = urllib.request.Request(
+            url, method="HEAD",
+            headers={"User-Agent": "LocalAI-Agent-Preflight/1.0"})
+        try:
+            with open_url(request, timeout=8) as response:
+                reachable[url] = 200 <= int(response.status) < 400
+        except Exception:
+            reachable[url] = False
+    return reachable
+
+
+def probe_vcredist() -> str | None:
+    """Return installed VC++ 2015-2022 x64 runtime version, if present."""
+    if os.name != "nt":
+        return None
+    import winreg  # Windows-only; keep importable on Linux CI.
+
+    for hive, subkey in (
+        (winreg.HKEY_LOCAL_MACHINE,
+         r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"),
+        (winreg.HKEY_LOCAL_MACHINE,
+         r"SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"),
+    ):
+        try:
+            with winreg.OpenKey(hive, subkey, 0, winreg.KEY_READ) as key:
+                installed, _ = winreg.QueryValueEx(key, "Installed")
+                if int(installed) != 1:
+                    continue
+                try:
+                    version, _ = winreg.QueryValueEx(key, "Version")
+                except OSError:
+                    version = "installed"
+                return str(version)
+        except (OSError, ValueError, TypeError):
+            continue
+    return None
+
+
+def _probe_optional_tools() -> dict[str, bool]:
+    roblox = bool(shutil.which("RobloxStudioBeta") or shutil.which("RobloxStudio"))
+    if not roblox and os.name == "nt":
+        local = Path(os.environ.get("LOCALAPPDATA", ""))
+        roblox = bool(local and list((local / "Roblox" / "Versions").glob(
+            "*/RobloxStudioBeta.exe"))) if (local / "Roblox" / "Versions").is_dir() else False
+    blender = bool(shutil.which("blender") or os.environ.get("KAPTIA_BLENDER_PATH"))
+    if not blender and os.name == "nt":
+        for env_name in ("ProgramFiles", "ProgramW6432"):
+            root = os.environ.get(env_name)
+            if root and list((Path(root) / "Blender Foundation").glob(
+                    "Blender*/blender.exe")):
+                blender = True
+                break
+    return {"roblox_studio": roblox, "blender": blender}
+
+
+def run_preflight(
+    *,
+    install_root: str | Path | None = None,
+    python_ready: bool | None = None,
+    python_detail: str = "",
+    webview2_version: str | None = None,
+    github_cli_present: bool | None = None,
+    missing_distributions: list[str] | None = None,
+    include_network: bool = True,
+    include_vcredist: bool = True,
+    probes: dict[str, Callable[..., Any]] | None = None,
+) -> dict[str, Any]:
+    """Run the shared environment self-check.
+
+    Installer-only facts (Python candidates, WebView2, GitHub CLI, missing
+    pip distributions) are injected by the caller; ``None`` means "not
+    applicable on this surface" and the check is skipped.  ``probes``
+    overrides individual probes for tests.
+    """
+    probes = probes or {}
+    checks: list[dict[str, Any]] = []
+
+    system = platform.system()
+    architecture = platform.machine() or "unknown"
+    supported = system == "Windows" and architecture.lower() in {"amd64", "x86_64"}
+    _check(checks, "platform", "作業系統",
+           "pass" if supported else "fail",
+           f"{system} / {architecture}" + ("" if supported else "；需要 Windows x64。"),
+           "none" if supported else "manual")
+
+    root = Path(install_root) if install_root else Path.home()
+    try:
+        probe_root = root if root.exists() else root.parent
+        free_gb = round(shutil.disk_usage(probe_root).free / (1024 ** 3), 2)
+    except OSError:
+        free_gb = None
+    if free_gb is None:
+        _check(checks, "disk", "磁碟空間", "warn", "無法檢查可用磁碟空間。", "manual")
+    elif free_gb < MIN_INSTALL_FREE_GB:
+        _check(checks, "disk", "磁碟空間", "fail",
+               f"可用 {free_gb} GB；安裝至少需要 {MIN_INSTALL_FREE_GB:.0f} GB，請先釋放空間。",
+               "manual")
+    elif free_gb < LOW_INSTALL_FREE_GB:
+        _check(checks, "disk", "磁碟空間", "warn",
+               f"可用 {free_gb} GB；可安裝，但模型快取空間有限。")
+    else:
+        _check(checks, "disk", "磁碟空間", "pass", f"可用 {free_gb} GB。")
+
+    if include_network:
+        reachable = (probes.get("network") or probe_network)()
+        unreachable = [url for url, ok in reachable.items() if not ok]
+        if unreachable:
+            _check(checks, "network", "網路連通", "fail",
+                   "無法連線下載來源：" + "、".join(unreachable)
+                   + "；請確認網路後重新執行 Setup。", "manual")
+        else:
+            _check(checks, "network", "網路連通", "pass", "下載來源可達。")
+
+    if python_ready is not None:
+        _check(checks, "python", "Python 3.10 / 3.11 x64",
+               "pass" if python_ready else "fail",
+               python_detail or ("已就緒。" if python_ready else "未找到相容版本。"),
+               "none" if python_ready else "auto")
+
+    nvidia = (probes.get("nvidia") or probe_nvidia)()
+    gpus = nvidia.get("gpus") or []
+    driver_cuda = nvidia.get("cuda_supported")
+    if isinstance(driver_cuda, str):
+        driver_cuda = parse_cuda_version(driver_cuda)
+    torch_plan = choose_torch_variant(bool(gpus), driver_cuda)
+    if not gpus:
+        _check(checks, "gpu", "GPU / CUDA", "warn",
+               "未偵測到 NVIDIA GPU；以 CPU 模式安裝，模型推論會較慢。", "optional")
+    else:
+        names = "、".join(
+            f"{gpu.get('name')}" + (f"（{gpu['vram_mb']} MB）" if gpu.get("vram_mb") else "")
+            for gpu in gpus)
+        driver = nvidia.get("driver_version") or "未知"
+        if torch_plan["variant"] is None:
+            _check(checks, "gpu", "GPU / CUDA", "fail",
+                   f"{names}；驅動 {driver}。{torch_plan['reason']}", "manual")
+        else:
+            _check(checks, "gpu", "GPU / CUDA", "pass",
+                   f"{names}；驅動 {driver}。{torch_plan['reason']}")
+
+    if system == "Windows" and include_vcredist:
+        vcredist = (probes.get("vcredist") or probe_vcredist)()
+        if vcredist:
+            _check(checks, "vcredist", "VC++ Redistributable", "pass",
+                   f"已安裝（{vcredist}）。")
+        else:
+            _check(checks, "vcredist", "VC++ Redistributable", "fail",
+                   "未安裝；Setup 會透過 winget 一併安裝。", "auto")
+
+    if webview2_version is not None:
+        _check(checks, "webview2", "WebView2 Runtime",
+               "pass" if webview2_version else "fail",
+               f"已安裝（{webview2_version}）。" if webview2_version
+               else "未安裝；Setup 會下載 Microsoft 官方安裝程式一併安裝。",
+               "none" if webview2_version else "auto")
+
+    if github_cli_present is not None:
+        _check(checks, "github_cli", "GitHub CLI",
+               "pass" if github_cli_present else "warn",
+               "已安裝。" if github_cli_present
+               else "未安裝；Setup 會嘗試透過 winget 一併安裝（選用，不擋安裝）。",
+               "none" if github_cli_present else "auto")
+
+    if missing_distributions is not None:
+        if missing_distributions:
+            _check(checks, "python_packages", "模型運行套件", "fail",
+                   "缺少：" + "、".join(missing_distributions)
+                   + "；Setup 會在本次下載中一併安裝並複查。", "auto")
+        else:
+            _check(checks, "python_packages", "模型運行套件", "pass", "已齊全。")
+
+    tools = (probes.get("optional_tools") or _probe_optional_tools)()
+    for tool_id, label in (("roblox_studio", "Roblox Studio（插件）"),
+                           ("blender", "Blender（插件）")):
+        present = bool(tools.get(tool_id))
+        _check(checks, tool_id, label, "pass" if present else "warn",
+               "已偵測到。" if present else "未偵測到；插件選用，不影響安裝。",
+               "optional")
+
+    blocking = [c for c in checks if c["status"] == "fail" and c["action"] == "manual"]
+    auto_fix = [c for c in checks if c["status"] == "fail" and c["action"] == "auto"]
+    warnings = [c for c in checks if c["status"] == "warn"]
+    return {
+        "ok_to_install": not blocking,
+        "checks": checks,
+        "blocking": blocking,
+        "auto_fix": auto_fix,
+        "warning_count": len(warnings),
+        "torch_variant": torch_plan["variant"],
+        "torch_index_url": torch_plan["index_url"],
+        "torch_reason": torch_plan["reason"],
+        "gpu": gpus[0].get("name") if gpus else None,
+        "driver_version": nvidia.get("driver_version"),
+        "cuda_supported": (f"{driver_cuda[0]}.{driver_cuda[1]}"
+                           if driver_cuda else None),
+        "summary": ("環境自檢查通過" if not blocking and not auto_fix else
+                    f"環境自檢查：{len(blocking)} 項需手動處理、"
+                    f"{len(auto_fix)} 項將自動補齊"),
+    }
+
+
+def format_preflight_lines(report: dict[str, Any]) -> list[str]:
+    """Concise status lines for the installer log (✓ / ! / ✗, no tutorial)."""
+    marks = {"pass": "✓", "warn": "!", "fail": "✗"}
+    return [f"{marks.get(c['status'], '?')} {c['label']}：{c['detail']}"
+            for c in report.get("checks", [])]

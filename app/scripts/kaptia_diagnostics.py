@@ -16,8 +16,10 @@ from typing import Any
 
 try:
     from model_catalog import QUANTIZATION_OPTIONS, estimate_vram_gb, find_model
+    from environment_preflight import run_preflight
 except ImportError:
     from scripts.model_catalog import QUANTIZATION_OPTIONS, estimate_vram_gb, find_model
+    from scripts.environment_preflight import run_preflight
 
 
 def _check(checks: list[dict[str, str]], key: str, label: str,
@@ -142,6 +144,15 @@ def run_diagnostics(model_id: str = "",
     except Exception as exc:
         add("disk", "模型快取磁碟空間", "warn", f"無法檢查磁碟空間：{type(exc).__name__}: {exc}")
 
+    # Shared installer/diagnostics preflight: GPU driver + CUDA ceiling,
+    # VC++ runtime and optional plugin companions.  Network is not probed
+    # here; diagnostics must also work offline.
+    preflight = run_preflight(install_root=cache, include_network=False,
+                              include_vcredist=os.name == "nt")
+    for item in preflight["checks"]:
+        if item["id"] in {"gpu", "vcredist", "roblox_studio", "blender"}:
+            add(item["id"], item["label"], item["status"], item["detail"])
+
     ok = hard_failures == 0
     return {
         "ok": ok,
@@ -153,6 +164,9 @@ def run_diagnostics(model_id: str = "",
         "vram_gb": vram_gb,
         "checks": checks,
         "failure_count": hard_failures,
+        "torch_variant": preflight["torch_variant"],
+        "driver_version": preflight["driver_version"],
+        "cuda_supported": preflight["cuda_supported"],
         "warning_count": warnings,
     }
 

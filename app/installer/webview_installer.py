@@ -11,7 +11,8 @@ from installer.hardware_profile import detect_hardware
 from installer.app_icon import ensure_app_icon
 from scripts.kaptia_locale import get_language, set_language
 from scripts.no_window import no_window_kwargs
-from installer.windows_dependencies import ensure_github_cli, ensure_webview2_runtime, probe_missing_python_distributions
+from installer.windows_dependencies import ensure_github_cli, ensure_vcredist, ensure_webview2_runtime, get_webview2_runtime_version, probe_github_cli, probe_missing_python_distributions
+from scripts.environment_preflight import format_preflight_lines, run_preflight
 from scripts.kaptia_runtime_config import clear_legacy_model_default
 try:
  from installer.build_info import BUILD_NUMBER, BUILD_TAG, SOURCE_COMMIT, SOURCE_SHA256
@@ -275,11 +276,25 @@ class InstallerAPI:
   self._run([str(python_executable),"-m","pip","check"],app,"DEPENDENCIES","驗證 Python 依賴版本一致性")
  def _install(self):
   try:
-   ROOT.mkdir(parents=True,exist_ok=True);self._update("正在驗證核心套件…",phase="VERIFY",progress=3)
+   ROOT.mkdir(parents=True,exist_ok=True)
+   self._update("正在進行環境自檢查…",phase="PREFLIGHT",progress=2)
+   candidates=_python_candidates()
+   preflight=run_preflight(install_root=ROOT,python_ready=bool(candidates),python_detail="已就緒。" if candidates else "未找到相容版本；請先透過 Setup 安裝 Python 3.11。",webview2_version=get_webview2_runtime_version() or "",github_cli_present=probe_github_cli() is not None)
+   for line in format_preflight_lines(preflight):self._js({"log":line})
+   self.preflight=preflight
+   try:(ROOT/"preflight-report.json").write_text(json.dumps(preflight,ensure_ascii=False,indent=2),encoding="utf-8")
+   except Exception:pass
+   if not preflight["ok_to_install"]:
+    raise RuntimeError("環境自檢查未通過，已停止安裝："+"；".join(f"{c['label']}：{c['detail']}" for c in preflight["blocking"]))
+   if any(c["id"]=="vcredist" for c in preflight["auto_fix"]):
+    self._update("正在補齊 VC++ Redistributable…",phase="PREFLIGHT",progress=4)
+    result=ensure_vcredist(_winget_path(),output_callback=lambda line:self._js({"log":line}))
+    self._js({"log":"VC++ Redistributable 已補齊並複查通過："+result["version"]})
+   self._update("正在驗證核心套件…",phase="VERIFY",progress=5)
    source,core_manifest=_extract_embedded_core(ROOT)
    app=ROOT/"app";shutil.rmtree(app,ignore_errors=True);source.rename(app)
    self._update("正在尋找 Python 3.10 / 3.11…",phase="RUNTIME",progress=10)
-   candidates=_python_candidates()
+   candidates=candidates or _python_candidates()
    py=candidates[0] if candidates else None
    if py is None:raise RuntimeError('找不到 Python 3.10 / 3.11。請重新開啟 Setup，選擇安裝 Python，或從 python.org 安裝後重試。')
    arch=subprocess.run(py+['-c',"import struct;print(struct.calcsize('P')*8)"],capture_output=True,text=True,timeout=10,**no_window_kwargs())
@@ -288,6 +303,11 @@ class InstallerAPI:
    if not vp.is_file():self._run(py+["-m","venv",str(venv)],app,"ENVIRONMENT","建立獨立 Python 環境")
    self._update("正在安裝本機執行環境…",phase="DEPENDENCIES",progress=18)
    self._run([str(vp),"-m","pip","install","--upgrade","pip"],app,"DEPENDENCIES","更新 pip")
+   variant=(getattr(self,"preflight",None) or {}).get("torch_variant")
+   index=(getattr(self,"preflight",None) or {}).get("torch_index_url")
+   if variant and index:
+    self._js({"log":f"PyTorch 變體：{variant}（{(getattr(self,'preflight',None) or {}).get('torch_reason','')}）"})
+    self._run([str(vp),"-m","pip","install","torch>=2.4.0","--index-url",index],app,"DEPENDENCIES",f"安裝 PyTorch（{variant}）")
    self._run([str(vp),"-m","pip","install","-r",str(app/"requirements.txt")],app,"DEPENDENCIES","安裝 AI 助手執行環境")
    self._ensure_python_dependencies(vp,app)
    self._update("正在檢查 Microsoft Edge WebView2…",phase="WEBVIEW2",progress=50)
