@@ -7,8 +7,7 @@ HTML = (ROOT / "ui" / "web" / "index.html").read_text(encoding="utf-8")
 
 def test_advanced_tools_are_not_pinned_in_persistent_navigation():
     for page in ("github", "attach", "cloud", "workspace"):
-        assert f'class="side-action" data-page="{page}"' not in HTML
-        assert f'class="rail-btn" title=' not in HTML or f'data-page="{page}"' not in HTML
+        assert f'data-page="{page}"' not in HTML
 
 
 def test_contextual_tool_discovery_keeps_feature_pages_and_maps_intents():
