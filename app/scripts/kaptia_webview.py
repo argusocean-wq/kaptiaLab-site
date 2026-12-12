@@ -828,7 +828,9 @@ def main():
     if os.name == "nt":
         try:
             from kaptia_windows_icon import apply_windows_window_icon
+            from installer.app_icon import ensure_app_icon
             icon_path=APP_DIR/"installer"/"assets"/"kaptialab.ico"
+            ensure_app_icon(icon_path)
             window.events.shown += lambda: apply_windows_window_icon(window,icon_path)
         except Exception:
             pass

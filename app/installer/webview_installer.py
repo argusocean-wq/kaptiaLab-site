@@ -8,6 +8,7 @@ REPO_ROOT=Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:sys.path.insert(0,str(REPO_ROOT))
 HTML_PATH=Path(getattr(sys,"_MEIPASS",REPO_ROOT))/"ui"/"web"/"installer.html"
 from installer.hardware_profile import detect_hardware
+from installer.app_icon import ensure_app_icon
 from scripts.kaptia_locale import get_language, set_language
 from installer.windows_dependencies import ensure_github_cli, ensure_webview2_runtime, probe_missing_python_distributions
 from scripts.kaptia_runtime_config import clear_legacy_model_default
@@ -330,9 +331,11 @@ class InstallerAPI:
    env.update({"HF_HOME":str(ROOT/"model-cache"),"KAPTIA_LANG":self.language,"KAPTIA_QUANTIZATION":str(settings_data.get("quantization","4bit")),"KAPTIA_PROVIDER":"local"})
    configured_model=str(settings_data.get("model_id") or "").strip()
    if configured_model:env["KAPTIA_MODEL_ID"]=configured_model
-   # Create branded Desktop and Start Menu shortcuts from the installed icon asset.
+   # Create branded Desktop and Start Menu shortcuts. Regenerate the icon
+   # from code first so shortcuts never point at a stale committed binary.
    try:
     icon_path=app/"installer"/"assets"/"kaptialab.ico"
+    ensure_app_icon(icon_path)
     gui=vp.with_name("pythonw.exe");gui=gui if gui.exists() else vp
     _create_app_shortcuts(gui,app,icon_path,self.create_desktop_shortcut)
     self._js({"log":("已建立 Local AI Agent 桌面捷徑" if self.create_desktop_shortcut else "依使用者選擇略過桌面捷徑")+"；開始功能表捷徑已建立，並套用品牌圖標。"})
