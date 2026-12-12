@@ -114,12 +114,14 @@ jobs:
           test "${#installer_sha256}" -eq 64
           test "$installer_size_bytes" -gt 1024
 
-          jq -n \
-            --argjson releases "$published" \
+          # Keep the potentially large localized release JSON on stdin, not in argv.
+          # Passing it as --argjson can exceed Linux ARG_MAX as more locales/releases accumulate.
+          jq \
             --arg latest_tag "$latest_display_tag" \
             --arg installer_sha256 "$installer_sha256" \
             --argjson installer_size_bytes "$installer_size_bytes" \
-            '{releases: $releases, downloadReady: true, installer: {file_name: "Kaptia-Setup.exe", tag_name: $latest_tag, sha256: $installer_sha256, size_bytes: $installer_size_bytes}}' > _site/releases.json
+            '{releases: ., downloadReady: true, installer: {file_name: "Kaptia-Setup.exe", tag_name: $latest_tag, sha256: $installer_sha256, size_bytes: $installer_size_bytes}}' \
+            <<< "$published" > _site/releases.json
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
