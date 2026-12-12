@@ -168,7 +168,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("new AbortController()", self.sw)
         self.assertIn("if (response.status >= 500)", self.sw)
         self.assertIn("A storage/quota failure must not discard a good network response", self.sw)
-        self.assertIn("const CACHE = \"kaptia-pages-v22\"", self.sw)
+        self.assertIn("const CACHE = \"kaptia-pages-v23\"", self.sw)
 
 
     def test_local_multimodal_ecosystem_has_complete_locale_copy(self) -> None:
@@ -223,11 +223,9 @@ class PagesFrontendTests(unittest.TestCase):
     def test_local_ai_agent_brand_and_favicon_assets_are_consistent(self) -> None:
         self.assertIn("<title>Local AI Agent", self.html)
         self.assertNotIn("KAPTIA SETUP", self.html)
-        for icon_ref in (
-            "favicon.ico?v=20261212-1",
-            "assets/favicon-32.png?v=20261212-1",
-            "assets/favicon.svg?v=20261212-1",
-        ):
+        # Only the SVG mark is referenced; committed .ico/.png binaries
+        # still hold the previous mark.
+        for icon_ref in ("assets/favicon.svg?v=20261212-2",):
             self.assertIn(icon_ref, self.html)
             self.assertIn(icon_ref, self.catalog)
         manifest = (ROOT / "manifest.webmanifest").read_text(encoding="utf-8")

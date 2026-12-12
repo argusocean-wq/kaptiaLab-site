@@ -12,7 +12,7 @@ except ImportError:
 _normalise_base = checker._normalise_base
 verify_deployed_site = checker.verify_deployed_site
 BASE = "https://argusocean-wq.github.io/kaptiaLab-site/"
-VERSION = "20261212-1"
+VERSION = "20261212-2"
 
 
 class FakeResponse:
@@ -43,23 +43,18 @@ def valid_payloads(installer_tag="v9.0.0"):
             f'<option value="{locale}"></option>'
             for locale in ("zh-TW", "zh-CN", "en", "ja", "ko", "fr", "de", "es", "pt-BR", "it", "ru", "ar", "th", "vi", "id")
         ) + '</select>'
-        f'<link rel="icon" href="./favicon.ico?v={VERSION}">'
-        f'<link rel="icon" href="./assets/favicon-32.png?v={VERSION}">'
         f'<link rel="icon" href="./assets/favicon.svg?v={VERSION}">'
     )
     catalog = (
         '<title>Local AI Agent — Supported model catalog</title>'
         '<p>Supported model catalog AutoModelForCausalLM tokenizer.json</p>'
-        f'<link rel="icon" href="./favicon.ico?v={VERSION}">'
-        f'<link rel="icon" href="./assets/favicon-32.png?v={VERSION}">'
         f'<link rel="icon" href="./assets/favicon.svg?v={VERSION}">'
     )
-    service_worker = 'const CACHE = "kaptia-pages-v22"; const NAVIGATION_TIMEOUT_MS = 8000;'
+    service_worker = 'const CACHE = "kaptia-pages-v23"; const NAVIGATION_TIMEOUT_MS = 8000;'
     manifest = json.dumps({
         "name": "Local AI Agent — Personal AI Assistant",
         "short_name": "LAA",
         "icons": [
-            {"src": f"./assets/favicon-32.png?v={VERSION}", "type": "image/png", "sizes": "32x32"},
             {"src": f"./assets/favicon.svg?v={VERSION}", "type": "image/svg+xml", "sizes": "any"},
         ],
     })
@@ -76,8 +71,6 @@ def valid_payloads(installer_tag="v9.0.0"):
             "sha256": installer_sha256,
         },
     })
-    ico = bytes((0, 0, 1, 0)) + (b"\x00" * 18)
-    png = bytes((137, 80, 78, 71, 13, 10, 26, 10)) + (b"\x00" * 24)
     svg = b"<svg xmlns='http://www.w3.org/2000/svg'></svg>"
     return {
         BASE: (html, "text/html"),
@@ -85,8 +78,6 @@ def valid_payloads(installer_tag="v9.0.0"):
         BASE + "sw.js": (service_worker, "text/javascript"),
         BASE + "manifest.webmanifest": (manifest, "application/manifest+json"),
         BASE + "releases.json": (releases, "application/json"),
-        BASE + f"favicon.ico?v={VERSION}": (ico, "image/x-icon"),
-        BASE + f"assets/favicon-32.png?v={VERSION}": (png, "image/png"),
         BASE + f"assets/favicon.svg?v={VERSION}": (svg, "image/svg+xml"),
         BASE + "downloads/Kaptia-Setup.exe": (installer, "application/octet-stream"),
         BASE + "downloads/Kaptia-Setup.exe.sha256": (checksum, "text/plain"),
@@ -117,7 +108,7 @@ class PublishedSiteTests(unittest.TestCase):
         self.assertEqual(
             set(result),
             {"html", "model_catalog", "service_worker", "manifest", "releases",
-             "favicon_ico", "favicon_png", "favicon_svg", "installer_checksum", "installer"},
+             "favicon_svg", "installer_checksum", "installer"},
         )
         self.assertIn("Windows PE, size and SHA-256 verified", result["installer"])
 
