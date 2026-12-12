@@ -47,25 +47,359 @@ main{padding:clamp(38px,7vw,76px) 0 60px}.eyebrow{font-size:11px;letter-spacing:
 <footer class="wrap footer"><span>Local AI Agent · Local Multimodal AI Ecosystem</span><span>模型支援狀態以實際發布版本與本機驗證結果為準。</span></footer>
 <script>
 (() => {
-  const params = new URLSearchParams(location.search);
-  const requested = params.get("lang");
-  const locale = ["zh-TW","zh-CN","en"].includes(requested) ? requested : "zh-TW";
-  document.documentElement.lang = locale;
-  const copy = {
-    "zh-TW": {home:"首頁",updates:"版本更新",catalog:"支援模型",eyebrow:"MODEL ECOSYSTEM / COMPATIBILITY",title:"支援模型目錄",lead:"此頁列出目前程式碼已整合的模型推論介面與模型檔案相容條件。模型倉庫數量龐大且持續變動，因此不以未經驗證的模型名稱宣稱「全部可用」；能否載入仍取決於模型架構、權重、tokenizer、硬體及執行環境。",notice:"支援範圍說明",text:"目前已接入的文字生成路徑使用 Hugging Face Transformers 的 AutoModelForCausalLM 與 AutoTokenizer。它是架構相容性介面，不代表所有 Hugging Face 模型都能在每台電腦成功執行。頁面不會自動下載或安裝模型。"},
-    "zh-CN": {home:"首页",updates:"版本更新",catalog:"支持模型",eyebrow:"MODEL ECOSYSTEM / COMPATIBILITY",title:"支持模型目录",lead:"此页列出当前代码已集成的模型推理接口与模型文件兼容条件。模型仓库数量庞大且持续变化，因此不会用未经验证的模型名称宣称全部可用；能否加载仍取决于模型架构、权重、tokenizer、硬件与运行环境。",notice:"支持范围说明",text:"目前接入的文本生成路径使用 Hugging Face Transformers 的 AutoModelForCausalLM 与 AutoTokenizer。这是架构兼容接口，不代表所有 Hugging Face 模型都能在每台电脑成功运行。页面不会自动下载或安装模型。"},
-    "en": {home:"Home",updates:"Release notes",catalog:"Supported models",eyebrow:"MODEL ECOSYSTEM / COMPATIBILITY",title:"Supported model catalog",lead:"This page lists the model inference interfaces and artifact compatibility rules integrated in the current source. Model repositories are vast and change frequently; unverified model names are not presented as universally supported. Loadability depends on architecture, weights, tokenizer, hardware, and runtime.",notice:"Scope of support",text:"The currently integrated text-generation path uses Hugging Face Transformers AutoModelForCausalLM and AutoTokenizer. This is an architecture compatibility interface, not a guarantee that every Hugging Face model runs on every PC. This page never downloads or installs models automatically."}
+  const supported=["zh-TW","zh-CN","en","ja","ko","fr","de","es","pt-BR","it","ru","ar","th","vi","id"];
+  const localeFor=value=>{
+    const tag=String(value||"").toLowerCase();
+    if(tag.startsWith("zh-cn")||tag.startsWith("zh-sg")||tag.startsWith("zh-hans"))return "zh-CN";
+    if(tag.startsWith("zh"))return "zh-TW";
+    if(tag.startsWith("pt"))return "pt-BR";
+    const primary=tag.split("-")[0];
+    return supported.find(item=>item.toLowerCase()===primary)||null;
   };
-  const data = copy[locale];
-  document.querySelector('nav a[href="./index.html"]').textContent = data.home;
-  document.querySelector('nav a[href="./index.html#release-announcements"]').textContent = data.updates;
-  document.querySelector('nav a[href="#catalog"]').textContent = data.catalog;
-  document.querySelector(".eyebrow").textContent = data.eyebrow;
-  document.querySelector("h1").textContent = data.title;
-  document.querySelector(".lead").textContent = data.lead;
-  document.querySelector(".notice strong").textContent = data.notice;
-  const noticeText = document.querySelector(".notice");
-  document.getElementById("notice-copy").textContent = data.text;
+  const params=new URLSearchParams(location.search);
+  const locale=supported.includes(params.get("lang"))?params.get("lang"):
+    (navigator.languages||[navigator.language||""]).map(localeFor).find(Boolean)||"en";
+  document.documentElement.lang=locale;
+  document.documentElement.dir=locale==="ar"?"rtl":"ltr";
+  const T={
+"zh-TW":{
+ nav:["首頁","版本更新","支援模型"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","支援模型目錄","此頁列出目前程式碼已整合的推論介面與模型檔案相容條件。模型能否載入仍取決於架構、權重、tokenizer、硬體及執行環境。","支援範圍說明","目前文字生成路徑使用 Transformers AutoModelForCausalLM 與 AutoTokenizer。這是相容介面，不代表所有 Hugging Face 模型都能在每台電腦執行。此頁不會自動下載或安裝模型。"],
+ current:["CURRENTLY INTEGRATED","已整合的模型推論類別","以下分類以目前程式碼與下載驗證規則為準。"],
+ cards:[
+  ["Transformers 自回歸文字模型","相容 AutoModelForCausalLM 與 tokenizer 載入契約的文字生成模型。實際架構仍須通過載入及硬體相容性檢查。",["已整合推論介面","逐模型相容性驗證"]],
+  ["Hugging Face 模型倉庫","可用 Repository ID 指定來源。下載時檢查模型設定、權重分片與 tokenizer 必要檔案；受限倉庫仍須具備存取權限。",["Repository ID","需具備倉庫存取權"]],
+  ["本機模型資料夾","可指定本機 snapshot。資料夾須包含有效設定、權重與 tokenizer，並通過完整性檢查。",["本機 Snapshot","可載入完整快取"]],
+  ["量化設定","目前接受 4-bit 與不量化設定。4-bit 另需相容的 bitsandbytes、PyTorch、CUDA 與 GPU 環境。",["4-bit","不量化"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","模型檔案格式","下載驗證程式接受以下檔案類型；接受檔案不代表所有模型架構都能推論。"],
+ table:["項目","接受的檔案／契約","驗證要求"], rows:[
+  ["權重","*.safetensors","至少須有權重檔；分片索引引用的每個分片都必須存在。"],
+  ["權重","pytorch_model*.bin、*.bin.index.json","檢查權重檔與索引分片完整性。"],
+  ["Tokenizer","tokenizer.json、tokenizer.model 或 vocab.json","Snapshot 至少須包含一種可辨識的 tokenizer 檔案；載入時仍由 Transformers 驗證。"],
+  ["模型設定","config.json","必要檔案；缺少時視為不完整模型快照。"]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","尚未列為已支援的模態","本目錄只描述目前文字生成 runtime。不能據此宣稱影像生成、音訊、影片或任意多模態模型已整合；各項能力須有實際後端及測試後才會列入。"],
+ footer:["Local AI Agent · 本地端多模態 AI 生態系","模型支援狀態以實際發布版本與本機驗證結果為準。"]
+},
+"zh-CN":{
+ nav:["首页","版本更新","支持模型"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","支持模型目录","此页面列出当前代码已集成的推理接口与模型文件兼容条件。模型能否加载取决于架构、权重、tokenizer、硬件和运行环境。","支持范围说明","当前文本生成路径使用 Transformers AutoModelForCausalLM 与 AutoTokenizer。这是兼容接口，并不保证所有 Hugging Face 模型都能在每台电脑运行。本页面不会自动下载或安装模型。"],
+ current:["CURRENTLY INTEGRATED","已集成的模型推理类别","以下分类以当前代码和下载验证规则为准。"],
+ cards:[
+  ["Transformers 自回归文本模型","兼容 AutoModelForCausalLM 与 tokenizer 加载契约的文本生成模型。具体架构仍需通过加载及硬件兼容性检查。",["已集成推理接口","逐模型兼容性验证"]],
+  ["Hugging Face 模型仓库","可使用 Repository ID 指定来源。下载时检查模型配置、权重分片和 tokenizer 必要文件；受限仓库仍需具备访问权限。",["Repository ID","需要仓库访问权限"]],
+  ["本地模型文件夹","可指定本地 snapshot。文件夹必须包含有效配置、权重和 tokenizer，并通过完整性检查。",["本地 Snapshot","可加载完整缓存"]],
+  ["量化设置","当前接受 4-bit 和不量化设置。4-bit 还需要兼容的 bitsandbytes、PyTorch、CUDA 和 GPU 环境。",["4-bit","不量化"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","模型文件格式","下载验证程序接受以下文件类型；接受文件不代表所有模型架构都能推理。"],
+ table:["项目","接受的文件／契约","验证要求"], rows:[
+  ["权重","*.safetensors","至少需要权重文件；分片索引引用的每个分片都必须存在。"],
+  ["权重","pytorch_model*.bin、*.bin.index.json","检查权重文件与索引分片完整性。"],
+  ["Tokenizer","tokenizer.json、tokenizer.model 或 vocab.json","Snapshot 至少包含一种可识别的 tokenizer 文件；加载时仍由 Transformers 验证。"],
+  ["模型配置","config.json","必需文件；缺失时视为不完整模型快照。"]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","尚未列为已支持的模态","本目录仅描述当前文本生成 runtime。不能据此宣称图像生成、音频、视频或任意多模态模型已集成；每项能力须具备实际后端和测试后才能列入。"],
+ footer:["Local AI Agent · 本地多模态 AI 生态系统","模型支持状态以实际发布版本和本机验证结果为准。"]
+},
+"en":{
+ nav:["Home","Release notes","Supported models"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","Supported model catalog","This page lists inference interfaces and model-artifact compatibility rules integrated in the current source. Loadability depends on architecture, weights, tokenizer, hardware, and runtime.","Scope of support","The current text-generation path uses Transformers AutoModelForCausalLM and AutoTokenizer. This is a compatibility interface, not a promise that every Hugging Face model runs on every PC. This page does not download or install models."],
+ current:["CURRENTLY INTEGRATED","Integrated inference categories","The categories below reflect the current source and download-validation rules."],
+ cards:[
+  ["Transformers causal language models","Text-generation models compatible with the AutoModelForCausalLM and tokenizer loading contract. Each architecture must still pass model-load and hardware compatibility checks.",["Inference interface integrated","Per-model compatibility checks"]],
+  ["Hugging Face repositories","A Repository ID can identify the source. Downloads validate model configuration, weight shards, and required tokenizer files; gated repositories still require access permission.",["Repository ID","Repository access required"]],
+  ["Local model folders","A local snapshot folder can be selected. It must contain valid configuration, weights, and tokenizer artifacts and pass integrity checks.",["Local snapshot","Complete cached snapshots"]],
+  ["Quantization settings","The current configuration accepts 4-bit and unquantized modes. 4-bit additionally requires compatible bitsandbytes, PyTorch, CUDA, and GPU support.",["4-bit","Unquantized"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","Model artifact formats","The downloader accepts the file types below. File acceptance does not guarantee that every model architecture can run."],
+ table:["Item","Accepted files / contract","Validation requirement"], rows:[
+  ["Weights","*.safetensors","At least one weight file must exist; every shard referenced by an index must be present."],
+  ["Weights","pytorch_model*.bin, *.bin.index.json","Weight files and indexed shard completeness are checked."],
+  ["Tokenizer","tokenizer.json, tokenizer.model, or vocab.json","A snapshot must contain at least one recognized tokenizer artifact; Transformers validates it again at load time."],
+  ["Model config","config.json","Required file; without it the model snapshot is treated as incomplete."]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","Modalities not yet listed as supported","This catalog describes the current text-generation runtime only. It does not claim image generation, audio, video, or arbitrary multimodal models are integrated. Each capability needs its own backend and tests before being listed."],
+ footer:["Local AI Agent · Local Multimodal AI Ecosystem","Model support reflects the released version and local validation results."]
+},
+"ja":{
+ nav:["ホーム","リリースノート","対応モデル"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","対応モデルカタログ","このページでは、現在のソースに統合された推論インターフェースとモデルファイルの互換条件を説明します。読み込み可否はアーキテクチャ、重み、tokenizer、ハードウェア、実行環境によって異なります。","対応範囲","現在のテキスト生成経路は Transformers AutoModelForCausalLM と AutoTokenizer を使用します。これは互換インターフェースであり、すべての Hugging Face モデルがすべての PC で動作する保証ではありません。ページからモデルを自動ダウンロード・インストールすることはありません。"],
+ current:["CURRENTLY INTEGRATED","統合済みの推論カテゴリ","以下の分類は現在のソースとダウンロード検証ルールに基づきます。"],
+ cards:[
+  ["Transformers 自己回帰言語モデル","AutoModelForCausalLM と tokenizer の読み込み契約に対応するテキスト生成モデルです。各アーキテクチャは読み込みとハードウェア互換性の検証が必要です。",["推論インターフェース統合済み","モデルごとの互換性検証"]],
+  ["Hugging Face リポジトリ","Repository ID で取得元を指定できます。設定、重みの分割ファイル、tokenizer の必須ファイルを検証します。アクセス制限付きリポジトリには権限が必要です。",["Repository ID","リポジトリ権限が必要"]],
+  ["ローカルモデルフォルダー","ローカル snapshot を指定できます。有効な設定、重み、tokenizer を含み、整合性検証に合格する必要があります。",["ローカル Snapshot","完全なキャッシュ"]],
+  ["量子化設定","現在は 4-bit と非量子化を受け付けます。4-bit には互換性のある bitsandbytes、PyTorch、CUDA、GPU が必要です。",["4-bit","非量子化"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","モデルファイル形式","ダウンローダーは以下のファイル形式を受け付けます。ファイルを受け付けても、すべてのモデルが実行できるとは限りません。"],
+ table:["項目","受け付けるファイル／契約","検証要件"], rows:[
+  ["重み","*.safetensors","少なくとも 1 つの重みファイルが必要です。index が参照する全 shard が存在する必要があります。"],
+  ["重み","pytorch_model*.bin、*.bin.index.json","重みファイルと index で指定された shard の完全性を確認します。"],
+  ["Tokenizer","tokenizer.json、tokenizer.model、または vocab.json","snapshot には認識可能な tokenizer ファイルが 1 つ以上必要です。読み込み時に Transformers が再検証します。"],
+  ["モデル設定","config.json","必須ファイルです。存在しない場合、snapshot は不完全として扱われます。"]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","未対応として扱うモダリティ","このカタログは現在のテキスト生成 runtime のみを説明します。画像生成、音声、動画、任意のマルチモーダルモデルが統合済みであるとは主張しません。各機能には専用バックエンドとテストが必要です。"],
+ footer:["Local AI Agent · ローカルマルチモーダル AI エコシステム","対応状況は公開済みバージョンとローカル検証結果に基づきます。"]
+},
+"ko":{
+ nav:["홈","릴리스 노트","지원 모델"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","지원 모델 카탈로그","이 페이지는 현재 소스에 통합된 추론 인터페이스와 모델 파일 호환 조건을 설명합니다. 로드 가능 여부는 아키텍처, 가중치, tokenizer, 하드웨어 및 런타임에 따라 달라집니다.","지원 범위","현재 텍스트 생성 경로는 Transformers AutoModelForCausalLM 및 AutoTokenizer를 사용합니다. 이는 호환 인터페이스이며 모든 Hugging Face 모델이 모든 PC에서 실행된다는 보장은 아닙니다. 페이지에서 모델을 자동 다운로드하거나 설치하지 않습니다."],
+ current:["CURRENTLY INTEGRATED","통합된 추론 범주","아래 분류는 현재 소스와 다운로드 검증 규칙을 기준으로 합니다."],
+ cards:[
+  ["Transformers 인과 언어 모델","AutoModelForCausalLM 및 tokenizer 로딩 계약과 호환되는 텍스트 생성 모델입니다. 각 아키텍처는 로드 및 하드웨어 호환성 검사를 통과해야 합니다.",["추론 인터페이스 통합","모델별 호환성 검사"]],
+  ["Hugging Face 저장소","Repository ID로 출처를 지정할 수 있습니다. 설정, 가중치 분할 파일 및 필수 tokenizer 파일을 검사합니다. 접근 제한 저장소에는 권한이 필요합니다.",["Repository ID","저장소 접근 권한 필요"]],
+  ["로컬 모델 폴더","로컬 snapshot 폴더를 지정할 수 있습니다. 유효한 설정, 가중치, tokenizer를 포함하고 무결성 검사를 통과해야 합니다.",["로컬 Snapshot","완전한 캐시"]],
+  ["양자화 설정","현재 4-bit 및 비양자화 모드를 허용합니다. 4-bit에는 호환되는 bitsandbytes, PyTorch, CUDA 및 GPU가 필요합니다.",["4-bit","비양자화"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","모델 파일 형식","다운로더는 다음 파일 형식을 허용합니다. 파일 형식을 허용한다고 모든 모델 아키텍처가 실행되는 것은 아닙니다."],
+ table:["항목","허용 파일／계약","검증 요구 사항"], rows:[
+  ["가중치","*.safetensors","가중치 파일이 하나 이상 있어야 하며 index에 지정된 모든 shard가 존재해야 합니다."],
+  ["가중치","pytorch_model*.bin, *.bin.index.json","가중치 파일 및 index shard의 완전성을 확인합니다."],
+  ["Tokenizer","tokenizer.json, tokenizer.model 또는 vocab.json","snapshot에는 인식 가능한 tokenizer 파일이 하나 이상 있어야 합니다. 로드 시 Transformers가 다시 검증합니다."],
+  ["모델 설정","config.json","필수 파일입니다. 없으면 snapshot을 불완전한 것으로 처리합니다."]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","아직 지원으로 표시하지 않는 모달리티","이 카탈로그는 현재 텍스트 생성 runtime만 설명합니다. 이미지 생성, 오디오, 비디오 또는 임의의 멀티모달 모델이 통합되었다고 주장하지 않습니다. 각 기능은 전용 백엔드와 테스트가 필요합니다."],
+ footer:["Local AI Agent · 로컬 멀티모달 AI 생태계","지원 상태는 출시 버전 및 로컬 검증 결과를 따릅니다."]
+},
+"fr":{
+ nav:["Accueil","Notes de version","Modèles pris en charge"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","Catalogue des modèles pris en charge","Cette page décrit les interfaces d’inférence et les règles de compatibilité des fichiers intégrées au code actuel. Le chargement dépend de l’architecture, des poids, du tokenizer, du matériel et de l’environnement d’exécution.","Périmètre de prise en charge","Le chemin actuel de génération de texte utilise Transformers AutoModelForCausalLM et AutoTokenizer. Il s’agit d’une interface de compatibilité, et non d’une garantie que tous les modèles Hugging Face fonctionnent sur tous les PC. Cette page ne télécharge ni n’installe de modèle."],
+ current:["CURRENTLY INTEGRATED","Catégories d’inférence intégrées","Les catégories ci-dessous correspondent au code actuel et aux règles de validation des téléchargements."],
+ cards:[
+  ["Modèles de langage causaux Transformers","Modèles de génération de texte compatibles avec le contrat de chargement AutoModelForCausalLM et tokenizer. Chaque architecture doit réussir les vérifications de chargement et de compatibilité matérielle.",["Interface d’inférence intégrée","Compatibilité vérifiée par modèle"]],
+  ["Dépôts Hugging Face","Un Repository ID identifie la source. Le téléchargement vérifie la configuration, les fragments de poids et les fichiers tokenizer requis. Les dépôts restreints exigent un accès autorisé.",["Repository ID","Accès au dépôt requis"]],
+  ["Dossiers de modèles locaux","Un dossier snapshot local peut être sélectionné. Il doit contenir une configuration, des poids et un tokenizer valides et passer les contrôles d’intégrité.",["Snapshot local","Cache complet"]],
+  ["Paramètres de quantification","Les modes 4-bit et non quantifié sont acceptés. Le 4-bit exige aussi des versions compatibles de bitsandbytes, PyTorch, CUDA et un GPU pris en charge.",["4-bit","Non quantifié"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","Formats des fichiers de modèle","Le téléchargeur accepte les formats ci-dessous. L’acceptation d’un fichier ne garantit pas l’exécution de toutes les architectures."],
+ table:["Élément","Fichiers / contrat acceptés","Exigence de validation"], rows:[
+  ["Poids","*.safetensors","Au moins un fichier de poids doit exister ; chaque fragment référencé par un index doit être présent."],
+  ["Poids","pytorch_model*.bin, *.bin.index.json","L’intégrité des poids et des fragments référencés est vérifiée."],
+  ["Tokenizer","tokenizer.json, tokenizer.model ou vocab.json","Un snapshot doit contenir au moins un fichier tokenizer reconnu ; Transformers le vérifie à nouveau au chargement."],
+  ["Configuration","config.json","Fichier obligatoire ; sans lui, le snapshot est considéré comme incomplet."]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","Modalités non déclarées comme prises en charge","Ce catalogue décrit uniquement le runtime actuel de génération de texte. Il ne prétend pas que la génération d’images, l’audio, la vidéo ou des modèles multimodaux arbitraires sont intégrés. Chaque capacité nécessite son propre backend et des tests."],
+ footer:["Local AI Agent · Écosystème IA multimodal local","L’état de prise en charge dépend de la version publiée et des validations locales."]
+},
+"de":{
+ nav:["Startseite","Versionshinweise","Unterstützte Modelle"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","Katalog unterstützter Modelle","Diese Seite beschreibt die im aktuellen Quellcode integrierten Inferenzschnittstellen und die Kompatibilität von Modelldateien. Das Laden hängt von Architektur, Gewichten, Tokenizer, Hardware und Laufzeit ab.","Umfang der Unterstützung","Der aktuelle Textgenerierungsweg verwendet Transformers AutoModelForCausalLM und AutoTokenizer. Dies ist eine Kompatibilitätsschnittstelle, keine Garantie, dass jedes Hugging-Face-Modell auf jedem PC läuft. Diese Seite lädt oder installiert keine Modelle."],
+ current:["CURRENTLY INTEGRATED","Integrierte Inferenzkategorien","Die folgenden Kategorien entsprechen dem aktuellen Quellcode und den Download-Prüfregeln."],
+ cards:[
+  ["Transformers kausale Sprachmodelle","Textgenerierungsmodelle, die mit dem Ladevertrag von AutoModelForCausalLM und Tokenizer kompatibel sind. Jede Architektur muss Lade- und Hardwareprüfungen bestehen.",["Inferenzschnittstelle integriert","Kompatibilität je Modell prüfen"]],
+  ["Hugging-Face-Repositories","Eine Repository-ID legt die Quelle fest. Beim Download werden Konfiguration, Gewichts-Shards und erforderliche Tokenizer-Dateien geprüft. Geschützte Repositories erfordern Zugriff.",["Repository ID","Repository-Zugriff erforderlich"]],
+  ["Lokale Modellordner","Ein lokaler Snapshot-Ordner kann ausgewählt werden. Er muss gültige Konfiguration, Gewichte und Tokenizer enthalten und Integritätsprüfungen bestehen.",["Lokaler Snapshot","Vollständiger Cache"]],
+  ["Quantisierungseinstellungen","Derzeit werden 4-Bit und unquantisierte Modi akzeptiert. 4-Bit benötigt außerdem kompatible Versionen von bitsandbytes, PyTorch, CUDA und eine unterstützte GPU.",["4-Bit","Nicht quantisiert"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","Modelldateiformate","Der Downloader akzeptiert die folgenden Dateitypen. Die Annahme einer Datei garantiert nicht, dass jede Modellarchitektur ausgeführt werden kann."],
+ table:["Element","Akzeptierte Dateien / Vertrag","Prüfanforderung"], rows:[
+  ["Gewichte","*.safetensors","Mindestens eine Gewichtsdatei muss vorhanden sein; alle im Index referenzierten Shards müssen existieren."],
+  ["Gewichte","pytorch_model*.bin, *.bin.index.json","Gewichtsdateien und Vollständigkeit der Index-Shards werden geprüft."],
+  ["Tokenizer","tokenizer.json, tokenizer.model oder vocab.json","Ein Snapshot muss mindestens eine erkannte Tokenizer-Datei enthalten; Transformers prüft sie beim Laden erneut."],
+  ["Modellkonfiguration","config.json","Pflichtdatei; ohne sie gilt der Snapshot als unvollständig."]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","Noch nicht als unterstützt aufgeführte Modalitäten","Dieser Katalog beschreibt nur die aktuelle Textgenerierungs-Laufzeit. Er behauptet nicht, dass Bildgenerierung, Audio, Video oder beliebige multimodale Modelle integriert sind. Jede Funktion benötigt ein eigenes Backend und Tests."],
+ footer:["Local AI Agent · Lokales multimodales KI-Ökosystem","Der Unterstützungsstatus richtet sich nach der veröffentlichten Version und lokalen Prüfergebnissen."]
+},
+"es":{
+ nav:["Inicio","Notas de versión","Modelos compatibles"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","Catálogo de modelos compatibles","Esta página describe las interfaces de inferencia y las reglas de compatibilidad de archivos integradas en el código actual. La carga depende de la arquitectura, los pesos, el tokenizer, el hardware y el entorno de ejecución.","Alcance de compatibilidad","La ruta actual de generación de texto utiliza Transformers AutoModelForCausalLM y AutoTokenizer. Es una interfaz de compatibilidad, no una garantía de que todos los modelos de Hugging Face funcionen en cualquier PC. Esta página no descarga ni instala modelos."],
+ current:["CURRENTLY INTEGRATED","Categorías de inferencia integradas","Las categorías siguientes reflejan el código actual y las reglas de validación de descargas."],
+ cards:[
+  ["Modelos de lenguaje causal de Transformers","Modelos de generación de texto compatibles con el contrato de carga de AutoModelForCausalLM y tokenizer. Cada arquitectura debe superar las comprobaciones de carga y hardware.",["Interfaz de inferencia integrada","Compatibilidad por modelo"]],
+  ["Repositorios de Hugging Face","Un Repository ID identifica el origen. La descarga valida la configuración, los fragmentos de pesos y los archivos tokenizer necesarios. Los repositorios restringidos requieren permiso.",["Repository ID","Se requiere acceso al repositorio"]],
+  ["Carpetas de modelos locales","Se puede seleccionar una carpeta snapshot local. Debe contener configuración, pesos y tokenizer válidos y superar las comprobaciones de integridad.",["Snapshot local","Caché completa"]],
+  ["Ajustes de cuantización","Actualmente se aceptan los modos 4-bit y sin cuantizar. 4-bit también requiere bitsandbytes, PyTorch, CUDA y GPU compatibles.",["4-bit","Sin cuantizar"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","Formatos de archivos del modelo","El descargador acepta los siguientes tipos de archivo. Aceptar un archivo no garantiza que todas las arquitecturas puedan ejecutarse."],
+ table:["Elemento","Archivos / contrato aceptados","Requisito de validación"], rows:[
+  ["Pesos","*.safetensors","Debe existir al menos un archivo de pesos; todos los fragmentos referenciados por un índice deben estar presentes."],
+  ["Pesos","pytorch_model*.bin, *.bin.index.json","Se comprueban los archivos de pesos y la integridad de los fragmentos del índice."],
+  ["Tokenizer","tokenizer.json, tokenizer.model o vocab.json","El snapshot debe incluir al menos un archivo tokenizer reconocido; Transformers vuelve a validarlo al cargar."],
+  ["Configuración","config.json","Archivo obligatorio; sin él, el snapshot se considera incompleto."]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","Modalidades que aún no se declaran compatibles","Este catálogo describe únicamente el runtime actual de generación de texto. No afirma que la generación de imágenes, audio, vídeo o modelos multimodales arbitrarios estén integrados. Cada capacidad necesita su propio backend y pruebas."],
+ footer:["Local AI Agent · Ecosistema local de IA multimodal","El estado de compatibilidad refleja la versión publicada y las verificaciones locales."]
+},
+"pt-BR":{
+ nav:["Início","Notas da versão","Modelos compatíveis"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","Catálogo de modelos compatíveis","Esta página descreve as interfaces de inferência e as regras de compatibilidade de arquivos integradas ao código atual. O carregamento depende da arquitetura, dos pesos, do tokenizer, do hardware e do ambiente de execução.","Escopo de suporte","O caminho atual de geração de texto usa Transformers AutoModelForCausalLM e AutoTokenizer. Esta é uma interface de compatibilidade, não uma garantia de que todo modelo Hugging Face funcione em qualquer PC. Esta página não baixa nem instala modelos."],
+ current:["CURRENTLY INTEGRATED","Categorias de inferência integradas","As categorias abaixo refletem o código atual e as regras de validação de download."],
+ cards:[
+  ["Modelos de linguagem causal Transformers","Modelos de geração de texto compatíveis com o contrato de carregamento de AutoModelForCausalLM e tokenizer. Cada arquitetura deve passar pelas verificações de carregamento e hardware.",["Interface de inferência integrada","Compatibilidade por modelo"]],
+  ["Repositórios Hugging Face","Um Repository ID identifica a origem. O download valida a configuração, as partes dos pesos e os arquivos tokenizer necessários. Repositórios restritos exigem permissão.",["Repository ID","Acesso ao repositório necessário"]],
+  ["Pastas de modelos locais","É possível selecionar uma pasta snapshot local. Ela deve conter configuração, pesos e tokenizer válidos e passar pelas verificações de integridade.",["Snapshot local","Cache completo"]],
+  ["Configurações de quantização","Atualmente são aceitos os modos 4-bit e sem quantização. 4-bit também exige bitsandbytes, PyTorch, CUDA e GPU compatíveis.",["4-bit","Sem quantização"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","Formatos de arquivos do modelo","O baixador aceita os tipos de arquivo abaixo. A aceitação do arquivo não garante que todas as arquiteturas possam executar."],
+ table:["Item","Arquivos / contrato aceitos","Requisito de validação"], rows:[
+  ["Pesos","*.safetensors","Deve existir ao menos um arquivo de pesos; todas as partes citadas pelo índice precisam estar presentes."],
+  ["Pesos","pytorch_model*.bin, *.bin.index.json","São verificadas as partes dos pesos e a integridade dos arquivos referenciados pelo índice."],
+  ["Tokenizer","tokenizer.json, tokenizer.model ou vocab.json","O snapshot deve conter ao menos um arquivo tokenizer reconhecido; o Transformers valida novamente ao carregar."],
+  ["Configuração","config.json","Arquivo obrigatório; sem ele, o snapshot é considerado incompleto."]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","Modalidades ainda não declaradas como compatíveis","Este catálogo descreve somente o runtime atual de geração de texto. Não afirma que geração de imagem, áudio, vídeo ou modelos multimodais arbitrários estejam integrados. Cada capacidade precisa de backend e testes próprios."],
+ footer:["Local AI Agent · Ecossistema local de IA multimodal","O suporte reflete a versão publicada e os resultados da validação local."]
+},
+"it":{
+ nav:["Home","Note di rilascio","Modelli supportati"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","Catalogo dei modelli supportati","Questa pagina descrive le interfacce di inferenza e le regole di compatibilità dei file integrate nel codice attuale. Il caricamento dipende da architettura, pesi, tokenizer, hardware e ambiente di esecuzione.","Ambito del supporto","Il percorso attuale di generazione del testo usa Transformers AutoModelForCausalLM e AutoTokenizer. È un'interfaccia di compatibilità, non una garanzia che ogni modello Hugging Face funzioni su qualsiasi PC. Questa pagina non scarica né installa modelli."],
+ current:["CURRENTLY INTEGRATED","Categorie di inferenza integrate","Le categorie seguenti riflettono il codice attuale e le regole di convalida del download."],
+ cards:[
+  ["Modelli linguistici causali Transformers","Modelli di generazione del testo compatibili con il contratto di caricamento AutoModelForCausalLM e tokenizer. Ogni architettura deve superare i controlli di caricamento e hardware.",["Interfaccia di inferenza integrata","Compatibilità per modello"]],
+  ["Repository Hugging Face","Un Repository ID identifica la fonte. Il download verifica configurazione, frammenti dei pesi e file tokenizer richiesti. I repository con accesso limitato richiedono autorizzazione.",["Repository ID","Accesso al repository richiesto"]],
+  ["Cartelle di modelli locali","È possibile selezionare una cartella snapshot locale. Deve contenere configurazione, pesi e tokenizer validi e superare i controlli di integrità.",["Snapshot locale","Cache completa"]],
+  ["Impostazioni di quantizzazione","Sono attualmente accettate le modalità 4-bit e non quantizzata. 4-bit richiede anche bitsandbytes, PyTorch, CUDA e GPU compatibili.",["4-bit","Non quantizzato"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","Formati dei file del modello","Il downloader accetta i seguenti tipi di file. L'accettazione di un file non garantisce l'esecuzione di tutte le architetture."],
+ table:["Elemento","File / contratto accettati","Requisito di convalida"], rows:[
+  ["Pesi","*.safetensors","Deve esistere almeno un file dei pesi; ogni frammento referenziato da un indice deve essere presente."],
+  ["Pesi","pytorch_model*.bin, *.bin.index.json","Vengono verificati i file dei pesi e la completezza dei frammenti indicizzati."],
+  ["Tokenizer","tokenizer.json, tokenizer.model o vocab.json","Lo snapshot deve contenere almeno un file tokenizer riconosciuto; Transformers lo verifica di nuovo al caricamento."],
+  ["Configurazione","config.json","File obbligatorio; in sua assenza lo snapshot è considerato incompleto."]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","Modalità non ancora dichiarate supportate","Questo catalogo descrive solo il runtime attuale di generazione del testo. Non dichiara integrate la generazione di immagini, audio, video o modelli multimodali arbitrari. Ogni capacità richiede un backend e test dedicati."],
+ footer:["Local AI Agent · Ecosistema IA multimodale locale","Lo stato del supporto dipende dalla versione pubblicata e dai risultati della convalida locale."]
+},
+"ru":{
+ nav:["Главная","Примечания к выпуску","Поддерживаемые модели"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","Каталог поддерживаемых моделей","На этой странице описаны интегрированные в текущий исходный код интерфейсы вывода и правила совместимости файлов моделей. Загрузка зависит от архитектуры, весов, tokenizer, оборудования и среды выполнения.","Область поддержки","Текущий путь генерации текста использует Transformers AutoModelForCausalLM и AutoTokenizer. Это интерфейс совместимости, а не гарантия работы любой модели Hugging Face на каждом ПК. Страница не загружает и не устанавливает модели автоматически."],
+ current:["CURRENTLY INTEGRATED","Интегрированные категории вывода","Категории ниже соответствуют текущему исходному коду и правилам проверки загрузки."],
+ cards:[
+  ["Авторегрессионные языковые модели Transformers","Модели генерации текста, совместимые с контрактом загрузки AutoModelForCausalLM и tokenizer. Каждая архитектура должна пройти проверку загрузки и совместимости оборудования.",["Интерфейс вывода интегрирован","Проверка совместимости каждой модели"]],
+  ["Репозитории Hugging Face","Источник можно задать через Repository ID. При загрузке проверяются конфигурация, фрагменты весов и обязательные файлы tokenizer. Для закрытых репозиториев нужен доступ.",["Repository ID","Требуется доступ к репозиторию"]],
+  ["Локальные папки моделей","Можно выбрать локальную папку snapshot. Она должна содержать корректные конфигурацию, веса и tokenizer и пройти проверку целостности.",["Локальный Snapshot","Полный кэш"]],
+  ["Параметры квантования","Сейчас принимаются режимы 4-bit и без квантования. Для 4-bit также нужны совместимые bitsandbytes, PyTorch, CUDA и GPU.",["4-bit","Без квантования"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","Форматы файлов модели","Загрузчик принимает указанные ниже типы файлов. Приём файла не гарантирует запуск любой архитектуры модели."],
+ table:["Элемент","Допустимые файлы / контракт","Требование проверки"], rows:[
+  ["Веса","*.safetensors","Должен существовать хотя бы один файл весов; все части, указанные в индексе, должны присутствовать."],
+  ["Веса","pytorch_model*.bin, *.bin.index.json","Проверяются файлы весов и полнота частей, указанных в индексе."],
+  ["Tokenizer","tokenizer.json, tokenizer.model или vocab.json","Snapshot должен содержать хотя бы один распознаваемый файл tokenizer; Transformers повторно проверит его при загрузке."],
+  ["Конфигурация модели","config.json","Обязательный файл; без него snapshot считается неполным."]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","Модальности, пока не заявленные как поддерживаемые","Каталог описывает только текущую среду генерации текста. Он не заявляет об интеграции генерации изображений, аудио, видео или произвольных мультимодальных моделей. Для каждой функции нужны отдельный backend и тесты."],
+ footer:["Local AI Agent · Локальная мультимодальная экосистема ИИ","Поддержка определяется опубликованной версией и результатами локальной проверки."]
+},
+"ar":{
+ nav:["الرئيسية","ملاحظات الإصدار","النماذج المدعومة"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","كتالوج النماذج المدعومة","توضح هذه الصفحة واجهات الاستدلال وقواعد توافق ملفات النماذج المدمجة في المصدر الحالي. يعتمد التحميل على البنية والأوزان وtokenizer والعتاد وبيئة التشغيل.","نطاق الدعم","يستخدم مسار توليد النص الحالي Transformers AutoModelForCausalLM وAutoTokenizer. هذه واجهة توافق وليست ضمانًا لتشغيل كل نموذج Hugging Face على كل جهاز. لا تقوم الصفحة بتنزيل النماذج أو تثبيتها."],
+ current:["CURRENTLY INTEGRATED","فئات الاستدلال المدمجة","تعكس الفئات التالية المصدر الحالي وقواعد التحقق من التنزيل."],
+ cards:[
+  ["نماذج اللغة السببية من Transformers","نماذج توليد نص متوافقة مع عقد تحميل AutoModelForCausalLM وtokenizer. يجب أن تجتاز كل بنية اختبارات التحميل وتوافق العتاد.",["واجهة استدلال مدمجة","التحقق من توافق كل نموذج"]],
+  ["مستودعات Hugging Face","يمكن تحديد المصدر باستخدام Repository ID. يتحقق التنزيل من الإعدادات وأجزاء الأوزان وملفات tokenizer المطلوبة. تتطلب المستودعات المقيدة صلاحية وصول.",["Repository ID","يلزم الوصول إلى المستودع"]],
+  ["مجلدات النماذج المحلية","يمكن اختيار مجلد snapshot محلي. يجب أن يحتوي على إعدادات وأوزان وtokenizer صالحة وأن يجتاز فحوصات السلامة.",["Snapshot محلي","ذاكرة مخبأة مكتملة"]],
+  ["إعدادات التكميم","تُقبل حاليًا أوضاع 4-bit وبدون تكميم. يتطلب 4-bit أيضًا إصدارات متوافقة من bitsandbytes وPyTorch وCUDA ووحدة GPU.",["4-bit","بدون تكميم"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","تنسيقات ملفات النموذج","يقبل برنامج التنزيل أنواع الملفات التالية. قبول الملف لا يضمن إمكانية تشغيل كل بنية نموذج."],
+ table:["العنصر","الملفات / العقد المقبولة","متطلبات التحقق"], rows:[
+  ["الأوزان","*.safetensors","يجب وجود ملف أوزان واحد على الأقل، كما يجب وجود كل الأجزاء المشار إليها في الفهرس."],
+  ["الأوزان","pytorch_model*.bin, *.bin.index.json","يتم التحقق من ملفات الأوزان واكتمال الأجزاء المشار إليها في الفهرس."],
+  ["Tokenizer","tokenizer.json أو tokenizer.model أو vocab.json","يجب أن يحتوي snapshot على ملف tokenizer معروف واحد على الأقل؛ ويعيد Transformers التحقق عند التحميل."],
+  ["إعداد النموذج","config.json","ملف إلزامي؛ وبدونه يُعد snapshot غير مكتمل."]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","وسائط لم يُعلن دعمها بعد","يصف هذا الكتالوج بيئة توليد النص الحالية فقط. ولا يدّعي دمج توليد الصور أو الصوت أو الفيديو أو النماذج متعددة الوسائط عمومًا. تتطلب كل قدرة واجهة خلفية واختبارات خاصة بها."],
+ footer:["Local AI Agent · منظومة ذكاء اصطناعي محلية متعددة الوسائط","تعتمد حالة الدعم على الإصدار المنشور ونتائج التحقق المحلي."]
+},
+"th":{
+ nav:["หน้าหลัก","บันทึกการเผยแพร่","โมเดลที่รองรับ"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","แคตตาล็อกโมเดลที่รองรับ","หน้านี้อธิบายอินเทอร์เฟซการอนุมานและกฎความเข้ากันได้ของไฟล์โมเดลที่รวมอยู่ในซอร์สปัจจุบัน การโหลดขึ้นอยู่กับสถาปัตยกรรม น้ำหนัก tokenizer ฮาร์ดแวร์ และสภาพแวดล้อมรันไทม์","ขอบเขตการรองรับ","เส้นทางสร้างข้อความปัจจุบันใช้ Transformers AutoModelForCausalLM และ AutoTokenizer ซึ่งเป็นอินเทอร์เฟซความเข้ากันได้ ไม่ใช่การรับประกันว่าโมเดล Hugging Face ทุกตัวจะทำงานได้บนทุกเครื่อง หน้านี้ไม่ดาวน์โหลดหรือติดตั้งโมเดลอัตโนมัติ"],
+ current:["CURRENTLY INTEGRATED","หมวดหมู่การอนุมานที่รวมแล้ว","หมวดหมู่ต่อไปนี้อ้างอิงจากซอร์สปัจจุบันและกฎตรวจสอบการดาวน์โหลด"],
+ cards:[
+  ["โมเดลภาษาเชิงเหตุของ Transformers","โมเดลสร้างข้อความที่เข้ากันได้กับสัญญาการโหลด AutoModelForCausalLM และ tokenizer แต่ละสถาปัตยกรรมต้องผ่านการตรวจสอบการโหลดและฮาร์ดแวร์",["รวมอินเทอร์เฟซแล้ว","ตรวจสอบความเข้ากันได้รายโมเดล"]],
+  ["คลัง Hugging Face","ใช้ Repository ID ระบุแหล่งที่มา การดาวน์โหลดตรวจสอบการตั้งค่า ส่วนย่อยของน้ำหนัก และไฟล์ tokenizer ที่จำเป็น คลังที่จำกัดสิทธิ์ต้องมีสิทธิ์เข้าถึง",["Repository ID","ต้องมีสิทธิ์เข้าถึงคลัง"]],
+  ["โฟลเดอร์โมเดลในเครื่อง","เลือกโฟลเดอร์ snapshot ในเครื่องได้ ต้องมีการตั้งค่า น้ำหนัก และ tokenizer ที่ถูกต้อง และผ่านการตรวจสอบความสมบูรณ์",["Local Snapshot","แคชที่ครบถ้วน"]],
+  ["การตั้งค่าควอนไทซ์","ปัจจุบันรองรับโหมด 4-bit และไม่ควอนไทซ์ โดย 4-bit ต้องใช้ bitsandbytes, PyTorch, CUDA และ GPU ที่เข้ากันได้",["4-bit","ไม่ควอนไทซ์"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","รูปแบบไฟล์โมเดล","ตัวดาวน์โหลดรับไฟล์ประเภทต่อไปนี้ การรับไฟล์ไม่ได้รับประกันว่าสถาปัตยกรรมโมเดลทุกแบบจะทำงานได้"],
+ table:["รายการ","ไฟล์ / สัญญาที่รับได้","ข้อกำหนดการตรวจสอบ"], rows:[
+  ["น้ำหนัก","*.safetensors","ต้องมีไฟล์น้ำหนักอย่างน้อยหนึ่งไฟล์ และทุก shard ที่ index อ้างถึงต้องมีอยู่"],
+  ["น้ำหนัก","pytorch_model*.bin, *.bin.index.json","ตรวจสอบไฟล์น้ำหนักและความครบถ้วนของ shard ที่ index อ้างถึง"],
+  ["Tokenizer","tokenizer.json, tokenizer.model หรือ vocab.json","snapshot ต้องมีไฟล์ tokenizer ที่รู้จักอย่างน้อยหนึ่งไฟล์ และ Transformers จะตรวจสอบอีกครั้งเมื่อโหลด"],
+  ["การตั้งค่าโมเดล","config.json","เป็นไฟล์ที่จำเป็น หากไม่มีจะถือว่า snapshot ไม่สมบูรณ์"]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","โมดัลลิตีที่ยังไม่ระบุว่ารองรับ","แคตตาล็อกนี้อธิบายเฉพาะรันไทม์สร้างข้อความปัจจุบัน ไม่ได้อ้างว่ารวมการสร้างภาพ เสียง วิดีโอ หรือโมเดลหลายโมดัลทุกชนิดแล้ว แต่ละความสามารถต้องมีแบ็กเอนด์และการทดสอบของตนเอง"],
+ footer:["Local AI Agent · ระบบนิเวศ AI มัลติโมดัลในเครื่อง","สถานะการรองรับอ้างอิงจากรุ่นที่เผยแพร่และผลตรวจสอบในเครื่อง"]
+},
+"vi":{
+ nav:["Trang chủ","Ghi chú phát hành","Mô hình được hỗ trợ"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","Danh mục mô hình được hỗ trợ","Trang này mô tả các giao diện suy luận và quy tắc tương thích tệp mô hình đã tích hợp trong mã nguồn hiện tại. Khả năng tải phụ thuộc vào kiến trúc, trọng số, tokenizer, phần cứng và môi trường chạy.","Phạm vi hỗ trợ","Đường tạo văn bản hiện tại sử dụng Transformers AutoModelForCausalLM và AutoTokenizer. Đây là giao diện tương thích, không phải cam kết mọi mô hình Hugging Face đều chạy trên mọi PC. Trang này không tự động tải xuống hoặc cài đặt mô hình."],
+ current:["CURRENTLY INTEGRATED","Các nhóm suy luận đã tích hợp","Các nhóm dưới đây phản ánh mã nguồn và quy tắc xác thực tải xuống hiện tại."],
+ cards:[
+  ["Mô hình ngôn ngữ nhân quả Transformers","Mô hình tạo văn bản tương thích với hợp đồng tải AutoModelForCausalLM và tokenizer. Mỗi kiến trúc vẫn phải vượt qua kiểm tra tải và tương thích phần cứng.",["Đã tích hợp giao diện suy luận","Kiểm tra tương thích từng mô hình"]],
+  ["Kho Hugging Face","Có thể dùng Repository ID để xác định nguồn. Quá trình tải kiểm tra cấu hình, các phần trọng số và tệp tokenizer cần thiết. Kho giới hạn quyền truy cập cần có quyền hợp lệ.",["Repository ID","Cần quyền truy cập kho"]],
+  ["Thư mục mô hình cục bộ","Có thể chọn thư mục snapshot cục bộ. Thư mục phải chứa cấu hình, trọng số và tokenizer hợp lệ, đồng thời vượt qua kiểm tra toàn vẹn.",["Snapshot cục bộ","Bộ nhớ đệm đầy đủ"]],
+  ["Thiết lập lượng tử hóa","Hiện chấp nhận chế độ 4-bit và không lượng tử hóa. 4-bit cũng cần bitsandbytes, PyTorch, CUDA và GPU tương thích.",["4-bit","Không lượng tử hóa"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","Định dạng tệp mô hình","Trình tải chấp nhận các loại tệp dưới đây. Việc chấp nhận tệp không đảm bảo mọi kiến trúc mô hình đều chạy được."],
+ table:["Mục","Tệp / hợp đồng được chấp nhận","Yêu cầu xác thực"], rows:[
+  ["Trọng số","*.safetensors","Phải có ít nhất một tệp trọng số; mọi shard được index tham chiếu phải tồn tại."],
+  ["Trọng số","pytorch_model*.bin, *.bin.index.json","Kiểm tra tệp trọng số và tính đầy đủ của các shard trong index."],
+  ["Tokenizer","tokenizer.json, tokenizer.model hoặc vocab.json","Snapshot phải có ít nhất một tệp tokenizer được nhận diện; Transformers sẽ xác thực lại khi tải."],
+  ["Cấu hình mô hình","config.json","Tệp bắt buộc; thiếu tệp này thì snapshot được xem là không hoàn chỉnh."]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","Các dạng đa phương thức chưa được công bố hỗ trợ","Danh mục này chỉ mô tả runtime tạo văn bản hiện tại. Không tuyên bố đã tích hợp tạo ảnh, âm thanh, video hoặc mọi mô hình đa phương thức. Mỗi khả năng cần backend và bộ kiểm thử riêng."],
+ footer:["Local AI Agent · Hệ sinh thái AI đa phương thức cục bộ","Trạng thái hỗ trợ dựa trên phiên bản đã phát hành và kết quả xác thực tại máy."]
+},
+"id":{
+ nav:["Beranda","Catatan rilis","Model yang didukung"],
+ hero:["MODEL ECOSYSTEM / COMPATIBILITY","Katalog model yang didukung","Halaman ini menjelaskan antarmuka inferensi dan aturan kompatibilitas artefak model yang terintegrasi dalam kode saat ini. Kemampuan memuat bergantung pada arsitektur, bobot, tokenizer, perangkat keras, dan runtime.","Cakupan dukungan","Jalur pembuatan teks saat ini menggunakan Transformers AutoModelForCausalLM dan AutoTokenizer. Ini adalah antarmuka kompatibilitas, bukan jaminan bahwa semua model Hugging Face berjalan di setiap PC. Halaman ini tidak mengunduh atau memasang model secara otomatis."],
+ current:["CURRENTLY INTEGRATED","Kategori inferensi terintegrasi","Kategori berikut mencerminkan kode sumber dan aturan validasi unduhan saat ini."],
+ cards:[
+  ["Model bahasa kausal Transformers","Model pembuatan teks yang kompatibel dengan kontrak pemuatan AutoModelForCausalLM dan tokenizer. Setiap arsitektur tetap harus lulus pemeriksaan pemuatan dan kompatibilitas perangkat keras.",["Antarmuka inferensi terintegrasi","Pemeriksaan kompatibilitas per model"]],
+  ["Repositori Hugging Face","Repository ID dapat menentukan sumber. Unduhan memeriksa konfigurasi model, shard bobot, dan berkas tokenizer wajib. Repositori terbatas memerlukan izin akses.",["Repository ID","Akses repositori diperlukan"]],
+  ["Folder model lokal","Folder snapshot lokal dapat dipilih. Folder harus berisi konfigurasi, bobot, dan tokenizer yang valid serta lulus pemeriksaan integritas.",["Snapshot lokal","Cache lengkap"]],
+  ["Pengaturan kuantisasi","Saat ini mode 4-bit dan tanpa kuantisasi diterima. 4-bit juga memerlukan bitsandbytes, PyTorch, CUDA, dan GPU yang kompatibel.",["4-bit","Tanpa kuantisasi"]]
+ ],
+ artifacts:["ARTIFACT REQUIREMENTS","Format artefak model","Pengunduh menerima jenis berkas berikut. Penerimaan berkas tidak menjamin semua arsitektur model dapat dijalankan."],
+ table:["Item","Berkas / kontrak yang diterima","Persyaratan validasi"], rows:[
+  ["Bobot","*.safetensors","Minimal satu berkas bobot harus ada; semua shard yang dirujuk index harus tersedia."],
+  ["Bobot","pytorch_model*.bin, *.bin.index.json","Berkas bobot dan kelengkapan shard pada index akan diperiksa."],
+  ["Tokenizer","tokenizer.json, tokenizer.model, atau vocab.json","Snapshot harus memiliki minimal satu berkas tokenizer yang dikenali; Transformers akan memeriksanya kembali saat pemuatan."],
+  ["Konfigurasi model","config.json","Berkas wajib; tanpa berkas ini snapshot dianggap tidak lengkap."]
+ ],
+ planned:["NOT CLAIMED AS AVAILABLE","Modalitas yang belum dinyatakan didukung","Katalog ini hanya menjelaskan runtime pembuatan teks saat ini. Katalog ini tidak menyatakan bahwa pembuatan gambar, audio, video, atau model multimodal arbitrer sudah terintegrasi. Setiap kemampuan memerlukan backend dan pengujian tersendiri."],
+ footer:["Local AI Agent · Ekosistem AI multimodal lokal","Status dukungan mengikuti versi rilis dan hasil validasi lokal."]
+}
+  };
+  const data=T[locale]||T.en;
+  document.querySelectorAll(".nav a")[0].textContent=data.nav[0];
+  document.querySelectorAll(".nav a")[1].textContent=data.nav[1];
+  document.querySelectorAll(".nav a")[2].textContent=data.nav[2];
+  const hero=document.querySelector("main > .eyebrow");
+  const h1=document.querySelector("main h1");
+  const lead=document.querySelector("main > .lead");
+  hero.textContent=data.hero[0];h1.textContent=data.hero[1];lead.textContent=data.hero[2];
+  document.querySelector(".notice strong").textContent=data.hero[3];
+  document.getElementById("notice-copy").textContent=data.hero[4];
+  const heads=document.querySelectorAll(".section-head");
+  heads[0].querySelector(".eyebrow").textContent=data.current[0];
+  heads[0].querySelector("h2").textContent=data.current[1];
+  heads[0].querySelector("p").textContent=data.current[2];
+  document.querySelectorAll(".card").forEach((card,i)=>{
+    const item=data.cards[i];if(!item)return;
+    card.querySelector("h3").textContent=item[0];
+    card.querySelector("p").textContent=item[1];
+    card.querySelectorAll(".pill").forEach((pill,j)=>{if(item[2][j])pill.textContent=item[2][j]});
+  });
+  heads[1].querySelector(".eyebrow").textContent=data.artifacts[0];
+  heads[1].querySelector("h2").textContent=data.artifacts[1];
+  heads[1].querySelector("p").textContent=data.artifacts[2];
+  document.querySelectorAll(".table thead th").forEach((cell,i)=>{cell.textContent=data.table[i]});
+  document.querySelectorAll(".table tbody tr").forEach((tr,i)=>{
+    const row=data.rows[i];if(!row)return;
+    tr.querySelectorAll("td").forEach((cell,j)=>{cell.textContent=row[j]});
+  });
+  heads[2].querySelector(".eyebrow").textContent=data.planned[0];
+  heads[2].querySelector("h2").textContent=data.planned[1];
+  heads[2].querySelector("p").textContent=data.planned[2];
+  const foot=document.querySelectorAll(".footer span");
+  foot[0].textContent=data.footer[0];foot[1].textContent=data.footer[1];
+  document.title="Local AI Agent — "+data.hero[1];
+  const homeLinks=document.querySelectorAll(".nav a");
+  homeLinks[0].href="./index.html?lang="+encodeURIComponent(locale);
+  homeLinks[1].href="./index.html?lang="+encodeURIComponent(locale)+"#release-announcements";
 })();
 </script>
 </body>
