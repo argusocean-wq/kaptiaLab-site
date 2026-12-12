@@ -2,7 +2,7 @@ name: Build and validate Kaptia Windows installer
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/localai-desktop-document-edit-ui]
     paths:
       - "app/**"
       - ".github/workflows/build-windows-installer.yml"

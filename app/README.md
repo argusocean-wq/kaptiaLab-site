@@ -1,6 +1,6 @@
-# KaptiaLab Desktop Application
+# Local AI Agent Desktop Application
 
-此目錄包含 KaptiaLab 桌面應用程式與相關開發資產。
+此目錄包含 Local AI Agent 桌面應用程式與相關開發資產。
 
 ## 主要模組
 

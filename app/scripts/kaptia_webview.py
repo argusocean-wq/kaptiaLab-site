@@ -6,6 +6,10 @@ import webview
 
 APP_DIR=Path(__file__).resolve().parent.parent
 if str(APP_DIR) not in sys.path: sys.path.insert(0,str(APP_DIR))
+try:
+    from local_document_session import LocalDocumentSession
+except ImportError:
+    from scripts.local_document_session import LocalDocumentSession
 ROOT=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"Kaptia"
 SETTINGS_PATH=ROOT/"settings.json"
 PYTHON=str(Path(sys.executable).with_name("python.exe") if Path(sys.executable).name.lower()=="pythonw.exe" else Path(sys.executable))
@@ -28,6 +32,7 @@ except ImportError:
     from scripts.kaptia_diagnostics import run_diagnostics
     from scripts.kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
+    from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
     from plugins.memory_import import parse_memory_file, import_memory_file
@@ -48,6 +53,7 @@ class Bridge:
             temp = SETTINGS_PATH.with_suffix(".tmp")
             temp.write_text(json.dumps(legacy_settings, ensure_ascii=False, indent=2), encoding="utf-8")
             temp.replace(SETTINGS_PATH)
+        self.local_document_session=LocalDocumentSession()
         self.store=CalendarStore(default_calendar_path())
         self.memory_store=MemoryStore(default_memory_db_path())
         self.github_plugin=get_default_plugin()
@@ -624,7 +630,7 @@ class Bridge:
             except RuntimeError as exc:
                 return {"ok":False,"error":str(exc)}
         with self.chat_lock:
-            if self.chat_busy:return {"ok":False,"error":"Kaptia 正在回應上一則訊息"}
+            if self.chat_busy:return {"ok":False,"error":"Local AI Agent 正在回應上一則訊息"}
             self.chat_busy=True
             self.model_loading=self.generator is None
         def worker():
@@ -703,6 +709,32 @@ class Bridge:
         threading.Thread(target=worker,daemon=True).start()
         return {"ok":True}
 
+
+    def select_local_document(self):
+        """Open a native file picker and load one bounded UTF-8 text file."""
+        try:
+            if not webview.windows:
+                return {"ok":False,"error":"桌面視窗尚未就緒"}
+            selected=webview.windows[0].create_file_dialog(
+                webview.OPEN_DIALOG,allow_multiple=False,
+                file_types=("Text documents (*.txt;*.md;*.json;*.jsonl;*.yaml;*.yml;*.toml;*.ini;*.py;*.js;*.ts;*.html;*.css;*.xml;*.csv;*.log)",
+                            "All files (*.*)"))
+            if not selected:return {"ok":False,"cancelled":True}
+            path=str(selected[0] if isinstance(selected,(list,tuple)) else selected)
+            return self.local_document_session.select(path)
+        except Exception as exc:
+            return {"ok":False,"error":f"{type(exc).__name__}: {exc}"}
+
+    def save_local_document(self,content,expected_sha256,user_approved=False):
+        """Save only the current picker-selected document after explicit approval."""
+        try:
+            if not isinstance(content,str) or not isinstance(expected_sha256,str):
+                return {"ok":False,"error":"文件內容或摘要格式不正確。"}
+            result=self.local_document_session.save(content,expected_sha256,user_approved)
+            return result
+        except Exception as exc:
+            return {"ok":False,"error":f"{type(exc).__name__}: {exc}"}
+
     def get_update_settings(self):
         settings=_read_settings()
         return {"auto_updates":settings.get("auto_updates",True) is not False}
@@ -778,16 +810,16 @@ def main():
         try:
             ensure_webview2_runtime(APP_DIR/"installer"/"assets"/"MicrosoftEdgeWebview2Setup.exe")
         except Exception as exc:
-            message=f"Kaptia 無法準備 Microsoft Edge WebView2 Runtime。\\n\\n{type(exc).__name__}: {exc}\\n\\n請確認網路連線後重新啟動 Kaptia。"
+            message=f"Local AI Agent 無法準備 Microsoft Edge WebView2 Runtime。\\n\\n{type(exc).__name__}: {exc}\\n\\n請確認網路連線後重新啟動 Local AI Agent。"
             try:
                 import ctypes
-                ctypes.windll.user32.MessageBoxW(0,message,"Kaptia - 必要元件安裝失敗",0x10)
+                ctypes.windll.user32.MessageBoxW(0,message,"Local AI Agent - 必要元件安裝失敗",0x10)
             except Exception:
                 pass
             raise
     api=Bridge()
     ui_path=APP_DIR/"ui"/"web"/"index.html"
-    window=webview.create_window("Kaptia · Personal Assistant",str(ui_path),js_api=api,width=1440,height=900,min_size=(1050,680),background_color="#1b1d1e")
+    window=webview.create_window("Local AI Agent · Personal Assistant",str(ui_path),js_api=api,width=1440,height=900,min_size=(1050,680),background_color="#1b1d1e")
     if os.name == "nt":
         try:
             from kaptia_windows_icon import apply_windows_window_icon

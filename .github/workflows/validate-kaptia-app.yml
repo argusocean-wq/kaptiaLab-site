@@ -1,8 +1,8 @@
-name: Validate KaptiaLab application
+name: Validate Local AI Agent application
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/localai-desktop-document-edit-ui]
     paths:
       - "app/**"
       - ".github/workflows/validate-kaptia-app.yml"
@@ -33,7 +33,7 @@ jobs:
           scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
           if not scripts:
               raise SystemExit("No inline JavaScript found")
-          Path("/tmp/kaptia-inline.js").write_text("\\n".join(scripts), encoding="utf-8")
+          Path("/tmp/kaptia-inline.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/kaptia-inline.js
       - name: Test M1 Core Foundation
