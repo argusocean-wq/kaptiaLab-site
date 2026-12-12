@@ -39,7 +39,7 @@ class ApiRuntimeTests(unittest.TestCase):
             generate([{"role": "user", "content": "今天心情不太好"}])
         payload = json.loads(open_url.call_args.args[0].data.decode("utf-8"))
         self.assertEqual(payload["messages"][0]["role"], "system")
-        self.assertIn("你是 Kaptia", payload["messages"][0]["content"])
+        self.assertIn("你是 Local AI Agent", payload["messages"][0]["content"])
 
     def test_explicit_workflow_system_prompt_is_not_replaced(self):
         from kaptia_api_runtime import _normalise_messages

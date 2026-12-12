@@ -1,4 +1,4 @@
-"""Compatibility entry point; KaptiaLab desktop UI is implemented with PyWebView."""
+"""Compatibility entry point; Local AI Agent desktop UI is implemented with PyWebView."""
 from __future__ import annotations
 import sys
 try:

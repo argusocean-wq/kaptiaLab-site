@@ -171,8 +171,8 @@ def offer_update(manifest):
     root = tk.Tk()
     root.withdraw()
     yes = messagebox.askyesno(
-        "Kaptia update available",
-        f"A new Kaptia build is available.\\n\\nInstalled build: {version}\\nAvailable build: {number}\\n\\nDownload and verify the installer?",
+        "Local AI Agent update available",
+        f"A new Local AI Agent build is available.\\n\\nInstalled build: {version}\\nAvailable build: {number}\\n\\nDownload and verify the installer?",
         parent=root,
     )
     root.destroy()
@@ -198,8 +198,8 @@ def offer_update(manifest):
         root = tk.Tk()
         root.withdraw()
         proceed = messagebox.askokcancel(
-            "Ready to update Kaptia",
-            "The installer passed SHA-256 verification. Save your work and close Kaptia before continuing. The installer will then open.",
+            "Ready to update Local AI Agent",
+            "The installer passed SHA-256 verification. Save your work and close Local AI Agent before continuing. The installer will then open.",
             parent=root,
         )
         root.destroy()
@@ -210,7 +210,7 @@ def offer_update(manifest):
         root = tk.Tk()
         root.withdraw()
         messagebox.showinfo(
-            "Kaptia update ready",
+            "Local AI Agent update ready",
             "The installer passed SHA-256 verification and has been opened. Follow its instructions to update.",
             parent=root,
         )
@@ -223,10 +223,10 @@ def offer_update(manifest):
 def main():
     settings = read_json(ROOT / "settings.json", {})
     if settings.get("auto_updates", True) is False:
-        print("[Kaptia updater] Automatic updates are disabled by the user.")
+        print("[Local AI Agent updater] Automatic updates are disabled by the user.")
         return 0
     if os.name != "nt":
-        print("[Kaptia updater] Desktop notifications currently support Windows only.")
+        print("[Local AI Agent updater] Desktop notifications currently support Windows only.")
         return 0
     try:
         current = read_json(VERSION_PATH, {})
@@ -236,7 +236,7 @@ def main():
         # Avoid redundant GitHub API requests if the checker is started repeatedly.
         last_check = int(state.get("last_check_at", 0) or 0)
         if now - last_check < 5 * 60 * 60:
-            print("[Kaptia updater] Recent successful check is still fresh.")
+            print("[Local AI Agent updater] Recent successful check is still fresh.")
             return 0
         manifest = latest_release_manifest()
         state["last_check_at"] = now
@@ -244,7 +244,7 @@ def main():
         number = manifest["build_number"]
         tag = manifest["tag"]
         if number <= current_number:
-            print(f"[Kaptia updater] Up to date (build {current_number}).")
+            print(f"[Local AI Agent updater] Up to date (build {current_number}).")
             return 0
         if int(state.get("defer_until", 0) or 0) > now:
             return 0
@@ -253,7 +253,7 @@ def main():
         offer_update(manifest)
         return 0
     except Exception as exc:
-        print(f"[Kaptia updater] Check skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"[Local AI Agent updater] Check skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 0
 
 

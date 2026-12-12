@@ -1,7 +1,7 @@
 {
   "name": "kaptia-ask-context",
-  "displayName": "問問 Kaptia",
-  "description": "Directly send selected editor text to the local Kaptia assistant.",
+  "displayName": "問問 Local AI Agent",
+  "description": "Directly send selected editor text to the local Local AI Agent assistant.",
   "version": "0.1.0",
   "publisher": "kaptia-local",
   "engines": {
@@ -18,7 +18,7 @@
     "commands": [
       {
         "command": "kaptia.askAboutSelection",
-        "title": "問問 Kaptia"
+        "title": "問問 Local AI Agent"
       }
     ],
     "menus": {
@@ -31,11 +31,11 @@
       ]
     },
     "configuration": {
-      "title": "問問 Kaptia",
+      "title": "問問 Local AI Agent",
       "properties": {
         "kaptia.defaultAssistant": {
           "type": "string",
-          "default": "Kaptia",
+          "default": "Local AI Agent",
           "description": "預設助手名稱，會附加到詢問指令。"
         },
         "kaptia.defaultQuestion": {

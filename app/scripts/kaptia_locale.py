@@ -1,4 +1,4 @@
-"""Small, dependency-free locale preferences for Kaptia desktop apps."""
+"""Small, dependency-free locale preferences for Local AI Agent desktop apps."""
 from __future__ import annotations
 
 import json
@@ -36,7 +36,7 @@ def get_language() -> str:
 
 def set_language(language: str) -> None:
     if language not in SUPPORTED:
-        raise ValueError(f"Unsupported Kaptia language: {language}")
+        raise ValueError(f"Unsupported Local AI Agent language: {language}")
     path = preference_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     current = {}

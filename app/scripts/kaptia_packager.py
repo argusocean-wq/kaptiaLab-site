@@ -13,7 +13,7 @@ from kaptia_packaging.protocol import JsonRpcStdioServer, PackagingService
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="KaptiaLab UPTP JSON-RPC stdio server")
+    parser = argparse.ArgumentParser(description="Local AI Agent UPTP JSON-RPC stdio server")
     parser.add_argument("--enable-plugin", action="append", default=[],
                         help="Explicitly approve an installed adapter entry-point name")
     parser.add_argument("--workers", type=int, default=2, choices=range(1, 5))

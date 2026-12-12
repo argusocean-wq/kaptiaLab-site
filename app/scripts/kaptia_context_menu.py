@@ -1,4 +1,4 @@
-"""Per-user Windows Explorer context menu for asking Kaptia about selected files/folders."""
+"""Per-user Windows Explorer context menu for asking Local AI Agent about selected files/folders."""
 from __future__ import annotations
 
 import argparse
@@ -14,14 +14,14 @@ from pathlib import Path
 APP_ROOT = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Kaptia"
 CONFIG_PATH = APP_ROOT / "context_menu.json"
 REG_ROOT = r"Software\Classes"
-MENU_KEY = "問問 Kaptia"
+MENU_KEY = "問問 Local AI Agent"
 TEXT_EXTENSIONS = {".txt", ".md", ".py", ".js", ".ts", ".json", ".yaml", ".yml", ".toml", ".ini", ".csv", ".html", ".css", ".xml", ".log", ".bat", ".ps1", ".lua", ".c", ".h", ".cpp", ".cs", ".java", ".rs", ".go"}
 MAX_FILE_BYTES = 48_000
 MAX_TOTAL_CHARS = 12_000
 HOST = "http://127.0.0.1:43871"
 
 def load_config():
-    config = {"menu_label": "問問 Kaptia", "default_assistant": "Kaptia"}
+    config = {"menu_label": "問問 Local AI Agent", "default_assistant": "Local AI Agent"}
     try:
         stored = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
         if isinstance(stored, dict):
@@ -107,7 +107,7 @@ def read_selected_paths(paths):
         if total >= MAX_TOTAL_CHARS:
             break
     if not pieces:
-        raise ValueError("選取項目中沒有可讀取的支援文字檔。為保護隱私，Kaptia 不會讀取二進位檔或超大檔案。")
+        raise ValueError("選取項目中沒有可讀取的支援文字檔。為保護隱私，Local AI Agent 不會讀取二進位檔或超大檔案。")
     return "".join(pieces)
 
 def ask_kaptia(question, selection, file_name):
@@ -116,7 +116,7 @@ def ask_kaptia(question, selection, file_name):
     with urllib.request.urlopen(request, timeout=180) as response:
         result = json.loads(response.read().decode("utf-8"))
     if not result.get("answer"):
-        raise RuntimeError(result.get("message", "Kaptia 沒有產生回答。"))
+        raise RuntimeError(result.get("message", "Local AI Agent 沒有產生回答。"))
     return result
 
 def run_for_paths(paths):
@@ -133,7 +133,7 @@ def run_for_paths(paths):
             urllib.request.urlopen(HOST + "/health", timeout=1).read()
         except Exception:
             if not (python.is_file() and app.is_file() and checkpoint.is_file()):
-                raise RuntimeError("找不到已安裝的 Kaptia 執行環境或模型 checkpoint。請先完成安裝與起步訓練。")
+                raise RuntimeError("找不到已安裝的 Local AI Agent 執行環境或模型 checkpoint。請先完成安裝與起步訓練。")
             subprocess.Popen([str(python), str(app)], cwd=str(root / "app"),
                 env={**os.environ, "KAPTIA_SCRATCH_CHECKPOINT": str(checkpoint)},
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -146,7 +146,7 @@ def run_for_paths(paths):
                 except Exception:
                     time.sleep(.4)
             else:
-                raise RuntimeError("Kaptia 本機模型服務未能啟動。")
+                raise RuntimeError("Local AI Agent 本機模型服務未能啟動。")
         result = ask_kaptia(
             f"請以「{config['default_assistant']}」的角色，用繁體中文分析以下選取檔案／資料夾中的文字內容，指出用途、重點與可能問題。",
             selection, Path(paths[0]).name)
@@ -157,7 +157,7 @@ def run_for_paths(paths):
     except Exception as exc:
         root_ui = tk.Tk()
         root_ui.withdraw()
-        messagebox.showerror("問問 Kaptia 失敗", str(exc))
+        messagebox.showerror("問問 Local AI Agent 失敗", str(exc))
         root_ui.destroy()
 
 def main():

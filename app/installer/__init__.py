@@ -1,1 +1,1 @@
-"""KaptiaLab Windows installer package."""
+"""Local AI Agent Windows installer package."""

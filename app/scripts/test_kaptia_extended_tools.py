@@ -1,4 +1,4 @@
-"""Regression tests for Kaptia's optional extended tools; no network/model required."""
+"""Regression tests for Local AI Agent's optional extended tools; no network/model required."""
 import json
 import tempfile
 import unittest

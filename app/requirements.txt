@@ -1,4 +1,4 @@
-# Runtime dependencies for the Kaptia desktop assistant (no training stack).
+# Runtime dependencies for the Local AI Agent desktop assistant (no training stack).
 torch>=2.4.0
 transformers>=4.51.0
 accelerate>=1.2.0

@@ -128,7 +128,7 @@ def build_plan_prompt(user_request: str) -> str:
         ],
     }
     return (
-        "你是 Kaptia 的任務規劃器。只輸出 JSON，不要 Markdown。"
+        "你是 Local AI Agent 的任務規劃器。只輸出 JSON，不要 Markdown。"
         "規劃 1 到 6 個可驗證步驟，僅允許 list_files、read_file、search_text、propose_write。"
         "禁止 shell、命令列、執行程式、網路、刪除檔案、安裝軟體或任何未列出的動作。"
         "所有 target 必須是工作區相對路徑。propose_write 只提出完整內容，不代表已寫入；"

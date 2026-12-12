@@ -1,4 +1,4 @@
-"""Unit tests for Kaptia Windows Explorer context-menu configuration and safe text collection."""
+"""Unit tests for Local AI Agent Windows Explorer context-menu configuration and safe text collection."""
 from __future__ import annotations
 import json
 import tempfile
@@ -23,11 +23,11 @@ class ContextMenuTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_default_config(self):
-        self.assertEqual(cm.load_config(), {"menu_label": "問問 Kaptia", "default_assistant": "Kaptia"})
+        self.assertEqual(cm.load_config(), {"menu_label": "問問 Local AI Agent", "default_assistant": "Local AI Agent"})
 
     def test_user_can_customize_label_and_assistant(self):
-        saved = cm.save_config("詢問 Kaptia", "程式助理")
-        self.assertEqual(saved["menu_label"], "詢問 Kaptia")
+        saved = cm.save_config("詢問 Local AI Agent", "程式助理")
+        self.assertEqual(saved["menu_label"], "詢問 Local AI Agent")
         self.assertEqual(saved["default_assistant"], "程式助理")
         self.assertEqual(json.loads(self.config.read_text(encoding="utf-8"))["default_assistant"], "程式助理")
 
@@ -39,11 +39,11 @@ class ContextMenuTests(unittest.TestCase):
 
     def test_only_reads_supported_text_files(self):
         text_file = self.root / "hello.md"
-        text_file.write_text("Kaptia test", encoding="utf-8")
+        text_file.write_text("Local AI Agent test", encoding="utf-8")
         binary = self.root / "image.png"
         binary.write_bytes(b"not text")
         result = cm.read_selected_paths([str(self.root)])
-        self.assertIn("Kaptia test", result)
+        self.assertIn("Local AI Agent test", result)
         self.assertNotIn("not text", result)
 
     def test_rejects_selection_without_supported_text(self):

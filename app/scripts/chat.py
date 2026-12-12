@@ -1,4 +1,4 @@
-"""Kaptia chat entry with bounded prompt history and explicit-cost subagents."""
+"""Local AI Agent chat entry with bounded prompt history and explicit-cost subagents."""
 from __future__ import annotations
 
 import os
@@ -85,13 +85,13 @@ COMMANDS = (
     ("/forget", "清除本機永久對話記憶（需要確認）", "/forget"),
     ("/clear", "清除目前工作階段的對話上下文，不刪除永久記憶", "/clear"),
     ("/status", "查看目前執行設定與記憶狀態", "/status"),
-    ("/exit", "結束 Kaptia（/quit 同義）", "/exit"),
+    ("/exit", "結束 Local AI Agent（/quit 同義）", "/exit"),
 )
 
 
 def _help_text() -> str:
     """Render help from the central command registry."""
-    lines = ["Kaptia — 可用指令", ""]
+    lines = ["Local AI Agent — 可用指令", ""]
     for command, description, usage in COMMANDS:
         lines.append(f"{command:<12} {description}")
         if usage != command:
@@ -114,7 +114,7 @@ def _status_text(mode: str, subagents_enabled: bool, max_input_chars: int,
     except Exception as exc:
         memory_line = f"本機永久記憶：讀取失敗（{type(exc).__name__}: {exc}）"
     return "\n".join([
-        "Kaptia — 系統狀態",
+        "Local AI Agent — 系統狀態",
         f"模型提供者：{provider_label}",
         f"思考模式：{'快速 Fast' if mode == 'fast' else '深度思考 Deep Thinking'}",
         f"專業模式：{SPECIALIST_PROFILES.get(profile, SPECIALIST_PROFILES['general'])}",
@@ -182,13 +182,13 @@ def _load_generator():
     provider = os.environ.get("KAPTIA_PROVIDER", "local").strip().lower()
     if provider in {"api", "openai-compatible", "openai_compatible"}:
         from kaptia_api_runtime import build_api_generator
-        print("[Kaptia] 使用外接 OpenAI-compatible API；金鑰只從環境變數讀取。")
+        print("[Local AI Agent] 使用外接 OpenAI-compatible API；金鑰只從環境變數讀取。")
         return build_api_generator()
     if provider != "local":
         raise ValueError("KAPTIA_PROVIDER 僅支援 local 或 openai-compatible。")
     os.environ.pop("KAPTIA_SCRATCH_CHECKPOINT", None)
     from kaptia_qwen_runtime import load_language_engine, build_generator
-    print("[Kaptia] 正在載入 Qwen 本機語言引擎；首次載入會下載模型權重。")
+    print("[Local AI Agent] 正在載入 Qwen 本機語言引擎；首次載入會下載模型權重。")
     tokenizer, model = load_language_engine()
     return build_generator(tokenizer, model)
 
@@ -279,9 +279,9 @@ def main() -> int:
         mode = "fast"
     profile = "general"
     code_language = None
-    print("[Kaptia] 已就緒。輸入 /help 查看所有可用指令。")
+    print("[Local AI Agent] 已就緒。輸入 /help 查看所有可用指令。")
     print(
-        f"[Kaptia] 輸入上限 {max_input_chars:,} 字元；"
+        f"[Local AI Agent] 輸入上限 {max_input_chars:,} 字元；"
         f"歷史預算 {max_history_chars:,} 字元；"
         f"子代理 {'已啟用' if subagents_enabled else '預設停用（可用 KAPTIA_ENABLE_SUBAGENTS=1 開啟）'}。"
     )
@@ -289,16 +289,16 @@ def main() -> int:
         history: list[dict[str, str]] = load_recent_messages(
             max_messages=MAX_HISTORY_MESSAGES, max_chars=max_history_chars
         )
-        print(f"[Kaptia] 已載入 {len(history)} 則本機歷史訊息。")
+        print(f"[Local AI Agent] 已載入 {len(history)} 則本機歷史訊息。")
     except Exception as exc:
         print(f"[記憶載入失敗] {type(exc).__name__}: {exc}", file=sys.stderr)
-        print("[Kaptia] 為避免覆寫或忽略損壞的記憶，本次停止啟動。", file=sys.stderr)
+        print("[Local AI Agent] 為避免覆寫或忽略損壞的記憶，本次停止啟動。", file=sys.stderr)
         return 1
     while True:
         try:
             user_text = input("\n你：").strip()
         except (EOFError, KeyboardInterrupt):
-            print("\n[Kaptia] 已結束。")
+            print("\n[Local AI Agent] 已結束。")
             break
         command = user_text.strip().lower()
         if command == "/help":
@@ -306,7 +306,7 @@ def main() -> int:
             continue
         if command == "/clear":
             history.clear()
-            print("[Kaptia] 目前工作階段的對話上下文已清除；本機永久記憶未變更。")
+            print("[Local AI Agent] 目前工作階段的對話上下文已清除；本機永久記憶未變更。")
             continue
         if command == "/status":
             print(_status_text(mode, subagents_enabled, max_input_chars, max_history_chars, history, profile, code_language))
@@ -316,60 +316,60 @@ def main() -> int:
             "/exit", "/quit", "/mode", "/memory", "/forget", "/research",
             "/paper", "/code", "/math", "/data", "/general"
         }:
-            print(f"[Kaptia] 未知指令：{command_name}。輸入 /help 查看可用指令。")
+            print(f"[Local AI Agent] 未知指令：{command_name}。輸入 /help 查看可用指令。")
             continue
         if command_name in {"/exit", "/quit"} and command not in {"/exit", "/quit"}:
-            print("[Kaptia] 用法：/exit")
+            print("[Local AI Agent] 用法：/exit")
             continue
         if command in {"/exit", "/quit", "exit", "quit"}:
-            print("[Kaptia] 已結束。")
+            print("[Local AI Agent] 已結束。")
             break
         if command == "/research" or command.startswith("/research "):
             query = _research_query(user_text)
             if not query:
-                print("[Kaptia] 用法：/research 你的研究問題")
+                print("[Local AI Agent] 用法：/research 你的研究問題")
                 continue
         if command_name == "/code":
             parts = command.split()
             if len(parts) > 2 or (len(parts) == 2 and parts[1] not in {"python", "c", "lua", "general"}):
-                print("[Kaptia] 用法：/code [python|c|lua|general]")
+                print("[Local AI Agent] 用法：/code [python|c|lua|general]")
                 continue
             profile = "code"
             code_language = parts[1] if len(parts) == 2 and parts[1] != "general" else None
             language_label = CODE_LANGUAGE_LABELS.get(code_language, "通用／未限定")
-            print(f"[Kaptia] 已切換至軟體工程模式；語言配置：{language_label}。思考模式維持不變。")
+            print(f"[Local AI Agent] 已切換至軟體工程模式；語言配置：{language_label}。思考模式維持不變。")
             continue
         if command_name in {"/paper", "/math", "/data", "/general"}:
             if command != command_name:
-                print(f"[Kaptia] 用法：{command_name}")
+                print(f"[Local AI Agent] 用法：{command_name}")
                 continue
             profile = "general" if command_name == "/general" else command_name[1:]
             code_language = None
-            print(f"[Kaptia] 已切換至專業模式：{SPECIALIST_PROFILES[profile]}。思考模式維持不變。")
+            print(f"[Local AI Agent] 已切換至專業模式：{SPECIALIST_PROFILES[profile]}。思考模式維持不變。")
             continue
         if command == "/mode" or command.startswith("/mode "):
             requested = command.split(maxsplit=1)[1] if " " in command else ""
             if not requested:
                 label = "快速 Fast" if mode == "fast" else "深度思考 Deep Thinking"
-                print(f"[Kaptia] 目前模式：{label}。使用 /mode fast 或 /mode deep 切換。")
+                print(f"[Local AI Agent] 目前模式：{label}。使用 /mode fast 或 /mode deep 切換。")
                 continue
             if requested not in {"fast", "deep"}:
-                print("[Kaptia] 用法：/mode fast 或 /mode deep")
+                print("[Local AI Agent] 用法：/mode fast 或 /mode deep")
                 continue
             try:
                 mode = normalize_mode(requested)
                 label = "快速 Fast" if mode == "fast" else "深度思考 Deep Thinking"
-                print(f"[Kaptia] 已切換至：{label}。")
+                print(f"[Local AI Agent] 已切換至：{label}。")
             except ValueError as exc:
-                print(f"[Kaptia] {exc}")
+                print(f"[Local AI Agent] {exc}")
             continue
         if command_name == "/memory":
             if command != "/memory":
-                print("[Kaptia] 用法：/memory")
+                print("[Local AI Agent] 用法：/memory")
                 continue
             try:
                 status = memory_status()
-                print(f"[Kaptia 本機記憶] {status['exchanges']} 段對話、{status['messages']} 則訊息")
+                print(f"[Local AI Agent 本機記憶] {status['exchanges']} 段對話、{status['messages']} 則訊息")
                 print(f"[儲存位置] {status['path']}")
                 print("[隱私] 記憶儲存在此 Windows 使用者的本機資料夾；此模組不會自行上傳。")
             except Exception as exc:
@@ -377,24 +377,24 @@ def main() -> int:
             continue
         if command_name == "/forget":
             if command != "/forget":
-                print("[Kaptia] 用法：/forget")
+                print("[Local AI Agent] 用法：/forget")
                 continue
-            confirm = input("這會刪除此使用者的 Kaptia 本機對話記憶。輸入 DELETE 確認：").strip()
+            confirm = input("這會刪除此使用者的 Local AI Agent 本機對話記憶。輸入 DELETE 確認：").strip()
             if confirm == "DELETE":
                 try:
                     clear_memory()
                     history.clear()
-                    print("[Kaptia] 本機對話記憶已清除。")
+                    print("[Local AI Agent] 本機對話記憶已清除。")
                 except Exception as exc:
                     print(f"[記憶清除失敗] {type(exc).__name__}: {exc}", file=sys.stderr)
             else:
-                print("[Kaptia] 已取消，沒有清除記憶。")
+                print("[Local AI Agent] 已取消，沒有清除記憶。")
             continue
         if not user_text:
             continue
         if len(user_text) > max_input_chars:
             print(
-                f"[Kaptia] 這次輸入有 {len(user_text):,} 字元，"
+                f"[Local AI Agent] 這次輸入有 {len(user_text):,} 字元，"
                 f"超過目前上限 {max_input_chars:,}。已拒絕此次輸入，未送入模型。"
             )
             continue
@@ -414,18 +414,18 @@ def main() -> int:
                     answer = "請提供研究問題，例如：/research 比較近三年本地 AI 推論框架。"
                     research_meta = {}
                 else:
-                    print("[Kaptia] 已啟動網路研究：會搜尋、擷取來源、交叉審查；達到時間或搜尋預算即停止。")
+                    print("[Local AI Agent] 已啟動網路研究：會搜尋、擷取來源、交叉審查；達到時間或搜尋預算即停止。")
                     answer, research_meta = _run_research(generate, research_query)
-                    print(f"[Kaptia] 研究結束：通過={research_meta['passed']}，來源={research_meta['sources']}，耗時={research_meta['elapsed_seconds']:.1f}s。")
+                    print(f"[Local AI Agent] 研究結束：通過={research_meta['passed']}，來源={research_meta['sources']}，耗時={research_meta['elapsed_seconds']:.1f}s。")
             elif mode == "deep":
                 answer, deep_meta = run_deep_workflow(generate, specialist_text, max_new_tokens=DETAILED_RESPONSE_TOKENS)
-                print(f"[Kaptia] 深度流程完成：需求分析、基礎版本、測試拆分、細化；測試尚待外部執行 {deep_meta['pending']} 項。")
+                print(f"[Local AI Agent] 深度流程完成：需求分析、基礎版本、測試拆分、細化；測試尚待外部執行 {deep_meta['pending']} 項。")
             elif subagents_enabled and len(user_text) >= 120:
                 # The current user turn is already appended; pass only prior turns as context.
                 answer, agent_meta = run_agent_workflow(
                     generate, specialist_text, max_new_tokens=384, history=history[:-1]
                 )
-                print(f"[Kaptia] 已拆分為 {len(agent_meta)} 個子任務。")
+                print(f"[Local AI Agent] 已拆分為 {len(agent_meta)} 個子任務。")
             else:
                 fast_history = list(history)
                 fast_history[-1] = {"role": "user", "content": fast_prompt(specialist_text)}
@@ -436,13 +436,13 @@ def main() -> int:
                 )
             if not isinstance(answer, str) or not answer.strip():
                 answer = "模型未產生有效文字；請檢查模型設定、記憶體與推論日誌。"
-            print("\nKaptia：\n" + answer)
+            print("\nLocal AI Agent：\n" + answer)
             _append_bounded_history(history, "assistant", answer, max_history_chars)
             try:
                 append_exchange(user_text, answer)
             except Exception as exc:
                 print(f"[記憶儲存失敗] {type(exc).__name__}: {exc}", file=sys.stderr)
-                print("[Kaptia] 本次回答已產生，但未確認成功寫入長期記憶。", file=sys.stderr)
+                print("[Local AI Agent] 本次回答已產生，但未確認成功寫入長期記憶。", file=sys.stderr)
         except Exception as exc:
             print(f"[對話失敗] {type(exc).__name__}: {exc}", file=sys.stderr)
     return 0

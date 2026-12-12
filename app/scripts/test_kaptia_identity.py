@@ -5,8 +5,8 @@ from kaptia_identity import KAPTIA_NAME, SYSTEM_PROMPT
 
 class KaptiaIdentityTests(unittest.TestCase):
     def test_product_identity_is_kaptia(self):
-        self.assertEqual(KAPTIA_NAME, "Kaptia")
-        self.assertIn("你是 Kaptia", SYSTEM_PROMPT)
+        self.assertEqual(KAPTIA_NAME, "Local AI Agent")
+        self.assertIn("你是 Local AI Agent", SYSTEM_PROMPT)
 
     def test_policy_prioritizes_evidence_and_uncertainty(self):
         for phrase in ("事實", "推論", "假設", "未知", "測試"):

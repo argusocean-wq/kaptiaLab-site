@@ -1,4 +1,4 @@
-"""Per-installation persistent conversation memory for Kaptia.
+"""Per-installation persistent conversation memory for Local AI Agent.
 
 Memory is stored under the current OS user's home directory, never in the repository
 or sent to a remote service by this module. This v1 retains recent chat turns rather
@@ -50,7 +50,7 @@ def _read_rows() -> list[dict]:
         return []
     if path.stat().st_size > MAX_FILE_BYTES:
         raise ValueError(
-            f"Kaptia 本機記憶超過 {MAX_FILE_BYTES} bytes 上限；"
+            f"Local AI Agent 本機記憶超過 {MAX_FILE_BYTES} bytes 上限；"
             "為避免自動丟棄資料，請先匯出或手動整理。"
         )
     rows = []
@@ -60,9 +60,9 @@ def _read_rows() -> list[dict]:
         try:
             row = json.loads(line)
         except json.JSONDecodeError as exc:
-            raise ValueError(f"Kaptia 本機記憶第 {line_no} 行格式損壞。") from exc
+            raise ValueError(f"Local AI Agent 本機記憶第 {line_no} 行格式損壞。") from exc
         if not _valid_row(row):
-            raise ValueError(f"Kaptia 本機記憶第 {line_no} 行不符合支援的格式。")
+            raise ValueError(f"Local AI Agent 本機記憶第 {line_no} 行不符合支援的格式。")
         rows.append(row)
     return rows
 

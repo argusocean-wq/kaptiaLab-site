@@ -1,1 +1,1 @@
-"""KaptiaLab application scripts package."""
+"""Local AI Agent application scripts package."""

@@ -20,7 +20,7 @@ def resolve_model_id(configured_model_id: str | None, environment_model_id: str 
     if not model_id:
         raise RuntimeError(
             "尚未選擇本機模型。請先到「設定 → 本機模型」輸入模型識別碼並儲存；"
-            "Kaptia 不會在首次啟動或對話時自動下載預設 8B 模型。"
+            "Local AI Agent 不會在首次啟動或對話時自動下載預設 8B 模型。"
         )
     if len(model_id) > 200 or any(ch.isspace() for ch in model_id):
         raise ValueError("模型識別碼格式無效。")

@@ -1,4 +1,4 @@
-"""User-consented Windows desktop application attachment for Kaptia.
+"""User-consented Windows desktop application attachment for Local AI Agent.
 
 Attach discovers visible top-level windows and grants a short-lived, per-window
 UI Automation session only after an explicit user action. It does not inject code,

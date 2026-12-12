@@ -1,4 +1,4 @@
-"""Fast and deep task execution policies for Kaptia chat.
+"""Fast and deep task execution policies for Local AI Agent chat.
 
 Deep mode is deliberately transparent: model self-review is not represented as an
 executed test. Only externally supplied validator results may count as passed/failed.
@@ -49,7 +49,7 @@ def normalize_mode(value: str) -> str:
 
 def fast_prompt(user_request: str) -> str:
     return (
-        "你正在 Kaptia 快速模式。優先以最短可靠路徑完成需求；"
+        "你正在 Local AI Agent 快速模式。優先以最短可靠路徑完成需求；"
         "不得省略必要的事實核對、邏輯檢查或安全限制。"
         "不確定時明確標示，不得猜測或宣稱未執行的測試已通過。"
         "先給可直接使用的結果，再簡短列出限制。\n\n"
@@ -59,7 +59,7 @@ def fast_prompt(user_request: str) -> str:
 
 def deep_analysis_prompt(user_request: str) -> str:
     return (
-        "你正在 Kaptia 深度思考模式。現在只做需求理解，不要開始產出最終成果。"
+        "你正在 Local AI Agent 深度思考模式。現在只做需求理解，不要開始產出最終成果。"
         "請輸出：1. 需求重述 2. 明確目標 3. 範圍內/範圍外 "
         "4. 假設與未知 5. 驗收標準 6. 風險與依賴。"
         "不可把推測當成使用者已確認的要求。\n\n"

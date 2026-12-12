@@ -31,14 +31,14 @@ function requestJson(route, method, payload, timeoutMs = 180000) {
       res.on('end', () => {
         let parsed;
         try { parsed = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-        catch (_) { return reject(new Error('Kaptia 回傳了無法解析的資料。')); }
+        catch (_) { return reject(new Error('Local AI Agent 回傳了無法解析的資料。')); }
         if (res.statusCode < 200 || res.statusCode >= 300) {
           return reject(new Error(parsed.message || parsed.error || ('HTTP ' + res.statusCode)));
         }
         resolve(parsed);
       });
     });
-    req.on('timeout', () => req.destroy(new Error('等待 Kaptia 回覆逾時。')));
+    req.on('timeout', () => req.destroy(new Error('等待 Local AI Agent 回覆逾時。')));
     req.on('error', reject);
     if (body) req.write(body);
     req.end();
@@ -55,7 +55,7 @@ async function ensureServer() {
   const script = path.join(root, 'app', 'scripts', 'kaptia_context_server.py');
   const checkpoint = path.join(root, 'model-data', 'kaptia-scratch-pretrain', 'best_checkpoint.pt');
   if (!fs.existsSync(python) || !fs.existsSync(script) || !fs.existsSync(checkpoint)) {
-    throw new Error('找不到 Kaptia 本機執行環境或 scratch checkpoint。請先完成 Kaptia 安裝與起步訓練。');
+    throw new Error('找不到 Local AI Agent 本機執行環境或 scratch checkpoint。請先完成 Local AI Agent 安裝與起步訓練。');
   }
   if (!serverProcess || serverProcess.exitCode !== null) {
     serverProcess = spawn(python, [script], {
@@ -76,7 +76,7 @@ async function ensureServer() {
       return;
     } catch (err) { lastError = err; }
   }
-  throw new Error('Kaptia 本機模型服務未能啟動。' + (lastError ? ' ' + lastError.message : ''));
+  throw new Error('Local AI Agent 本機模型服務未能啟動。' + (lastError ? ' ' + lastError.message : ''));
 }
 
 function activate(context) {
@@ -88,7 +88,7 @@ function activate(context) {
     }
     const selection = editor.selection;
     if (selection.isEmpty) {
-      vscode.window.showInformationMessage('請先選取想詢問 Kaptia 的程式碼，再按滑鼠右鍵。');
+      vscode.window.showInformationMessage('請先選取想詢問 Local AI Agent 的程式碼，再按滑鼠右鍵。');
       return;
     }
     const document = editor.document;
@@ -98,16 +98,16 @@ function activate(context) {
     const after = document.getText(new vscode.Range(selection.end.line, selection.end.character, end, document.lineAt(end).text.length));
     const code = document.getText(selection);
     const settings = vscode.workspace.getConfiguration('kaptia');
-    const assistant = settings.get('defaultAssistant', 'Kaptia');
+    const assistant = settings.get('defaultAssistant', 'Local AI Agent');
     const question = settings.get('defaultQuestion', '請用繁體中文分析選取內容，說明用途、執行流程、重點與可能問題。');
     if (!String(question).trim()) {
-      vscode.window.showErrorMessage('Kaptia 的預設問題是空白；請到設定中填寫 kaptia.defaultQuestion。');
+      vscode.window.showErrorMessage('Local AI Agent 的預設問題是空白；請到設定中填寫 kaptia.defaultQuestion。');
       return;
     }
 
     await vscode.window.withProgress({
       location: vscode.ProgressLocation.Notification,
-      title: 'Kaptia 正在分析選取的程式碼…',
+      title: 'Local AI Agent 正在分析選取的程式碼…',
       cancellable: false
     }, async () => {
       try {
@@ -120,20 +120,20 @@ function activate(context) {
           fileName: path.basename(document.fileName)
         });
         const panel = vscode.window.createWebviewPanel(
-          'kaptiaAnswer', '問問 Kaptia', vscode.ViewColumn.Beside,
+          'kaptiaAnswer', '問問 Local AI Agent', vscode.ViewColumn.Beside,
           { enableScripts: false, retainContextWhenHidden: false }
         );
         const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         panel.webview.html = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
           <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';">
           <body style="font-family:system-ui;padding:22px;background:#111;color:#eee;line-height:1.65">
-          <h2>問問 Kaptia</h2><p style="color:#aaa">檔案：${esc(path.basename(document.fileName))}</p>
+          <h2>問問 Local AI Agent</h2><p style="color:#aaa">檔案：${esc(path.basename(document.fileName))}</p>
           <pre style="white-space:pre-wrap;background:#202020;padding:12px;border-radius:8px">${esc(code.slice(0,6000))}</pre>
-          <h3>回答</h3><p style="white-space:pre-wrap">${esc(result.answer || 'Kaptia 沒有產生回答。')}</p>
+          <h3>回答</h3><p style="white-space:pre-wrap">${esc(result.answer || 'Local AI Agent 沒有產生回答。')}</p>
           <hr><p style="color:#aaa;font-size:12px">${esc(result.warning || '本機 scratch 模型實驗功能；答案可能錯誤，請自行核對。')}</p>
           </body></html>`;
       } catch (err) {
-        vscode.window.showErrorMessage('問問 Kaptia 失敗：' + err.message);
+        vscode.window.showErrorMessage('問問 Local AI Agent 失敗：' + err.message);
       }
     });
   });

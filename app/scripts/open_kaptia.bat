@@ -10,7 +10,7 @@ if errorlevel 1 (
 )
 
 if not exist ".venv\Scripts\python.exe" (
-  echo [INFO] Creating Kaptia Python environment...
+  echo [INFO] Creating Local AI Agent Python environment...
   py -3.11 -m venv .venv
   if errorlevel 1 (
     py -3.10 -m venv .venv
@@ -27,7 +27,7 @@ if errorlevel 1 exit /b 1
 
 python -c "import torch, transformers, accelerate" >nul 2>nul
 if errorlevel 1 (
-  echo [INFO] Installing Kaptia Qwen runtime dependencies.
+  echo [INFO] Installing Local AI Agent Qwen runtime dependencies.
   python -m pip install --upgrade pip
   if errorlevel 1 goto :failed
   python -m pip install -r requirements.txt
@@ -38,7 +38,7 @@ rem The desktop assistant downloads the configured Qwen model on first use; no t
 
 python scripts\chat.py
 if errorlevel 1 (
-  echo [ERROR] Kaptia stopped with an error. Read the output above.
+  echo [ERROR] Local AI Agent stopped with an error. Read the output above.
   pause
   exit /b 1
 )

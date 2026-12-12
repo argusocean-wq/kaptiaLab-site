@@ -1,4 +1,4 @@
-"""Explicit project-state memory for Kaptia; does not store chat transcripts.
+"""Explicit project-state memory for Local AI Agent; does not store chat transcripts.
 
 Records only structured decisions/tasks supplied by the caller. The file is local,
 append-only JSONL, size-bounded, and never executes embedded instructions.

@@ -45,7 +45,7 @@ def create_pptx(output, title, bullets):
     slide = prs.slides.add_slide(prs.slide_layouts[0])
     slide.shapes.title.text = title
     if len(slide.placeholders) > 1:
-        slide.placeholders[1].text = "由 Kaptia 建立，請檢查內容"
+        slide.placeholders[1].text = "由 Local AI Agent 建立，請檢查內容"
     for offset in range(0, len(bullets), 5):
         slide = prs.slides.add_slide(prs.slide_layouts[1])
         slide.shapes.title.text = "重點 " + str(offset // 5 + 1)
@@ -98,7 +98,7 @@ def split_pdf(path, output_dir):
     return {"output_dir": str(folder), "page_count": len(outputs), "files": outputs}
 
 def main():
-    parser = argparse.ArgumentParser(description="Kaptia 本機 PPTX/PDF 工具")
+    parser = argparse.ArgumentParser(description="Local AI Agent 本機 PPTX/PDF 工具")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("inspect-pptx"); p.add_argument("input")
     p = sub.add_parser("replace-pptx-text"); p.add_argument("input"); p.add_argument("output"); p.add_argument("--old", required=True); p.add_argument("--new", required=True)

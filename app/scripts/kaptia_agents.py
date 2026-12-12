@@ -1,4 +1,4 @@
-"""Bounded task decomposition and role-based subagents for Kaptia."""
+"""Bounded task decomposition and role-based subagents for Local AI Agent."""
 from __future__ import annotations
 
 import re

@@ -1,4 +1,4 @@
-"""Tests for per-user persistent Kaptia conversation memory."""
+"""Tests for per-user persistent Local AI Agent conversation memory."""
 import gzip
 import json
 import os

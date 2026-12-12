@@ -19,7 +19,7 @@ def make_zip_bytes(*, valid_structure=True, traversal=False, symlink=False):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         if valid_structure:
-            archive.writestr(PREFIX + "README.md", "Kaptia test archive")
+            archive.writestr(PREFIX + "README.md", "Local AI Agent test archive")
             archive.writestr(PREFIX + "scripts/chat.py", "def main(): return 0")
         else:
             archive.writestr("wrong-root/README.md", "Not the expected app")

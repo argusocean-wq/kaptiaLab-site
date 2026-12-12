@@ -1,4 +1,4 @@
-"""Apply the KaptiaLab icon to the native Windows PyWebView window."""
+"""Apply the Local AI Agent icon to the native Windows PyWebView window."""
 from __future__ import annotations
 
 import os
@@ -37,7 +37,7 @@ def apply_windows_window_icon(window, icon_path: str | Path) -> bool:
     send_message.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     send_message.restype = ctypes.c_ssize_t
 
-    title = str(getattr(window, "title", "Kaptia · Personal Assistant"))
+    title = str(getattr(window, "title", "Local AI Agent · Personal Assistant"))
     hwnd = find_window(None, title)
     if not hwnd:
         return False

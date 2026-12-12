@@ -1,4 +1,4 @@
-"""Tests for Kaptia's local calendar and opt-in reminder engine."""
+"""Tests for Local AI Agent's local calendar and opt-in reminder engine."""
 from __future__ import annotations
 
 import tempfile

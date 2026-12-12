@@ -1,4 +1,4 @@
-"""Regression tests for Kaptia task modes and honest test accounting."""
+"""Regression tests for Local AI Agent task modes and honest test accounting."""
 from __future__ import annotations
 
 import unittest

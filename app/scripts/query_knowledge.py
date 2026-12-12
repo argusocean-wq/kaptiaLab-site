@@ -1,4 +1,4 @@
-"""Query the local Kaptia knowledge pack using simple lexical ranking."""
+"""Query the local Local AI Agent knowledge pack using simple lexical ranking."""
 import argparse
 import json
 import math
@@ -61,7 +61,7 @@ def search(query, limit=4):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("query", help="要查詢的 Kaptia 專案問題")
+    parser.add_argument("query", help="要查詢的 Local AI Agent 專案問題")
     parser.add_argument("--top-k", type=int, default=4)
     args = parser.parse_args()
     if args.top_k < 1 or args.top_k > 20:

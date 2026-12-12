@@ -19,7 +19,7 @@ class UPTPAdapterTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.source = self.root / "source"
         self.source.mkdir()
-        (self.source / "hello.txt").write_text("Kaptia UPTP test", encoding="utf-8")
+        (self.source / "hello.txt").write_text("Local AI Agent UPTP test", encoding="utf-8")
         self.output = self.root / "bundle.zip"
 
     def tearDown(self):
@@ -33,7 +33,7 @@ class UPTPAdapterTests(unittest.TestCase):
         self.assertEqual(adapter.inspect(self.output)["entries"], 1)
         destination = self.root / "unpacked"
         adapter.unpack(self.output, destination)
-        self.assertEqual((destination / "hello.txt").read_text(encoding="utf-8"), "Kaptia UPTP test")
+        self.assertEqual((destination / "hello.txt").read_text(encoding="utf-8"), "Local AI Agent UPTP test")
 
     def test_zip_path_traversal_rejected(self):
         archive_path = self.root / "bad.zip"
@@ -60,7 +60,7 @@ class UPTPAdapterTests(unittest.TestCase):
         self.assertTrue(adapter.verify(compressed)["valid"])
         restored = self.root / "restored.txt"
         adapter.unpack(compressed, restored)
-        self.assertEqual(restored.read_text(encoding="utf-8"), "Kaptia UPTP test")
+        self.assertEqual(restored.read_text(encoding="utf-8"), "Local AI Agent UPTP test")
 
     def test_duplicate_and_unsafe_input_paths_rejected(self):
         with self.assertRaises(PackagingError):

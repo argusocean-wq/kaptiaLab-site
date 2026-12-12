@@ -1,4 +1,4 @@
-"""Preview-first import of external AI conversations into Kaptia local history.
+"""Preview-first import of external AI conversations into Local AI Agent local history.
 
 Imports are selected by conversation and require explicit local confirmation.
 Imported text remains conversation data, never system instructions.
@@ -167,7 +167,7 @@ def import_memory_file(path: str | Path, *, locally_confirmed: bool = False,
                        expected_sha256: str | None = None,
                        selected_conversation_ids: list[str] | None = None) -> dict:
     if locally_confirmed is not True:
-        raise MemoryImportError("匯入前必須由使用者在 Kaptia Desktop 確認預覽內容。")
+        raise MemoryImportError("匯入前必須由使用者在 Local AI Agent Desktop 確認預覽內容。")
     parsed = parse_memory_file(path)
     if expected_sha256 is not None and parsed["source_sha256"] != expected_sha256:
         raise MemoryImportError("檔案在預覽後已變更；請重新預覽，再確認匯入。")

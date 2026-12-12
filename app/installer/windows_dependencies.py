@@ -1,6 +1,6 @@
-"""Windows runtime prerequisite checks for Kaptia.
+"""Windows runtime prerequisite checks for Local AI Agent.
 
-Kaptia's desktop UI requires the Chromium WebView2 renderer.  PyWebView can
+Local AI Agent's desktop UI requires the Chromium WebView2 renderer.  PyWebView can
 otherwise fall back to legacy MSHTML, which does not support the CSS layout
 features used by the desktop UI.  This module installs WebView2 only when it
 is genuinely missing and verifies Microsoft's Authenticode signature first.
@@ -208,7 +208,7 @@ def download_webview2_bootstrapper(destination: str | Path) -> Path:
 def ensure_webview2_runtime(
     bootstrapper_path: str | Path | None = None,
 ) -> str:
-    """Ensure Evergreen WebView2 is installed before opening a Kaptia window."""
+    """Ensure Evergreen WebView2 is installed before opening a Local AI Agent window."""
     if os.name != "nt":
         return "not-applicable"
     installed = get_webview2_runtime_version()
@@ -313,7 +313,7 @@ def ensure_github_cli(winget_executable: str | Path | None, *, output_callback=N
     """Install GitHub CLI through WinGet when absent; never log in or change credentials.
 
     GitHub CLI is an optional companion utility. Missing WinGet is reported as a
-    skip so this optional dependency can never block the core Kaptia installation.
+    skip so this optional dependency can never block the core Local AI Agent installation.
     """
     existing = probe_github_cli()
     if existing:

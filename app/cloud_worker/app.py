@@ -1,4 +1,4 @@
-"""KaptiaLab remote compute worker with Security Core enforcement.
+"""Local AI Agent remote compute worker with Security Core enforcement.
 
 Run behind a TLS reverse proxy or with the hardened cloud_worker.server launcher.
 Submitted jobs are executed only in the existing restricted Docker container.
@@ -35,7 +35,7 @@ IMAGE_BLENDER = os.environ.get("KAPTIA_CLOUD_BLENDER_IMAGE", "blender:4.5.0")
 LOCK = threading.RLock()
 ACTIVE: dict[str, threading.Thread] = {}
 SECURITY = SecurityManager()
-app = FastAPI(title="KaptiaLab Cloud Worker", version="0.3.0")
+app = FastAPI(title="Local AI Agent Cloud Worker", version="0.3.0")
 
 
 class JobRequest(BaseModel):

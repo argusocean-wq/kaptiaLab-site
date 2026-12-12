@@ -1,4 +1,4 @@
-"""Deterministic orchestration policy owned by Kaptia, not the base language model.
+"""Deterministic orchestration policy owned by Local AI Agent, not the base language model.
 
 The base model generates language. This module selects bounded workflow metadata
 using explicit, testable rules; it does not claim semantic understanding.

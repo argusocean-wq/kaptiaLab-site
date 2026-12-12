@@ -1,4 +1,4 @@
-"""Regression tests for Kaptia's staged generation and strict review gate."""
+"""Regression tests for Local AI Agent's staged generation and strict review gate."""
 import unittest
 
 from kaptia_pipeline import (

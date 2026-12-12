@@ -1,4 +1,4 @@
-"""Regression tests for the native Kaptia Windows icon helper."""
+"""Regression tests for the native Local AI Agent Windows icon helper."""
 from __future__ import annotations
 
 from pathlib import Path

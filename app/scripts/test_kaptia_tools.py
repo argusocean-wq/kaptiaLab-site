@@ -38,10 +38,10 @@ class KaptiaToolsTests(unittest.TestCase):
     def test_markdown_artifact_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(kaptia_artifacts, "OUTPUT_DIR", Path(tmp)):
-                result = kaptia_artifacts.export_artifact("# Kaptia\n\nVerified output", "md", "test-file")
+                result = kaptia_artifacts.export_artifact("# Local AI Agent\n\nVerified output", "md", "test-file")
                 self.assertTrue(result["ok"])
                 self.assertTrue(result["readback_verified"])
-                self.assertEqual(Path(result["path"]).read_text(encoding="utf-8"), "# Kaptia\n\nVerified output")
+                self.assertEqual(Path(result["path"]).read_text(encoding="utf-8"), "# Local AI Agent\n\nVerified output")
 
 
 if __name__ == "__main__":
