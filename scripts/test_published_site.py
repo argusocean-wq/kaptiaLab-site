@@ -54,7 +54,7 @@ def valid_payloads(installer_tag="v9.0.0"):
         f'<link rel="icon" href="./assets/favicon-32.png?v={VERSION}">'
         f'<link rel="icon" href="./assets/favicon.svg?v={VERSION}">'
     )
-    service_worker = 'const CACHE = "kaptia-pages-v21"; const NAVIGATION_TIMEOUT_MS = 8000;'
+    service_worker = 'const CACHE = "kaptia-pages-v22"; const NAVIGATION_TIMEOUT_MS = 8000;'
     manifest = json.dumps({
         "name": "Local AI Agent — Personal AI Assistant",
         "short_name": "LAA",
