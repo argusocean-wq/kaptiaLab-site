@@ -194,7 +194,7 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
             _require_content_type(checksum_type, ("text/plain", "application/octet-stream"), "安裝檔 checksum")
             checksum_text = checksum_bytes.decode("ascii", errors="replace")
             checksum_match = re.fullmatch(
-                r"\\s*([0-9a-fA-F]{64})\\s+\\*?Kaptia-Setup\\.exe\\s*",
+                r"\s*([0-9a-fA-F]{64})\s+\*?Kaptia-Setup\.exe\s*",
                 checksum_text,
             )
             if not checksum_match:
