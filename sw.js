@@ -68,7 +68,7 @@ self.addEventListener("fetch", event => {
   }
 
   // Release metadata must stay fresh, and large installers should never fill the offline cache.
-  if (url.pathname.endsWith("/releases.json") || url.pathname.endsWith("/downloads/Kaptia-Setup.exe")) {
+  if (url.pathname.endsWith("/releases.json") || url.pathname.endsWith("/downloads/Kaptia-Setup.exe") || url.pathname.endsWith("/downloads/Kaptia-Setup.exe.sha256")) {
     event.respondWith(fetch(request, { cache: "no-store" }));
     return;
   }
