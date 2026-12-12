@@ -32,9 +32,10 @@ class DiagnosticsTests(unittest.TestCase):
              mock.patch.object(diagnostics.platform, "system", return_value="Windows"), \
              mock.patch.object(diagnostics.platform, "machine", return_value="AMD64"), \
              mock.patch.object(diagnostics.platform, "python_version", return_value="3.11.9"), \
+             mock.patch.object(diagnostics, "sys_version_supported", return_value=True), \
              mock.patch.object(diagnostics.struct, "calcsize", return_value=8), \
              mock.patch.object(diagnostics.shutil, "disk_usage", return_value=types.SimpleNamespace(free=30 * 1024 ** 3)):
-            report = diagnostics.run_diagnostics(model_id="test/model", cache_dir=".")
+            report = diagnostics.run_diagnostics(model_id="Qwen/Qwen3-8B", cache_dir=".")
         self.assertTrue(report["ok"])
         self.assertEqual(report["failure_count"], 0)
 
@@ -66,7 +67,7 @@ class DiagnosticsTests(unittest.TestCase):
              mock.patch.object(diagnostics.platform, "python_version", return_value="3.11.9"), \
              mock.patch.object(diagnostics.struct, "calcsize", return_value=8), \
              mock.patch.object(diagnostics.shutil, "disk_usage", return_value=types.SimpleNamespace(free=30 * 1024 ** 3)):
-            report = diagnostics.run_diagnostics(model_id="test/model", cache_dir=".")
+            report = diagnostics.run_diagnostics(model_id="Qwen/Qwen3-32B", cache_dir=".")
         self.assertFalse(report["ok"])
         self.assertTrue(any(item["id"] == "vram" and item["status"] == "fail" for item in report["checks"]))
 
@@ -81,9 +82,9 @@ class DiagnosticsTests(unittest.TestCase):
              mock.patch.object(diagnostics.platform, "python_version", return_value="3.11.9"), \
              mock.patch.object(diagnostics.struct, "calcsize", return_value=8), \
              mock.patch.object(diagnostics.shutil, "disk_usage", return_value=types.SimpleNamespace(free=30 * 1024 ** 3)):
-            report = diagnostics.run_diagnostics(model_id="test/model", quantization="none", cache_dir=".")
+            report = diagnostics.run_diagnostics(model_id="Qwen/Qwen3-14B", quantization="none", cache_dir=".")
         self.assertFalse(report["ok"])
-        self.assertTrue(any(item["id"] == "unquantized_vram" and item["status"] == "fail" for item in report["checks"]))
+        self.assertTrue(any(item["id"] == "vram" and item["status"] == "fail" for item in report["checks"]))
 
 
 if __name__ == "__main__":

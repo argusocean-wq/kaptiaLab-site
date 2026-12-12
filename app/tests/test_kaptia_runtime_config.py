@@ -50,9 +50,12 @@ class RuntimeConfigTests(unittest.TestCase):
     def test_cpu_fp32_requires_explicit_opt_in(self):
         self.assertEqual(validate_runtime_config(False, "none", True), "cpu")
 
+    def test_cuda_accepts_eight_bit_quantization(self):
+        self.assertEqual(validate_runtime_config(True, "8bit", False), "cuda")
+
     def test_unknown_quantization_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "僅支援 4bit 或 none"):
-            validate_runtime_config(True, "8bit", False)
+        with self.assertRaisesRegex(ValueError, "僅支援 4bit、8bit 或 none"):
+            validate_runtime_config(True, "2bit", False)
 
 
 if __name__ == "__main__":
