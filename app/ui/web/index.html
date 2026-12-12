@@ -203,6 +203,23 @@ body{background:var(--bg);}
 .workspace-body,.chat-area,.messages,.composer-wrap{width:100%;min-width:0;}
 .workspace-body,.chat-area,.messages{min-height:0;}
 .composer-wrap{flex-shrink:0;}
+
+/* Contextual tool discovery: advanced tools stay hidden until relevant. */
+.context-tool-hint{width:min(700px,calc(100% - 48px));margin:0 auto 10px;padding:13px 15px;display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:var(--shadow-soft)}
+.context-tool-hint strong{display:block;font:600 11px/1.5 var(--font-ui);margin-bottom:4px}
+.context-tool-hint span{display:block;font:10px/1.65 var(--font-ui);color:var(--muted)}
+.context-tool-open{flex:0 0 auto;border:1px solid var(--line-strong);background:var(--panel2);color:var(--text);border-radius:6px;padding:8px 11px;font:10px var(--font-ui)}
+.context-tool-open:hover{background:var(--side)}
+@media(max-width:640px){.context-tool-hint{width:calc(100% - 30px);align-items:flex-start;flex-direction:column}.context-tool-open{align-self:flex-end}}
+
+/* Local AI Agent thinking indicator: theme-aware and motion-accessible. */
+#composer-state{display:inline-flex;align-items:center;gap:7px}
+#composer-state::before{content:"";display:none;width:17px;height:17px;flex:0 0 17px;background-color:var(--muted);-webkit-mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4V20 M6 12L18 5 M6 12L18 19'/%3E%3C/svg%3E");mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4V20 M6 12L18 5 M6 12L18 19'/%3E%3C/svg%3E");opacity:.72}
+#composer-state.is-thinking::before{display:inline-block;animation:local-ai-agent-thinking 1.8s ease-in-out infinite}
+#composer-state.is-thinking.is-long-thinking::before{animation-duration:4.8s}
+@keyframes local-ai-agent-thinking{0%,100%{opacity:.4;transform:translateY(1px)}50%{opacity:1;transform:translateY(0)}}
+#composer-state.is-complete::before{display:inline-block;opacity:1;transform:translateY(0);transition:opacity 300ms ease-out}
+@media(prefers-reduced-motion:reduce){#composer-state.is-thinking::before{animation:none;opacity:.85;transform:none}#composer-state.is-complete::before{transition:none}}
 </style>
 </head>
 <body>
@@ -212,9 +229,7 @@ body{background:var(--bg);}
  <button class="rail-btn active" title="對話" data-page="chat">◫</button>
  <button class="rail-btn" title="行事曆" data-page="calendar">▦</button>
  <button class="rail-btn" title="記憶" data-page="memory">◇</button>
- <button class="rail-btn" title="GitHub 專案" data-page="github">⌘</button>
- <button class="rail-btn" title="Attach 桌面連線" data-page="attach">▣</button>
- <button class="rail-btn" title="Cloud Compute" data-page="cloud">☁</button>
+ <!-- GitHub、Attach 與 Cloud Compute 由對話情境提示進入，不常駐佔用導覽列。 -->
  <button class="rail-btn" title="設定" data-page="settings">⚙</button>
  <div class="rail-spacer"></div><button class="rail-btn" title="關於 Local AI Agent" data-page="about">i</button>
 </aside>
@@ -223,10 +238,7 @@ body{background:var(--bg);}
  <button class="side-action active" data-page="chat"><span>＋</span> 新對話</button>
  <button class="side-action" data-page="calendar"><span>▦</span> 行事曆</button>
  <button class="side-action" data-page="memory"><span>◇</span> 個人記憶</button>
- <button class="side-action" data-page="github"><span>⌘</span> GitHub 專案</button>
- <button class="side-action" data-page="attach"><span>▣</span> Attach 桌面連線</button>
- <button class="side-action" data-page="cloud"><span>☁</span> Cloud Compute</button>
- <button class="side-action" data-page="workspace"><span>⌘</span> 工作區 Agent</button>
+ <!-- 進階工具由對話意圖觸發，保留對應頁面與橋接 API。 -->
  <button class="side-action" data-page="files"><span>▤</span> 本地文件</button>
  <button class="side-action" data-page="settings"><span>⚙</span> 設定</button>
  <div class="side-label">最近訊息</div><div class="history" id="history"><div class="history-item" style="color:#777f81">本機對話記憶會在此工作區延續</div></div>
@@ -362,11 +374,29 @@ $('attach-install-vision').addEventListener('click',async()=>{if(!window.confirm
 async function scanAttachApps(){const root=$('attach-app-list');root.textContent='掃描中…';const r=await call('attach_scan');if(!r?.ok){$('attach-scan-status').textContent=r?.error||'掃描失敗';root.textContent='無法取得應用程式清單。';return}$('attach-scan-status').textContent='找到 '+r.count+' 個可見視窗。';root.textContent='';r.windows.forEach(app=>{const row=document.createElement('div');row.className='event-row';const label=document.createElement('span');label.textContent=app.process+' · '+app.title+' · PID '+app.pid;const btn=document.createElement('button');btn.textContent='Attach';btn.onclick=async()=>{if(!window.confirm('允許 Local AI Agent 附加並檢視此視窗的介面元素？\n\n'+app.process+'\n'+app.title+'\n\n後續點擊或輸入仍須逐次確認。'))return;btn.disabled=true;const connected=await call('attach_connect',app.window_id,true);if(!connected?.ok){toast(connected?.error||'附加失敗');btn.disabled=false;return}attachSessions.set(connected.session_id,{process:app.process,title:app.title,window_id:app.window_id});renderAttachSessions();const detail=$('attach-control-details');detail.textContent='已附加 '+app.process+'。正在檢查 UI Automation…';const inspected=await call('attach_inspect',connected.session_id);if(inspected?.ok){detail.textContent='可存取 '+inspected.controls.length+' 個介面控制項。AI 可使用這些資訊規劃操作；實際點擊與輸入仍需逐次確認。'}else{detail.textContent='已附加視窗，但無法讀取 UI Automation：'+(inspected?.error||'未知錯誤')+'。此軟體可能需要其他控制介面。'}};row.append(label,btn);root.append(row)});if(!r.windows.length)root.textContent='目前沒有可附加的可見應用程式視窗。'}
 $('attach-scan').addEventListener('click',scanAttachApps);
 function appendMessage(role,content,error){$('welcome')?.remove();const row=document.createElement('div');row.className='message'+(error?' error':'');const avatar=document.createElement('div');avatar.className='avatar'+(role==='user'?' user':'');avatar.textContent=role==='user'?'你':'K';const body=document.createElement('div');body.className='message-content';const label=document.createElement('div');label.className='message-role';label.textContent=role==='user'?'你':'Local AI Agent';const text=document.createElement('div');text.textContent=content;body.append(label,text);row.append(avatar,body);$('messages').append(row);$('messages').scrollTop=$('messages').scrollHeight}
+function suggestContextualTool(userText){
+ const q=String(userText||'').toLocaleLowerCase();
+ const rules=[
+  {page:'github',terms:['github','repository','repo','pull request','branch','commit','git','程式庫','儲存庫','版本庫'],title:'GitHub 專案工具',desc:'你正在處理程式碼或版本控制工作，可以開啟 Repository、分支與 Pull Request 工具。'},
+  {page:'attach',terms:['attach','桌面連線','桌面應用程式','桌面軟體','控制桌面','操作軟體','視窗操作','blender','photoshop','visual studio','vscode'],title:'Attach 桌面連線',desc:'你提到桌面應用程式操作，可以連接指定視窗；每次實際點擊或輸入仍須確認。'},
+  {page:'cloud',terms:['cloud compute','雲端運算','外接伺服器','雲端伺服器','自己的伺服器','遠端算力'],title:'Cloud Compute',desc:'可連接你自行部署的外部運算伺服器；不會替你建立主機或產生雲端費用。'},
+  {page:'workspace',terms:['工作區 agent','workspace agent','智能體','代理人','多步驟任務','自主執行','幫我完成整個專案','端到端完成'],title:'工作區 Agent',desc:'可將任務拆成步驟，在選定工作區中讀取檔案並提出修改；寫入仍須逐次確認。'}
+ ];
+ const hit=rules.find(rule=>rule.terms.some(term=>q.includes(term)));
+ if(!hit)return;
+ document.getElementById('context-tool-hint')?.remove();
+ const card=document.createElement('div');card.id='context-tool-hint';card.className='context-tool-hint';card.setAttribute('role','note');
+ const copy=document.createElement('div');const heading=document.createElement('strong');heading.textContent=hit.title;
+ const detail=document.createElement('span');detail.textContent=hit.desc;copy.append(heading,detail);
+ const action=document.createElement('button');action.className='context-tool-open';action.textContent='開啟功能';action.onclick=()=>switchPage(hit.page);
+ card.append(copy,action);$('messages').append(card);$('messages').scrollTop=$('messages').scrollHeight;
+}
 function setBusy(v){busy=v;$('send').disabled=v;$('state-dot').classList.toggle('ready',!v);$('status-left').textContent=v?'正在回應…':'就緒';$('composer-state').textContent=v?'Local AI Agent 正在處理訊息…':'本機推論 · 對話記憶保存在此電腦'}
 async function call(name,...args){if(!window.pywebview?.api){toast('桌面服務尚未就緒');return null}try{return await window.pywebview.api[name](...args)}catch(e){toast(String(e));return null}}
-async function sendChat(){const input=$('chat-input'),value=input.value.trim();if(!value||busy)return;input.value='';appendMessage('user',value);setBusy(true);const r=await call('chat',value,$('chat-mode').value);if(!r?.ok){appendMessage('assistant',r?.error||'無法送出訊息',true);setBusy(false)}}
+let lastUserPrompt='';
+async function sendChat(){const input=$('chat-input'),value=input.value.trim();if(!value||busy)return;lastUserPrompt=value;input.value='';appendMessage('user',value);setBusy(true);const r=await call('chat',value,$('chat-mode').value);if(!r?.ok){appendMessage('assistant',r?.error||'無法送出訊息',true);setBusy(false)}}
 $('send').onclick=sendChat;$('chat-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
-window.kaptiaChatUpdate=d=>{if(d.status){$('composer-state').textContent=d.status;$('status-left').textContent=d.status}if(d.answer){appendMessage('assistant',d.answer);setBusy(false)}if(d.error){appendMessage('assistant',d.error,true);setBusy(false)}if(d.github_setup_required){switchPage('github');(async()=>{const s=await call('github_plugin_status');if(s?.ok&&!s.installed&&window.confirm('偵測到你需要使用 GitHub，但 GitHub 外掛尚未安裝。現在安裝必要的安全憑證元件嗎？')){const b=$('install-github-plugin');b.disabled=true;const r=await call('github_install_dependencies',true);b.disabled=false;toast(r?.ok?'GitHub 外掛安裝完成':(r?.error||'安裝失敗'));await refreshGitHubPluginStatus()}})()}};
+window.kaptiaChatUpdate=d=>{if(d.status){$('composer-state').textContent=d.status;$('status-left').textContent=d.status}if(d.answer){appendMessage('assistant',d.answer);if(!d.github_setup_required)suggestContextualTool(lastUserPrompt);setBusy(false)}if(d.error){appendMessage('assistant',d.error,true);setBusy(false)}if(d.github_setup_required){switchPage('github');(async()=>{const s=await call('github_plugin_status');if(s?.ok&&!s.installed&&window.confirm('偵測到你需要使用 GitHub，但 GitHub 外掛尚未安裝。現在安裝必要的安全憑證元件嗎？')){const b=$('install-github-plugin');b.disabled=true;const r=await call('github_install_dependencies',true);b.disabled=false;toast(r?.ok?'GitHub 外掛安裝完成':(r?.error||'安裝失敗'));await refreshGitHubPluginStatus()}})()}};
 async function refresh(){const d=await call('get_status');if(!d)return;$('about-build').textContent='核心更新通道';$('local-status').textContent=d.model_status||'未載入';$('model-state').textContent=d.model_status||'首次對話時載入';$('side-model').textContent=d.model||'未選擇模型';$('model-label').textContent=d.model||'Local AI Agent Assistant';$('model-id').value=d.model_id||'';$('quantization').value=d.quantization||'4bit';$('state-dot').classList.toggle('ready',!!d.ready);$('status-left').textContent=d.status||'就緒';$('memory-state').textContent=d.memory||'本機記憶可用';if(d.hardware)$('status-left').title=d.hardware;await loadUpdateSettings();loadHistory()}
 async function loadHistory(){const items=await call('recent_history');if(!items)return;const root=$('history');root.textContent='';if(!items.length){root.textContent='目前沒有已保存的訊息';return}items.slice().reverse().forEach(item=>{const b=document.createElement('button');b.className='history-item';b.textContent=item;b.title=item;b.onclick=()=>{$('chat-input').value=item;$('chat-input').focus();switchPage('chat')};root.append(b)})}
 async function loadEvents(){const d=await call('list_events');if(!d)return;$('events').textContent='';if(!d.events.length){$('events').textContent='目前沒有事件';return}d.events.forEach(e=>{const row=document.createElement('div');row.className='event-row';const label=document.createElement('span');label.textContent=e.date+' '+e.time+' · '+e.title;const del=document.createElement('button');del.textContent='刪除';del.onclick=async()=>{await call('delete_event',e.id);loadEvents()};row.append(label,del);$('events').append(row)})}
