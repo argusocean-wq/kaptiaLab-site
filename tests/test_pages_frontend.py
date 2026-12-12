@@ -118,6 +118,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn('const releasesUrl = "./releases.json"', self.html)
         self.assertIn('const downloadUrl = "./downloads/Kaptia-Setup.exe"', self.html)
         self.assertIn('const url = new URL("./downloads/Kaptia-Setup.exe",location.href)', self.html)
+        self.assertIn('installer.file_name === "Kaptia-Setup.exe"', self.html)
                 self.assertIn('a.download = "Kaptia-Setup.exe"', self.html)
                 self.assertNotIn("LAA-Setup.exe", self.html)
         self.assertIn('downloadReady === true', self.html)
