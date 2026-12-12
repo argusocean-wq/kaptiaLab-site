@@ -73,7 +73,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("pytorch_model*.bin", self.catalog)
         self.assertIn("tokenizer.json", self.catalog)
         self.assertIn("頁面不會自動下載或安裝模型", self.catalog)
-        self.assertIn("not a guarantee that every Hugging Face model runs on every PC", self.catalog)
+        self.assertIn("not a promise that every Hugging Face model runs on every PC", self.catalog)
 
     def test_model_catalog_is_staged_and_smoke_checked(self) -> None:
         self.assertIn('"models.html"', self.pages_workflow)
