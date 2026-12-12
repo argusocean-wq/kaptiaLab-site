@@ -119,7 +119,7 @@ class PublishedSiteTests(unittest.TestCase):
             {"html", "model_catalog", "service_worker", "manifest", "releases",
              "favicon_ico", "favicon_png", "favicon_svg", "installer_checksum", "installer"},
         )
-        self.assertIn("Windows PE file present", result["installer"])
+        self.assertIn("Windows PE, size and SHA-256 verified", result["installer"])
 
     def test_installer_version_mismatch_fails_closed(self):
         payloads = valid_payloads(installer_tag="v8.9.0")
