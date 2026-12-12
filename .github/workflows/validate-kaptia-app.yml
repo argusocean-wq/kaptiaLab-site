@@ -2,7 +2,12 @@ name: Validate Local AI Agent application
 
 on:
   pull_request:
-    branches: [main, feat/localai-desktop-document-edit-ui]
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/validate-kaptia-app.yml"
+  push:
+    branches: [main]
     paths:
       - "app/**"
       - ".github/workflows/validate-kaptia-app.yml"
