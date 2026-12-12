@@ -25,6 +25,8 @@ try:
     from kaptia_diagnostics import run_diagnostics
     from kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
     from model_catalog import QUANTIZATION_OPTIONS, catalog_payload
+    from hf_metadata import catalog_with_metadata
+    from environment_preflight import ensure_nodejs
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -37,6 +39,8 @@ except ImportError:
     from scripts.kaptia_diagnostics import run_diagnostics
     from scripts.kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
     from scripts.model_catalog import QUANTIZATION_OPTIONS, catalog_payload
+    from scripts.hf_metadata import catalog_with_metadata
+    from scripts.environment_preflight import ensure_nodejs
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
@@ -119,6 +123,21 @@ class Bridge:
             build="development"
         return {"build":build,"model_id":model,"model":model.split("/")[-1] if model else "未選擇模型","model_status":model_status,
                 "ready":ready,"status":self.status,"hardware":hardware,"memory":memory,"quantization":quant,"model_catalog":catalog_payload(gpu_vram_gb)}
+
+    def get_model_catalog(self):
+        # Live HF metadata (downloads/author) over HTTPS, cached on disk;
+        # offline falls back to the built-in catalog, labelled as such.
+        gpu_vram_gb=None
+        try:
+            hw=detect_hardware()
+            vram_values=[x.get("vram_mb") for x in hw.gpus if x.get("vram_mb")]
+            if vram_values: gpu_vram_gb=round(max(vram_values)/1024,1)
+        except Exception:
+            pass
+        try:
+            return catalog_with_metadata(gpu_vram_gb,cache_path=ROOT/"hf-metadata-cache.json")
+        except Exception:
+            return catalog_payload(gpu_vram_gb)
 
     def diagnostics(self):
         settings = _read_settings()
@@ -618,7 +637,13 @@ class Bridge:
         temp=SETTINGS_PATH.with_suffix(".tmp")
         temp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
         temp.replace(SETTINGS_PATH)
-        return {"ok":True}
+        # Node.js is the plugin/tool runtime; install it alongside applying
+        # a model.  Failure is reported but never blocks the saved model.
+        try:
+            node=ensure_nodejs()
+        except Exception as exc:
+            node={"ok":False,"status":"failed","reason":str(exc)}
+        return {"ok":True,"node":node}
 
     def _github_task_requested(self,user_text):
         lower=str(user_text).casefold()

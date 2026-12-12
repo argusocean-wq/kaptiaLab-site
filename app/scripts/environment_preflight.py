@@ -190,6 +190,7 @@ def _probe_optional_tools() -> dict[str, bool]:
         roblox = bool(local and list((local / "Roblox" / "Versions").glob(
             "*/RobloxStudioBeta.exe"))) if (local / "Roblox" / "Versions").is_dir() else False
     blender = bool(shutil.which("blender") or os.environ.get("KAPTIA_BLENDER_PATH"))
+    node = bool(shutil.which("node"))
     if not blender and os.name == "nt":
         for env_name in ("ProgramFiles", "ProgramW6432"):
             root = os.environ.get(env_name)
@@ -197,7 +198,7 @@ def _probe_optional_tools() -> dict[str, bool]:
                     "Blender*/blender.exe")):
                 blender = True
                 break
-    return {"roblox_studio": roblox, "blender": blender}
+    return {"roblox_studio": roblox, "blender": blender, "node": node}
 
 
 def run_preflight(
@@ -318,7 +319,8 @@ def run_preflight(
 
     tools = (probes.get("optional_tools") or _probe_optional_tools)()
     for tool_id, label in (("roblox_studio", "Roblox Studio（插件）"),
-                           ("blender", "Blender（插件）")):
+                           ("blender", "Blender（插件）"),
+                           ("node", "Node.js（插件／工具）")):
         present = bool(tools.get(tool_id))
         _check(checks, tool_id, label, "pass" if present else "warn",
                "已偵測到。" if present else "未偵測到；插件選用，不影響安裝。",
@@ -351,3 +353,79 @@ def format_preflight_lines(report: dict[str, Any]) -> list[str]:
     marks = {"pass": "✓", "warn": "!", "fail": "✗"}
     return [f"{marks.get(c['status'], '?')} {c['label']}：{c['detail']}"
             for c in report.get("checks", [])]
+
+
+NODEJS_PACKAGE_ID = "OpenJS.NodeJS.LTS"
+NODEJS_TIMEOUT_SECONDS = 900
+
+
+def probe_nodejs(*, which: Callable | None = None,
+                 runner: Callable | None = None) -> dict[str, str] | None:
+    """Return {"path", "version"} when node runs, else None."""
+    executable = (which or shutil.which)("node")
+    if not executable:
+        return None
+    run = runner or subprocess.run
+    try:
+        result = run([str(executable), "--version"], capture_output=True,
+                     text=True, encoding="utf-8", errors="replace",
+                     timeout=20, check=False, **no_window_kwargs())
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    version = (result.stdout or result.stderr or "").strip().splitlines()
+    return {"path": str(executable),
+            "version": version[0].strip() if version else "Node.js"}
+
+
+def nodejs_install_command(winget_executable: str | Path) -> list[str]:
+    return [str(winget_executable), "install", "--id", NODEJS_PACKAGE_ID,
+            "--exact", "--source", "winget", "--silent",
+            "--accept-package-agreements", "--accept-source-agreements",
+            "--disable-interactivity"]
+
+
+def ensure_nodejs(winget_executable: str | Path | None = None, *,
+                  output_callback=None, which: Callable | None = None,
+                  runner: Callable | None = None,
+                  probe: Callable | None = None) -> dict[str, Any]:
+    """Install Node.js LTS via winget when missing, then re-verify.
+
+    Node.js is the runtime for plugin/tool companions.  Failure is reported
+    in the result (never raised) so applying a model is not blocked; the
+    caller surfaces ``status`` honestly.
+    """
+    probe_fn = probe or (lambda: probe_nodejs(which=which, runner=runner))
+    existing = probe_fn()
+    if existing:
+        return {"ok": True, "status": "already-installed", **existing}
+    winget = winget_executable or (which or shutil.which)("winget")
+    if not winget:
+        return {"ok": False, "status": "skipped",
+                "reason": "找不到 winget；Node.js 未安裝，可手動安裝 Node.js LTS。"}
+    run = runner or subprocess.run
+    try:
+        result = run(nodejs_install_command(winget), capture_output=True,
+                     text=True, encoding="utf-8", errors="replace",
+                     timeout=NODEJS_TIMEOUT_SECONDS, check=False,
+                     **no_window_kwargs())
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "status": "failed",
+                "reason": "Node.js 安裝逾時（15 分鐘）。"}
+    except OSError as exc:
+        return {"ok": False, "status": "failed", "reason": str(exc)}
+    output = "\n".join(part for part in (result.stdout, result.stderr)
+                        if part).strip()
+    if output_callback and output:
+        for line in output.splitlines():
+            output_callback(line.rstrip())
+    if result.returncode not in (0, 3010):
+        return {"ok": False, "status": "failed",
+                "reason": f"winget 安裝 Node.js 失敗（exit code {result.returncode}）。"}
+    installed = probe_fn()
+    if not installed:
+        # winget updates PATH for new processes only; a restart may be needed.
+        return {"ok": False, "status": "installed-pending-restart",
+                "reason": "Node.js 已安裝，重新啟動 Local AI Agent 後生效。"}
+    return {"ok": True, "status": "installed", **installed}
