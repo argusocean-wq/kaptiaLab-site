@@ -118,9 +118,9 @@ def verify_deployed_site(raw_url: str) -> dict[str, str]:
             sw_bytes, sw_type = _fetch(checks["service_worker"], host)
             sw_text = sw_bytes.decode("utf-8", errors="replace")
             _require_content_type(sw_type, ("javascript", "ecmascript", "text/plain"), "Service Worker")
-            if 'const CACHE = "kaptia-pages-v21"' not in sw_text or "NAVIGATION_TIMEOUT_MS" not in sw_text:
+            if 'const CACHE = "kaptia-pages-v22"' not in sw_text or "NAVIGATION_TIMEOUT_MS" not in sw_text:
                 raise RuntimeError("Service Worker 版本或逾時保護標記不符預期")
-            results["service_worker"] = "200 + v21 cache, timeout and offline fallback markers"
+            results["service_worker"] = "200 + v22 cache, timeout and offline fallback markers"
 
             manifest_bytes, manifest_type = _fetch(checks["manifest"], host)
             _require_content_type(manifest_type, ("json", "manifest", "text/plain"), "Web manifest")
