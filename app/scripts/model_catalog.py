@@ -38,7 +38,85 @@ TAG_LABELS = {
     "coding": "程式",
     "multilingual": "多語言",
     "multimodal": "多模態",
+    "chinese": "會中文",
 }
+
+# Developer (organization behind the model family) by Hugging Face author.
+# The uploader shown on cards is the author part of the model id; for
+# community fine-tunes the developer is the fine-tune publisher, while the
+# base-model origin stays in the description/license.
+DEVELOPER_BY_AUTHOR = {
+    "Qwen": "阿里巴巴（Alibaba）",
+    "mistralai": "Mistral AI",
+    "meta-llama": "Meta",
+    "google": "Google",
+    "microsoft": "Microsoft",
+    "deepseek-ai": "DeepSeek（深度求索）",
+    "dphn": "Dolphin（社群）",
+    "cognitivecomputations": "Cognitive Computations（社群）",
+    "NousResearch": "Nous Research（社群）",
+    "huihui-ai": "huihui-ai（社群）",
+}
+
+# Models with documented strong Chinese support (publisher model cards).
+CHINESE_MODEL_IDS = {
+    "Qwen/Qwen3-4B-Instruct-2507", "Qwen/Qwen3-8B", "Qwen/Qwen3-14B",
+    "Qwen/Qwen3-30B-A3B-Instruct-2507", "Qwen/Qwen3-32B",
+    "deepseek-ai/DeepSeek-R1-Distill-Qwen-14B",
+    "google/gemma-3-4b-it",
+    "huihui-ai/Qwen3-14B-abliterated",
+}
+
+MODEL_FILTERS = [
+    {"value": "all", "label": "全部"},
+    {"value": "chinese", "label": "會中文"},
+    {"value": "reasoning", "label": "思考能力強"},
+    {"value": "recommended", "label": "推薦"},
+    {"value": "official", "label": "官方"},
+    {"value": "unofficial", "label": "非官方"},
+]
+
+
+def author_of(model_id: str) -> str:
+    return model_id.split("/", 1)[0] if "/" in model_id else model_id
+
+
+def developer_of(model_id: str) -> str:
+    return DEVELOPER_BY_AUTHOR.get(author_of(model_id), author_of(model_id))
+
+
+def format_downloads(value) -> str:
+    """Format a download count compactly (1.2M / 34K); unknown -> '—'."""
+    if value is None:
+        return "—"
+    try:
+        count = int(value)
+    except (TypeError, ValueError):
+        return "—"
+    if count < 0:
+        return "—"
+    for suffix, threshold in (("B", 1_000_000_000), ("M", 1_000_000), ("K", 1_000)):
+        if count >= threshold:
+            text = f"{count / threshold:.1f}".rstrip("0").rstrip(".")
+            return text + suffix
+    return str(count)
+
+
+def model_matches_filter(item: dict, filter_value: str) -> bool:
+    if filter_value in ("all", "", None):
+        return True
+    if filter_value == "chinese":
+        return bool(item.get("chinese"))
+    if filter_value == "reasoning":
+        return bool(item.get("reasoning"))
+    if filter_value == "recommended":
+        return bool(item.get("recommended"))
+    if filter_value == "official":
+        return "official" in item.get("tags", [])
+    if filter_value == "unofficial":
+        return "unofficial" in item.get("tags", [])
+    return False
+
 
 # Every id below was verified to exist via the Hugging Face API
 # (metadata only; no weights downloaded). "gated" models require the user to
@@ -182,7 +260,17 @@ def catalog_payload(vram_gb: float | None = None) -> dict:
         item["category_label"] = CATEGORIES[entry["category"]]
         item["recommended"] = entry["id"] in recommended
         item["recommendation_labels"] = _recommendation_labels(entry, picks)
-        item["tag_labels"] = [TAG_LABELS[tag] for tag in entry["tags"]]
+        item["author"] = author_of(entry["id"])
+        item["developer"] = developer_of(entry["id"])
+        item["chinese"] = entry["id"] in CHINESE_MODEL_IDS
+        item["reasoning"] = "reasoning" in entry["tags"]
+        if item["chinese"] and "chinese" not in item["tags"]:
+            item["tags"] = [*entry["tags"], "chinese"]
+        item["tag_labels"] = [TAG_LABELS[tag] for tag in item["tags"]]
+        item["downloads"] = None
+        item["downloads_label"] = format_downloads(None)
+        item["likes"] = None
+        item["last_modified"] = None
         item["vram_gb"] = {mode: estimate_vram_gb(entry["params_b"], mode)
                            for mode in QUANTIZATION_OPTIONS}
         models.append(item)
@@ -193,4 +281,7 @@ def catalog_payload(vram_gb: float | None = None) -> dict:
             for mode, option in QUANTIZATION_OPTIONS.items()
         ],
         "gpu_vram_gb": vram_gb,
+        "filters": MODEL_FILTERS,
+        "metadata_source": "builtin",
+        "metadata_fetched_at": None,
     }
