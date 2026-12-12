@@ -10,6 +10,11 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    from no_window import no_window_kwargs
+except ImportError:
+    from scripts.no_window import no_window_kwargs
+
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "knowledge" / "index.jsonl"
 MANIFEST = ROOT / "knowledge" / "manifest.json"
@@ -30,7 +35,7 @@ def repo_revision() -> str:
     try:
         return subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True,
-            stderr=subprocess.DEVNULL
+            stderr=subprocess.DEVNULL, **no_window_kwargs()
         ).strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"

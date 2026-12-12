@@ -10,6 +10,7 @@ HTML_PATH=Path(getattr(sys,"_MEIPASS",REPO_ROOT))/"ui"/"web"/"installer.html"
 from installer.hardware_profile import detect_hardware
 from installer.app_icon import ensure_app_icon
 from scripts.kaptia_locale import get_language, set_language
+from scripts.no_window import no_window_kwargs
 from installer.windows_dependencies import ensure_github_cli, ensure_webview2_runtime, probe_missing_python_distributions
 from scripts.kaptia_runtime_config import clear_legacy_model_default
 try:
@@ -59,6 +60,7 @@ foreach ($folder in $folders) {
     result = subprocess.run(
         [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        **no_window_kwargs(),
     )
     if result.returncode:
         detail = (result.stderr or result.stdout or "").strip()
@@ -85,9 +87,9 @@ def _python_candidates():
   if key in seen:continue
   seen.add(key)
   try:
-   q=subprocess.run(cmd+['--version'],capture_output=True,text=True,timeout=8)
+   q=subprocess.run(cmd+['--version'],capture_output=True,text=True,timeout=8,**no_window_kwargs())
    if q.returncode==0 and re.search(r'Python 3\.(10|11)\.',q.stdout+q.stderr):
-    arch=subprocess.run(cmd+['-c',"import struct;print(struct.calcsize('P')*8)"],capture_output=True,text=True,timeout=8)
+    arch=subprocess.run(cmd+['-c',"import struct;print(struct.calcsize('P')*8)"],capture_output=True,text=True,timeout=8,**no_window_kwargs())
     if arch.returncode==0 and arch.stdout.strip()=='64':valid.append(cmd)
   except Exception:pass
  return valid
@@ -223,7 +225,7 @@ class InstallerAPI:
    if not winget:raise RuntimeError('此電腦未提供 winget。請更新 Microsoft App Installer，或從 python.org 安裝 Python 3.11 x64 後重新開啟 Setup。')
    self._js({'status':'正在安裝 Python 3.11…','phase':'PYTHON','thinking':'正在透過 Windows 套件管理員安裝 Python 3.11…','busy':True,'log':'winget install Python.Python.3.11（使用者範圍、靜默安裝）'})
    cmd=[winget,'install','--id','Python.Python.3.11','--exact','--scope','user','--silent','--accept-package-agreements','--accept-source-agreements','--disable-interactivity']
-   proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+   proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',**no_window_kwargs())
    try:output,_=proc.communicate(timeout=900)
    except subprocess.TimeoutExpired:proc.kill();proc.communicate();raise RuntimeError('Python 安裝逾時（15 分鐘）。請確認網路及 Windows 套件管理員狀態。')
    for line in (output or '').splitlines():self._js({'log':line.rstrip()})
@@ -253,7 +255,7 @@ class InstallerAPI:
   threading.Thread(target=self._install,daemon=True).start();return {"ok":True}
  def _run(self,cmd,cwd,phase,label):
   self._update(label,phase=phase,log="$ "+" ".join(map(str,cmd)))
-  p=subprocess.Popen(cmd,cwd=str(cwd),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",bufsize=1,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+  p=subprocess.Popen(cmd,cwd=str(cwd),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding="utf-8",errors="replace",bufsize=1,**no_window_kwargs())
   for line in p.stdout:self._js({"log":line.rstrip()})
   code=p.wait()
   if code:raise RuntimeError(f"{label} 失敗（exit code {code}）")
@@ -266,7 +268,7 @@ class InstallerAPI:
    if missing:raise RuntimeError("依賴補裝後仍有缺少的模組："+", ".join(missing))
    self._js({"log":"缺少的 Python 依賴已自動補裝並重新檢查。"})
   smoke="import torch, transformers, accelerate, safetensors, bitsandbytes, webview, clr, winotify, pywinauto; print('Local AI Agent runtime imports: PASS')"
-  result=subprocess.run([str(python_executable),"-c",smoke],cwd=str(app),capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=180,check=False,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+  result=subprocess.run([str(python_executable),"-c",smoke],cwd=str(app),capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=180,check=False,**no_window_kwargs())
   if result.returncode:
    detail=(result.stderr or result.stdout or "").strip()[-2500:]
    raise RuntimeError("必要依賴已安裝，但執行時載入檢查失敗；請檢查 Python/.NET/CUDA 相容性："+detail)
@@ -280,7 +282,7 @@ class InstallerAPI:
    candidates=_python_candidates()
    py=candidates[0] if candidates else None
    if py is None:raise RuntimeError('找不到 Python 3.10 / 3.11。請重新開啟 Setup，選擇安裝 Python，或從 python.org 安裝後重試。')
-   arch=subprocess.run(py+['-c',"import struct;print(struct.calcsize('P')*8)"],capture_output=True,text=True,timeout=10)
+   arch=subprocess.run(py+['-c',"import struct;print(struct.calcsize('P')*8)"],capture_output=True,text=True,timeout=10,**no_window_kwargs())
    if arch.returncode!=0 or arch.stdout.strip()!='64':raise RuntimeError('目前 Python 不是 64 位元版本，請安裝 Python 3.11 x64。')
    venv=ROOT/".venv";vp=venv/"Scripts"/"python.exe"
    if not vp.is_file():self._run(py+["-m","venv",str(venv)],app,"ENVIRONMENT","建立獨立 Python 環境")
@@ -325,7 +327,7 @@ class InstallerAPI:
    settings_tmp.replace(settings)
    from datetime import datetime
    (ROOT/"version.json").write_text(json.dumps({"build_number":core_manifest["build_number"],"build_tag":core_manifest["tag"],"source_commit":core_manifest["source_commit"],"installed_at":datetime.now().astimezone().isoformat()},ensure_ascii=False,indent=2),encoding="utf-8")
-   try:subprocess.run([str(vp),str(app/"scripts"/"kaptia_context_menu.py"),"--install-menu"],cwd=app,capture_output=True,text=True,timeout=20)
+   try:subprocess.run([str(vp),str(app/"scripts"/"kaptia_context_menu.py"),"--install-menu"],cwd=app,capture_output=True,text=True,timeout=20,**no_window_kwargs())
    except Exception as e:self._js({"log":"右鍵選單註冊未完成："+str(e)})
    env=os.environ.copy();env.pop("KAPTIA_SCRATCH_CHECKPOINT",None);env.pop("KAPTIA_MODEL_ID",None)
    env.update({"HF_HOME":str(ROOT/"model-cache"),"KAPTIA_LANG":self.language,"KAPTIA_QUANTIZATION":str(settings_data.get("quantization","4bit")),"KAPTIA_PROVIDER":"local"})
@@ -347,16 +349,16 @@ class InstallerAPI:
     if saved.get("auto_updates",True) is not False:
      gui=vp.with_name("pythonw.exe");gui=gui if gui.exists() else vp
      task_cmd=f'"{gui}" "{updater}"'
-     task=subprocess.run(["schtasks.exe","/Create","/SC","HOURLY","/MO","6","/TN","KaptiaLabUpdateCheck","/TR",task_cmd,"/F"],capture_output=True,text=True,timeout=30)
+     task=subprocess.run(["schtasks.exe","/Create","/SC","HOURLY","/MO","6","/TN","KaptiaLabUpdateCheck","/TR",task_cmd,"/F"],capture_output=True,text=True,timeout=30,**no_window_kwargs())
      if task.returncode!=0:self._js({"log":"自動更新排程未建立："+(task.stderr or task.stdout).strip()})
      else:self._js({"log":"已建立每 6 小時自動更新檢查。"})
     else:
-     subprocess.run(["schtasks.exe","/Delete","/TN","KaptiaLabUpdateCheck","/F"],capture_output=True,text=True,timeout=30)
+     subprocess.run(["schtasks.exe","/Delete","/TN","KaptiaLabUpdateCheck","/F"],capture_output=True,text=True,timeout=30,**no_window_kwargs())
      self._js({"log":"使用者已關閉自動更新，不建立背景排程。"})
    except Exception as e:self._js({"log":"自動更新排程設定未完成："+str(e)})
    self._update("安裝完成",detail="Local AI Agent 已安裝。預設不會下載任何模型；請先在「設定 → 本機模型」指定模型，之後首次送出對話時才會載入或下載該模型。",phase="COMPLETE",progress=100,busy=False,done="安裝完成")
    gui=vp.with_name("pythonw.exe");gui=gui if gui.exists() else vp
-   subprocess.Popen([str(gui),str(app/"scripts"/"kaptia_webview.py")],cwd=app,env=env,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+   subprocess.Popen([str(gui),str(app/"scripts"/"kaptia_webview.py")],cwd=app,env=env,**no_window_kwargs())
   except Exception as e:self._update("安裝失敗",detail=f"{type(e).__name__}: {e}",phase="ERROR",busy=False,log=f"{type(e).__name__}: {e}",done="安裝失敗；請檢查錯誤日誌")
   finally:
    with self.lock:self.busy=False

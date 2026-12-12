@@ -15,6 +15,8 @@ import sys
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from scripts.no_window import no_window_kwargs
+
 
 @dataclass(frozen=True)
 class HardwareReport:
@@ -36,7 +38,7 @@ def _run(command: list[str], timeout: int = 8) -> str:
     try:
         result = subprocess.run(command, capture_output=True, text=True,
                                 timeout=timeout, check=False,
-                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                **no_window_kwargs())
         return result.stdout.strip() if result.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""

@@ -19,6 +19,8 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.responses import JSONResponse
 
+from scripts.no_window import no_window_kwargs
+
 try:
     from security.manager import SecurityManager
     from security.policy import client_allowed
@@ -156,7 +158,7 @@ def _execute(job_id: str):
             try:
                 result = subprocess.run(
                     cmd, capture_output=True, text=True, timeout=timeout,
-                    check=False, shell=False,
+                    check=False, shell=False, **no_window_kwargs(),
                 )
                 status = "completed" if result.returncode == 0 else "failed"
                 stdout = result.stdout[-100_000:]
