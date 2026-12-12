@@ -664,7 +664,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     if(confirm.disabled) return;
     const lang = language.value;
     applyLanguage();
-    const url = new URL("./downloads/LAA-Setup.exe",location.href);
+    const url = new URL("./downloads/Kaptia-Setup.exe",location.href);
     url.searchParams.set("lang",lang);
     url.searchParams.set("profile","hardware-auto");
     dialog.close();
@@ -672,7 +672,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     // the current universal executable may ignore them until its launcher supports this contract.
     const a = document.createElement("a");
     a.href = url.href;
-    a.download = "LAA-Setup.exe";
+    a.download = "Kaptia-Setup.exe";
     document.body.appendChild(a);
     a.click();
     a.remove();

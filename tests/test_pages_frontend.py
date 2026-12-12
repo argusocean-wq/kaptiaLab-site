@@ -117,6 +117,9 @@ class PagesFrontendTests(unittest.TestCase):
     def test_releases_and_installer_stay_on_same_origin(self) -> None:
         self.assertIn('const releasesUrl = "./releases.json"', self.html)
         self.assertIn('const downloadUrl = "./downloads/Kaptia-Setup.exe"', self.html)
+        self.assertIn('const url = new URL("./downloads/Kaptia-Setup.exe",location.href)', self.html)
+                self.assertIn('a.download = "Kaptia-Setup.exe"', self.html)
+                self.assertNotIn("LAA-Setup.exe", self.html)
         self.assertIn('downloadReady === true', self.html)
         self.assertNotIn("github.com", self.html.lower())
         self.assertNotIn("raw.githubusercontent.com", self.html.lower())
