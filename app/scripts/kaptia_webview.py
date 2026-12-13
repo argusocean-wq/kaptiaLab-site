@@ -28,6 +28,7 @@ try:
     from hf_metadata import catalog_with_metadata
     from environment_preflight import ensure_nodejs
     from ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
+    from llama_runtime import prepare_builtin_model, build_llama_generator, list_builtin_models, request_cancel, GenerationCancelled
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -43,6 +44,7 @@ except ImportError:
     from scripts.hf_metadata import catalog_with_metadata
     from scripts.environment_preflight import ensure_nodejs
     from scripts.ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
+    from scripts.llama_runtime import prepare_builtin_model, build_llama_generator, list_builtin_models, request_cancel, GenerationCancelled
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
@@ -139,14 +141,33 @@ class Bridge:
                 "ready":ready,"model_prepare":prepare,"backend":self.backend_label,"status":self.status,"hardware":hardware,"memory":memory,"quantization":quant,"model_catalog":catalog_payload(gpu_vram_gb)}
 
     def get_local_models(self):
-        # Chat picker: models already downloaded locally (Ollama /api/tags).
+        # Chat picker: built-in GGUF downloads first, then Ollama models.
         settings=_read_settings()
         model=str(settings.get("model_id") or "").strip()
         quant=settings.get("quantization") or "4bit"
         local=list_local_models()
-        return {"online":local["online"],
-                "options":local_model_options(local["models"],model,quant),
-                "current_model_id":model}
+        options=local_model_options(local["models"],model,quant)
+        for option in options:
+            option["source"]="Ollama"
+            if option.get("downloaded"):
+                option["label"]=option["label"]+"（Ollama）"
+        builtin=[]
+        for filename in list_builtin_models():
+            value="builtin:"+filename
+            builtin.append({"value":value,"label":filename[:-5]+"（內建）",
+                            "ollama_name":"","downloaded":True,"source":"內建",
+                            "current":value==model})
+        merged=builtin+options
+        if model and not any(o.get("current") for o in merged):
+            merged.insert(0,{"value":model,
+                             "label":model.split("/")[-1]+"（尚未下載）",
+                             "ollama_name":"","downloaded":False,
+                             "source":"內建","current":True})
+        return {"online":True,"options":merged,"current_model_id":model}
+
+    def stop_generation(self):
+        request_cancel()
+        return {"ok":True}
 
     def select_local_model(self,value):
         # Immediate switch, persisted; a not-yet-downloaded pick runs the
@@ -678,7 +699,9 @@ class Bridge:
             def say(text):
                 self.model_prepare={"status":"preparing","detail":text}
             try:
-                result=prepare_model(model_id,quantization,say)
+                result=prepare_builtin_model(model_id,quantization,say)
+                if not result.get("ok"):
+                    result=prepare_model(model_id,quantization,say)
                 try:
                     node=ensure_nodejs()
                 except Exception as exc:
@@ -709,12 +732,21 @@ class Bridge:
             pass
 
     def _load_generator_ollama_first(self,settings):
-        """Ollama primary; Transformers CPU/GPU only as fallback."""
-        model_id=resolve_model_id(settings.get("model_id"), None)
+        """Built-in llama.cpp primary; Ollama optional; Transformers last."""
+        model_id=str(settings.get("model_id") or "").strip()
+        if not model_id.startswith("builtin:"):
+            model_id=resolve_model_id(model_id, None)
         quantization=settings.get("quantization","4bit")
         def say(text):
             self.model_prepare={"status":"preparing","detail":text}
             self._js_chat({"thinking":True,"status":text})
+        builtin=prepare_builtin_model(model_id,quantization,say)
+        if builtin.get("ok"):
+            self.backend_label="內建引擎"
+            self.model_prepare={"status":"ready","detail":"模型已就緒","backend":"builtin"}
+            return build_llama_generator(builtin["model_path"])
+        self._log_runtime_error("builtin",builtin.get("reason",""))
+        say("正在以備援方式載入模型…")
         result=prepare_model(model_id,quantization,say)
         if result.get("ok"):
             self.backend_label="Ollama"
@@ -755,7 +787,9 @@ class Bridge:
         if len(text)>12000:return {"ok":False,"error":"輸入超過 12,000 字元上限"}
         if self.generator is None:
             try:
-                resolve_model_id(_read_settings().get("model_id"), None)
+                _mid=str(_read_settings().get("model_id") or "")
+                if not _mid.startswith("builtin:"):
+                    resolve_model_id(_mid, None)
             except RuntimeError as exc:
                 return {"ok":False,"error":str(exc)}
         with self.chat_lock:
@@ -773,7 +807,7 @@ class Bridge:
                     if not isinstance(probe, str) or not probe.strip():
                         raise RuntimeError("模型已載入，但推論冒煙測試未產生有效文字。")
                     self.generator = candidate
-                    self.history=load_recent_messages(max_messages=10,max_chars=12000)
+                    self.history=[m for m in load_recent_messages(max_messages=10,max_chars=12000) if m.get("role") in {"user","assistant"}]
                 from chat import _append_bounded_history,_response_token_budget,_response_temperature
                 from kaptia_modes import normalize_mode,fast_prompt,run_deep_workflow,tool_intent
                 selected=normalize_mode(mode)
@@ -842,6 +876,9 @@ class Bridge:
                 except Exception as exc: self._js_chat({"error":"回答已產生，但本機記憶寫入失敗："+str(exc)})
                 self.status="就緒"
                 self._js_chat({"answer":answer,"thinking":False})
+            except GenerationCancelled:
+                self.status="就緒"
+                self._js_chat({"answer":"已停止生成。","thinking":False,"cancelled":True})
             except Exception as exc:
                 self.status="模型暫時無法回應"
                 self._log_runtime_error("chat",f"{type(exc).__name__}: {exc}")

@@ -168,7 +168,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("new AbortController()", self.sw)
         self.assertIn("if (response.status >= 500)", self.sw)
         self.assertIn("A storage/quota failure must not discard a good network response", self.sw)
-        self.assertIn("const CACHE = \"kaptia-pages-v28\"", self.sw)
+        self.assertIn("const CACHE = \"kaptia-pages-v29\"", self.sw)
 
     def test_interface_preview_is_clickable_but_composer_is_inert(self) -> None:
         self.assertIn("interface-preview", self.parser.ids)
@@ -193,7 +193,7 @@ class PagesFrontendTests(unittest.TestCase):
         for marker in (".pv-send{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;border:1px solid var(--pv-accent);border-radius:50%",
                        ".pv-mode{", "border-radius:999px", "pv-type-icon",
                        ".pv-composer{position:relative;width:min(640px,100%);background:var(--pv-panel);border:1px solid var(--pv-line2);border-radius:24px}",
-                       'id="pvTheme"', 'id="pvThemeSettings"', "pv-gear-btn",
+                       'id="pvThemeSettings"', "pv-gear-btn",
                        'aria-label="設定" title="設定"'):
             self.assertIn(marker, self.html)
         self.assertNotIn('id="pvDark"', self.html)

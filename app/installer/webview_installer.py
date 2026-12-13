@@ -14,6 +14,7 @@ from scripts.no_window import no_window_kwargs
 from installer.windows_dependencies import ensure_github_cli, ensure_vcredist, ensure_webview2_runtime, get_webview2_runtime_version, probe_github_cli, probe_missing_python_distributions
 from scripts.environment_preflight import format_preflight_lines, run_preflight
 from scripts.kaptia_runtime_config import clear_legacy_model_default
+from scripts.llama_runtime import ensure_engine
 try:
  from installer.build_info import BUILD_NUMBER, BUILD_TAG, SOURCE_COMMIT, SOURCE_SHA256
 except ImportError:
@@ -303,7 +304,12 @@ class InstallerAPI:
    if not vp.is_file():self._run(py+["-m","venv",str(venv)],app,"ENVIRONMENT","建立獨立 Python 環境")
    self._update("正在安裝本機執行環境…",phase="DEPENDENCIES",progress=18)
    self._run([str(vp),"-m","pip","install","--upgrade","pip"],app,"DEPENDENCIES","更新 pip")
-   self._js({"log":"模型運行環境（Ollama）將在首次選擇模型時自動安裝。"})
+   self._update("正在下載內建模型引擎…",phase="ENGINE",progress=30)
+   try:
+    engine=ensure_engine(lambda text:self._js({"log":text}))
+    self._js({"log":"內建模型引擎已就緒："+str(engine)})
+   except Exception as engine_error:
+    self._js({"log":"內建模型引擎下載未完成（首次選擇模型時會自動重試）："+str(engine_error)})
    self._run([str(vp),"-m","pip","install","-r",str(app/"requirements.txt")],app,"DEPENDENCIES","安裝 AI 助手執行環境")
    self._ensure_python_dependencies(vp,app)
    self._update("正在檢查 Microsoft Edge WebView2…",phase="WEBVIEW2",progress=50)

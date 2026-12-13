@@ -21,5 +21,8 @@ def test_installer_copy_explains_that_models_are_not_downloaded_by_default():
 
 
 def test_desktop_refuses_to_start_model_load_without_an_explicit_setting():
-    assert 'resolve_model_id(_read_settings().get("model_id"), None)' in DESKTOP
-    assert 'resolve_model_id(settings.get("model_id"), None)' in DESKTOP
+    # Non-builtin models still require an explicit setting; a locally
+    # downloaded built-in GGUF (builtin:<file>) is itself explicit.
+    assert 'resolve_model_id(_mid, None)' in DESKTOP
+    assert 'resolve_model_id(model_id, None)' in DESKTOP
+    assert 'startswith("builtin:")' in DESKTOP
