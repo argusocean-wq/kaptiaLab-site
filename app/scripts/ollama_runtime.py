@@ -244,21 +244,27 @@ def build_ollama_generator(ollama_name: str, *,
     models without native tool support simply answer in text, which the
     agent loop already handles honestly.
     """
-    def generate(messages, max_new_tokens=512, temperature=0.35):
+    def generate(messages, max_new_tokens=512, temperature=0.35,
+                 on_token=None):
         prepared = [{"role": "system", "content": SYSTEM_PROMPT}]
         prepared.extend(
             {"role": str(message.get("role", "user")),
              "content": str(message.get("content", ""))}
-            for message in list(messages)[-12:]
+            for message in list(messages)[-8:]
             if isinstance(message, dict)
             and message.get("role") in {"user", "assistant", "system"})
         payload = {
             "model": ollama_name,
             "messages": prepared,
             "stream": True,
+            # Keep the model resident so follow-up turns do not pay the
+            # reload cost again; fast replies stay short by token budget.
+            "keep_alive": "30m",
             "options": {
                 "num_predict": max(1, min(int(max_new_tokens), 2048)),
+                "num_ctx": 4096,
                 "temperature": max(0.0, min(float(temperature), 1.2)),
+                "repeat_penalty": 1.1,
             },
         }
         parts: list[str] = []
@@ -273,6 +279,11 @@ def build_ollama_generator(ollama_name: str, *,
                 content = (event.get("message") or {}).get("content") or ""
                 if content:
                     parts.append(content)
+                    if on_token is not None:
+                        try:
+                            on_token(content)
+                        except Exception:
+                            pass  # display callback must not break chat
         answer = "".join(parts).strip()
         if not answer:
             raise OllamaUnavailable("模型沒有產生可用文字。")

@@ -160,6 +160,109 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
+CHECK_INTERVAL_SECONDS = 24 * 60 * 60
+
+
+def evaluate_update(current_build, latest_build, latest_tag, state,
+                    now=None):
+    """Decide whether to prompt for an update.  Pure and testable."""
+    now = int(time.time()) if now is None else int(now)
+    state = state if isinstance(state, dict) else {}
+    if not latest_tag or int(latest_build or 0) <= int(current_build or 0):
+        return {"available": False, "should_prompt": False,
+                "tag": latest_tag or "", "build_number": int(latest_build or 0),
+                "reason": "up-to-date"}
+    if state.get("ignored_tag") == latest_tag:
+        return {"available": True, "should_prompt": False, "tag": latest_tag,
+                "build_number": int(latest_build), "reason": "ignored"}
+    if int(state.get("defer_until", 0) or 0) > now:
+        return {"available": True, "should_prompt": False, "tag": latest_tag,
+                "build_number": int(latest_build), "reason": "deferred"}
+    return {"available": True, "should_prompt": True, "tag": latest_tag,
+            "build_number": int(latest_build), "reason": "newer"}
+
+
+def check_for_update(current_build, state=None, *, now=None, force=False,
+                     manifest_fn=None, save=None):
+    """Daily-throttled update check; offline failures stay silent.
+
+    Returns (notice, state).  Within the throttle window the cached
+    latest release from state is evaluated without any network access.
+    """
+    now = int(time.time()) if now is None else int(now)
+    state = dict(state) if isinstance(state, dict) else {}
+    last_check = int(state.get("last_check_at", 0) or 0)
+    if not force and now - last_check < CHECK_INTERVAL_SECONDS \
+            and state.get("latest_tag"):
+        notice = evaluate_update(current_build, state.get("latest_build", 0),
+                                 state.get("latest_tag", ""), state, now)
+        notice["checked"] = False
+        return notice, state
+    try:
+        manifest = (manifest_fn or latest_release_manifest)()
+    except Exception:
+        # Offline or GitHub unreachable: stay silent, retry next launch.
+        return ({"available": False, "should_prompt": False, "tag": "",
+                 "build_number": 0, "reason": "offline", "checked": True},
+                state)
+    state["last_check_at"] = now
+    state["latest_tag"] = str(manifest.get("tag", ""))
+    state["latest_build"] = int(manifest.get("build_number", 0) or 0)
+    if save is not None:
+        save(state)
+    notice = evaluate_update(current_build, state["latest_build"],
+                             state["latest_tag"], state, now)
+    notice["checked"] = True
+    notice["manifest"] = manifest
+    return notice, state
+
+
+def dismiss_update(tag, state=None, *, save=None):
+    """Remember an ignored version; a newer release prompts again."""
+    state = dict(state) if isinstance(state, dict) else {}
+    if tag:
+        state["ignored_tag"] = str(tag)
+    if save is not None:
+        save(state)
+    return state
+
+
+def download_and_launch(manifest, status=None):
+    """Download, SHA-256-verify and launch the installer.  Raises on error."""
+    say = status or (lambda _text: None)
+    number = int(manifest["build_number"])
+    tag = str(manifest["tag"])
+    setup_meta = manifest.get("setup") or {}
+    expected = str(setup_meta.get("sha256", "")).lower()
+    url = str(setup_meta.get("url", ""))
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise RuntimeError("Public release has an invalid Setup SHA-256")
+    if url != f"{RELEASE_ASSET_BASE}/{tag}/Kaptia-Setup.exe":
+        raise RuntimeError("Setup URL is outside the trusted public site repository")
+    update_dir = ROOT / "updates"
+    update_dir.mkdir(parents=True, exist_ok=True)
+    installer = update_dir / f"Kaptia-Setup-{number}.exe"
+    say(f"正在下載新版本 {tag}…")
+    try:
+        download(url, installer, 250 * 1024 * 1024,
+                 int(setup_meta.get("size_bytes", 0) or 0))
+        with installer.open("rb") as executable:
+            if executable.read(2) != b"MZ":
+                raise RuntimeError("Downloaded update is not a valid Windows executable")
+        say("正在驗證更新完整性…")
+        if sha256_file(installer) != expected:
+            raise RuntimeError("SHA-256 mismatch; refusing to launch the installer")
+    except Exception:
+        installer.unlink(missing_ok=True)
+        raise
+    save_state({"last_notified_tag": tag,
+                "last_notified_at": int(time.time()), "defer_until": 0})
+    say("驗證完成，正在開啟安裝程式…")
+    subprocess.Popen([str(installer)], cwd=str(update_dir),
+                     **no_window_kwargs())
+    return installer
+
+
 def offer_update(manifest):
     number = int(manifest["build_number"])
     tag = str(manifest["tag"])
@@ -241,16 +344,20 @@ def main():
         now = int(time.time())
         # Avoid redundant GitHub API requests if the checker is started repeatedly.
         last_check = int(state.get("last_check_at", 0) or 0)
-        if now - last_check < 5 * 60 * 60:
+        if now - last_check < CHECK_INTERVAL_SECONDS:
             print("[Local AI Agent updater] Recent successful check is still fresh.")
             return 0
         manifest = latest_release_manifest()
         state["last_check_at"] = now
+        state["latest_tag"] = manifest["tag"]
+        state["latest_build"] = manifest["build_number"]
         save_state(state)
         number = manifest["build_number"]
         tag = manifest["tag"]
         if number <= current_number:
             print(f"[Local AI Agent updater] Up to date (build {current_number}).")
+            return 0
+        if state.get("ignored_tag") == tag:
             return 0
         if int(state.get("defer_until", 0) or 0) > now:
             return 0
