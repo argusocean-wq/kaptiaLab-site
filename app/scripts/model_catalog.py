@@ -342,3 +342,72 @@ def catalog_payload(vram_gb: float | None = None) -> dict:
         "metadata_source": "builtin",
         "metadata_fetched_at": None,
     }
+
+
+def _ollama_name_variants(model_id: str) -> set[str]:
+    """All Ollama tags that may represent a catalog model locally."""
+    names = {ollama_model_name(model_id, mode) for mode in QUANTIZATION_OPTIONS}
+    names.add(ollama_default_name(model_id))
+    return {name.casefold() for name in names if name}
+
+
+def catalog_entry_for_ollama_name(ollama_name: str) -> dict | None:
+    """Reverse-map a locally installed Ollama tag to its catalog entry."""
+    target = str(ollama_name or "").strip().casefold()
+    if target.endswith(":latest"):
+        target = target[: -len(":latest")]
+    for entry in MODEL_CATALOG:
+        variants = _ollama_name_variants(entry["id"])
+        if target in variants or f"{target}:latest" in variants:
+            return entry
+    return None
+
+
+def local_model_options(installed_names, current_model_id: str = "",
+                        quantization: str = "4bit") -> list[dict]:
+    """Options for the chat local-model picker.
+
+    Lists models already downloaded locally (Ollama /api/tags), using the
+    catalog friendly name when the tag maps to a catalog entry and the raw
+    tag otherwise.  When the currently selected model is not downloaded
+    yet it is prepended with a 「尚未下載」 label so selecting it runs the
+    existing automatic download flow.
+    """
+    current_model_id = str(current_model_id or "").strip()
+    current_variants = _ollama_name_variants(current_model_id)
+    options: list[dict] = []
+    seen_values: set[str] = set()
+    current_listed = False
+    for raw in installed_names or []:
+        name = str(raw or "").strip()
+        if not name:
+            continue
+        entry = catalog_entry_for_ollama_name(name)
+        value = entry["id"] if entry else name
+        if value in seen_values:
+            continue
+        seen_values.add(value)
+        is_current = (
+            value == current_model_id
+            or name.casefold() in current_variants
+            or f"{name.casefold()}:latest" in current_variants
+        )
+        current_listed = current_listed or is_current
+        options.append({
+            "value": value,
+            "label": entry["name"] if entry else name,
+            "ollama_name": name,
+            "downloaded": True,
+            "current": is_current,
+        })
+    if current_model_id and not current_listed:
+        entry = find_model(current_model_id)
+        label = entry["name"] if entry else current_model_id.split("/")[-1]
+        options.insert(0, {
+            "value": current_model_id,
+            "label": f"{label}（尚未下載）",
+            "ollama_name": ollama_model_name(current_model_id, quantization) or "",
+            "downloaded": False,
+            "current": True,
+        })
+    return options

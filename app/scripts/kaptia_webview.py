@@ -24,10 +24,10 @@ try:
     from installer.windows_dependencies import ensure_webview2_runtime
     from kaptia_diagnostics import run_diagnostics
     from kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
-    from model_catalog import QUANTIZATION_OPTIONS, catalog_payload
+    from model_catalog import QUANTIZATION_OPTIONS, catalog_payload, local_model_options
     from hf_metadata import catalog_with_metadata
     from environment_preflight import ensure_nodejs
-    from ollama_runtime import prepare_model, build_ollama_generator, friendly_status
+    from ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -39,10 +39,10 @@ except ImportError:
     from installer.windows_dependencies import ensure_webview2_runtime
     from scripts.kaptia_diagnostics import run_diagnostics
     from scripts.kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
-    from scripts.model_catalog import QUANTIZATION_OPTIONS, catalog_payload
+    from scripts.model_catalog import QUANTIZATION_OPTIONS, catalog_payload, local_model_options
     from scripts.hf_metadata import catalog_with_metadata
     from scripts.environment_preflight import ensure_nodejs
-    from scripts.ollama_runtime import prepare_model, build_ollama_generator, friendly_status
+    from scripts.ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
@@ -137,6 +137,22 @@ class Bridge:
             build="development"
         return {"build":build,"model_id":model,"model":model.split("/")[-1] if model else "未選擇模型","model_status":model_status,
                 "ready":ready,"model_prepare":prepare,"backend":self.backend_label,"status":self.status,"hardware":hardware,"memory":memory,"quantization":quant,"model_catalog":catalog_payload(gpu_vram_gb)}
+
+    def get_local_models(self):
+        # Chat picker: models already downloaded locally (Ollama /api/tags).
+        settings=_read_settings()
+        model=str(settings.get("model_id") or "").strip()
+        quant=settings.get("quantization") or "4bit"
+        local=list_local_models()
+        return {"online":local["online"],
+                "options":local_model_options(local["models"],model,quant),
+                "current_model_id":model}
+
+    def select_local_model(self,value):
+        # Immediate switch, persisted; a not-yet-downloaded pick runs the
+        # existing automatic download flow inside save_model_settings.
+        quant=_read_settings().get("quantization") or "4bit"
+        return self.save_model_settings(str(value or "").strip(),quant)
 
     def get_model_catalog(self):
         # Live HF metadata (downloads/author) over HTTPS, cached on disk;
