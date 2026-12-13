@@ -153,13 +153,19 @@ def ensure_ollama(status: Callable[[str], None] | None = None, *,
             "reason": "Ollama 服務啟動後仍無法連線。"}
 
 
-def installed_models(opener: Callable | None = None) -> list[str]:
+def list_local_models(opener: Callable | None = None) -> dict[str, Any]:
+    """Locally downloaded models; distinguishes offline from none installed."""
     try:
         with _request("/api/tags", timeout=5, opener=opener) as response:
             data = json.loads(response.read().decode("utf-8", "replace"))
-        return [str(item.get("name") or "") for item in data.get("models", [])]
+        names = [str(item.get("name") or "") for item in data.get("models", [])]
+        return {"online": True, "models": [name for name in names if name]}
     except Exception:
-        return []
+        return {"online": False, "models": []}
+
+
+def installed_models(opener: Callable | None = None) -> list[str]:
+    return list_local_models(opener)["models"]
 
 
 def pull_model(name: str, status: Callable[[str], None] | None = None, *,
