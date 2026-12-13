@@ -14,9 +14,9 @@ from __future__ import annotations
 # embeddings kept in higher precision, and runtime buffers. It estimates
 # weight memory only; KV cache for long contexts needs additional VRAM.
 QUANTIZATION_OPTIONS = {
-    "4bit": {"label": "4-bit（NF4，最省 VRAM）", "bytes_per_param": 0.55},
-    "8bit": {"label": "8-bit（品質損失較小）", "bytes_per_param": 1.05},
-    "none": {"label": "不量化（FP16/BF16，品質最佳）", "bytes_per_param": 2.1},
+    "4bit": {"label": "4-bit（Q4_K_M，最省記憶體）", "bytes_per_param": 0.55},
+    "8bit": {"label": "8-bit（Q8_0，品質損失較小）", "bytes_per_param": 1.05},
+    "none": {"label": "不量化（F16，品質最佳）", "bytes_per_param": 2.1},
 }
 
 CATEGORIES = {
@@ -188,6 +188,60 @@ MODEL_CATALOG = [
 ]
 
 
+# Ollama is the primary runtime: pick a model, it downloads (GGUF) and runs
+# on GPU when available or CPU otherwise -- no CUDA/PyTorch setup for the
+# user.  Each catalog entry maps to an Ollama library tag or a Hugging Face
+# GGUF repo pulled via ``hf.co/...`` (verified 2026-12-13 against the
+# Ollama library / HF API).  ``{quant}`` is substituted per quantization
+# mode; when a specific quant tag does not exist the runtime falls back to
+# the entry's ``default`` tag and reports the actual model used.
+OLLAMA_QUANT_TAGS = {"4bit": "q4_K_M", "8bit": "q8_0", "none": "fp16"}
+OLLAMA_HF_QUANT_TAGS = {"4bit": "Q4_K_M", "8bit": "Q8_0", "none": "F16"}
+
+OLLAMA_MODEL_NAMES = {
+    "Qwen/Qwen3-4B-Instruct-2507": {"template": "qwen3:4b-instruct-2507-{quant}", "default": "qwen3:4b"},
+    "mistralai/Mistral-7B-Instruct-v0.3": {"template": "mistral:7b-instruct-v0.3-{quant}", "default": "mistral:7b"},
+    "meta-llama/Llama-3.1-8B-Instruct": {"template": "llama3.1:8b-instruct-{quant}", "default": "llama3.1:8b"},
+    "Qwen/Qwen3-8B": {"template": "qwen3:8b-{quant}", "default": "qwen3:8b"},
+    "google/gemma-3-4b-it": {"template": "gemma3:4b-it-{quant}", "default": "gemma3:4b"},
+    "Qwen/Qwen3-14B": {"template": "qwen3:14b-{quant}", "default": "qwen3:14b"},
+    "microsoft/phi-4": {"template": "phi4:14b-{quant}", "default": "phi4:14b"},
+    "deepseek-ai/DeepSeek-R1-Distill-Qwen-14B": {"template": "deepseek-r1:14b-{quant}", "default": "deepseek-r1:14b"},
+    "Qwen/Qwen3-30B-A3B-Instruct-2507": {"template": "qwen3:30b-a3b-instruct-2507-{quant}", "default": "qwen3:30b-a3b"},
+    "Qwen/Qwen3-32B": {"template": "qwen3:32b-{quant}", "default": "qwen3:32b"},
+    "dphn/Dolphin3.0-Llama3.2-3B": {"template": "hf.co/bartowski/Dolphin3.0-Llama3.2-3B-GGUF:{quant}", "default": "hf.co/bartowski/Dolphin3.0-Llama3.2-3B-GGUF:Q4_K_M", "hf": True},
+    "dphn/Dolphin3.0-Llama3.1-8B": {"template": "dolphin3:8b-{quant}", "default": "dolphin3:8b"},
+    "cognitivecomputations/dolphin-2.9.4-llama3.1-8b": {"template": "hf.co/bartowski/dolphin-2.9.4-llama3.1-8b-GGUF:{quant}", "default": "hf.co/bartowski/dolphin-2.9.4-llama3.1-8b-GGUF:Q4_K_M", "hf": True},
+    "NousResearch/Hermes-3-Llama-3.1-8B": {"template": "hermes3:8b-llama3.1-{quant}", "default": "hermes3:8b"},
+    "NousResearch/Hermes-4-14B": {"template": "hf.co/bartowski/NousResearch_Hermes-4-14B-GGUF:{quant}", "default": "hf.co/bartowski/NousResearch_Hermes-4-14B-GGUF:Q4_K_M", "hf": True},
+    "huihui-ai/Qwen3-14B-abliterated": {"template": "huihui_ai/qwen3-abliterated:14b-{quant}", "default": "huihui_ai/qwen3-abliterated:14b"},
+    "cognitivecomputations/Dolphin3.0-R1-Mistral-24B": {"template": "huihui_ai/dolphin3-r1:24b-{quant}", "default": "huihui_ai/dolphin3-r1:24b"},
+}
+
+
+def ollama_model_name(model_id: str, quantization: str = "4bit") -> str | None:
+    """Ollama tag for a catalog model + quantization, or None if unmapped.
+
+    Custom ids that already look like Ollama names (``name:tag`` or
+    ``hf.co/...``) pass through unchanged.
+    """
+    model_id = str(model_id or "").strip()
+    entry = OLLAMA_MODEL_NAMES.get(model_id)
+    if entry is None:
+        if model_id.startswith("hf.co/") or (":" in model_id and "/" not in model_id.split(":", 1)[0]):
+            return model_id
+        return None
+    tags = OLLAMA_HF_QUANT_TAGS if entry.get("hf") else OLLAMA_QUANT_TAGS
+    quant = tags.get(quantization, tags["4bit"])
+    return entry["template"].format(quant=quant)
+
+
+def ollama_default_name(model_id: str) -> str | None:
+    """Fallback Ollama tag (default Q4) when a quant-specific tag is absent."""
+    entry = OLLAMA_MODEL_NAMES.get(str(model_id or "").strip())
+    return entry["default"] if entry else None
+
+
 def estimate_vram_gb(params_b: float, quantization: str) -> float:
     """Estimate weight VRAM in GiB for a model size and quantization mode."""
     option = QUANTIZATION_OPTIONS.get(quantization)
@@ -273,6 +327,9 @@ def catalog_payload(vram_gb: float | None = None) -> dict:
         item["last_modified"] = None
         item["vram_gb"] = {mode: estimate_vram_gb(entry["params_b"], mode)
                            for mode in QUANTIZATION_OPTIONS}
+        item["ollama_names"] = {mode: ollama_model_name(entry["id"], mode)
+                                for mode in QUANTIZATION_OPTIONS}
+        item["backend"] = "ollama" if item["ollama_names"]["4bit"] else "transformers"
         models.append(item)
     return {
         "models": models,

@@ -13,10 +13,17 @@ metadata（下載量、likes、上傳用戶、更新時間），不下載模型�
 結果快取於本機 6 小時。介面會標示資料來源：即時、快取（含時間）
 或離線內建目錄（下載量未知），不假裝即時。
 
-## 量化與套用
+## 量化與套用（Ollama 式體驗）
 
-選卡片後選量化版本（4-bit／8-bit／不量化），按「套用模型」儲存。
-自訂模型 ID 入口保留。
+選卡片後選量化版本（4-bit Q4_K_M／8-bit Q8_0／不量化 F16），按
+「套用模型」後自動完成：安裝模型運行環境 Ollama（缺失時 winget
+靜默安裝 `Ollama.Ollama`）→ 下載模型（GGUF，顯示進度）→ 就緒，
+可直接聊天。GPU 能用就用、不能用自動 CPU，不需要處理 CUDA 或
+PyTorch 環境。目錄模型對應 Ollama 官方庫或 Hugging Face GGUF
+（`hf.co/...`）；所選量化標籤不存在時自動改用預設版本並標示。
+自訂模型 ID 可直接填 Ollama 名稱（如 `llama3.2:3b`）；無 Ollama
+對應的自訂模型走 Transformers 備援（自動 CPU/GPU 降級）。聊天
+錯誤只顯示簡潔狀態，細節寫入本機 log，不丟 RuntimeError 給使用者。
 
 ## Node.js
 

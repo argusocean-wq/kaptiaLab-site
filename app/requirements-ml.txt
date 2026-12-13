@@ -1,0 +1,7 @@
+# Optional Transformers/PyTorch fallback runtime.  Not installed by
+# Setup by default; Ollama is the primary model runtime.
+torch>=2.4.0
+transformers>=4.51.0
+accelerate>=1.2.0
+safetensors>=0.4.5
+bitsandbytes>=0.46.0
