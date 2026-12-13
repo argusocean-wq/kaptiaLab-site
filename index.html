@@ -216,7 +216,9 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 .pv-msg{margin:0 0 26px}
 .pv-msg-role{display:block;width:fit-content;margin:0 0 9px;padding-bottom:4px;border-bottom:1px solid var(--pv-line);color:var(--pv-muted);font-size:10px;letter-spacing:.04em}
 .pv-msg p{margin:0;font-family:Georgia,"Noto Serif TC",serif;font-size:14px;line-height:1.95;color:var(--pv-text)}
-.pv-msg.user p{padding-left:14px;border-left:2px solid var(--pv-line2)}
+.pv-msg.user{display:flex;flex-direction:column;align-items:flex-end}
+.pv-msg.user .pv-msg-role{display:none}
+.pv-msg.user p{max-width:min(75%,480px);padding:10px 16px;border:1px solid var(--pv-line);border-radius:18px 18px 4px 18px;background:var(--pv-panel2);line-height:1.8}
 .pv-composer-wrap{flex-shrink:0;padding:10px 24px 18px;display:flex;justify-content:center}
 .pv-composer{position:relative;width:min(640px,100%);background:var(--pv-panel);border:1px solid var(--pv-line2);border-radius:24px}
 .pv-type-icon{position:absolute;left:16px;top:16px;width:18px;height:18px;color:var(--pv-muted);pointer-events:none}.pv-type-icon svg{width:100%;height:100%;display:block}
@@ -385,6 +387,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
           <div class="pv-row"><span>Roblox Studio<small data-pv-plugin-status>已啟用</small></span><label class="pv-switch"><input type="checkbox" data-pv-plugin checked><span class="pv-switch-track"><span></span></span></label></div>
           <div class="pv-row"><span>Blender<small data-pv-plugin-status>已啟用</small></span><label class="pv-switch"><input type="checkbox" data-pv-plugin checked><span class="pv-switch-track"><span></span></span></label></div>
           <div class="pv-row"><span>GitHub<small data-pv-plugin-status>已停用</small></span><label class="pv-switch"><input type="checkbox" data-pv-plugin><span class="pv-switch-track"><span></span></span></label></div>
+          <div class="pv-row"><span>控制模式<small id="pvControlStatus">已停止</small></span><button type="button" class="pv-chip" id="pvControlToggle">啟用控制模式</button></div>
         </div>
       </div>
     </div>
@@ -1004,6 +1007,23 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
       const status = box.closest(".pv-row").querySelector("[data-pv-plugin-status]");
       status.textContent = box.checked ? copy.enabled : copy.disabled;
     });
+  });
+  let pvControlActive = false;
+  function renderPvControl(){
+    $("pvControlStatus").textContent = pvControlActive ? "控制中 · Esc 停止" : "已停止";
+    $("pvControlToggle").textContent = pvControlActive ? "停止控制" : "啟用控制模式";
+  }
+  $("pvControlToggle").addEventListener("click", () => {
+    if (!pvControlActive &&
+        !window.confirm("啟用控制模式後，AI 可控制滑鼠與鍵盤。按 Esc 立即停止；預設無法取得管理員權限。確定啟用？")) return;
+    pvControlActive = !pvControlActive;
+    renderPvControl();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && pvControlActive) {
+      pvControlActive = false;
+      renderPvControl();
+    }
   });
   const pvThemeSelects = [$("pvTheme"), $("pvThemeSettings")];
   function applyPvTheme(value){

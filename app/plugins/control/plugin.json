@@ -1,0 +1,1 @@
+{"default_enabled":false,"description":"控制模式：AI 控制滑鼠鍵盤（Esc 緊急停止、無管理員權限）","id":"control","name":"控制模式","tools":["control_status","control_screen_info","control_screenshot","control_mouse_move","control_mouse_click","control_mouse_scroll","control_key_type","control_key_press"],"version":"1.0.0"}
