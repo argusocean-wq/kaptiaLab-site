@@ -107,6 +107,12 @@ body{color-scheme:light;background:var(--bg);color:var(--text);font-family:var(-
 .message.error .message-content{color:var(--danger)}
 /* Markdown-ready presentation: semantic elements are styled without changing rendering logic. */
 .message-content p{margin:0 0 1em}
+.message-content .md p:last-child{margin-bottom:0}
+.update-pill{display:none;align-items:center;gap:8px;border:1px solid var(--line-strong);background:var(--panel2);color:var(--text);border-radius:999px;padding:5px 6px 5px 12px;font:11px var(--font-ui);white-space:nowrap}
+.update-pill.show{display:inline-flex}
+.update-pill button{border:0;border-radius:999px;padding:4px 10px;font:11px var(--font-ui);cursor:pointer}
+.update-pill .update-go{background:var(--accent);color:var(--accent-contrast)}
+.update-pill .update-close{background:transparent;color:var(--muted);padding:4px 6px}
 .message-content h1,.message-content h2,.message-content h3,.message-content h4,.message-content h5,.message-content h6{color:var(--text);font-family:var(--font-ui);font-weight:600;line-height:1.5;margin:1.5em 0 .55em;letter-spacing:-.02em}
 .message-content h1{font-size:1.45em}.message-content h2{font-size:1.25em}.message-content h3{font-size:1.1em}.message-content h4{font-size:1em}
 .message-content ul,.message-content ol{padding-left:1.55em;margin:.65em 0 1em}
@@ -249,7 +255,7 @@ body{background:var(--bg);}
  <div class="side-bottom">LOCAL SESSION<br><span id="local-status">尚未載入模型</span></div>
 </aside>
 <main class="main">
- <header class="topbar"><div class="crumb"><span class="dot" id="state-dot"></span><strong id="top-title">新對話</strong><span style="color:#737b7d">/</span><span id="model-label">Local AI Agent Assistant</span></div><div class="top-actions"><select class="theme-select" id="theme-select" aria-label="主題" title="主題"><option value="light">淺色</option><option value="dark">深色</option><option value="system">系統</option></select><button class="gear-btn" data-page="settings" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button></div></header>
+ <header class="topbar"><div class="crumb"><span class="dot" id="state-dot"></span><strong id="top-title">新對話</strong><span style="color:#737b7d">/</span><span id="model-label">Local AI Agent Assistant</span></div><div class="top-actions"><span class="update-pill" id="update-pill"><span id="update-pill-text"></span><button type="button" class="update-go" id="update-go">更新</button><button type="button" class="update-close" id="update-close" aria-label="關閉">×</button></span><select class="theme-select" id="theme-select" aria-label="主題" title="主題"><option value="light">淺色</option><option value="dark">深色</option><option value="system">系統</option></select><button class="gear-btn" data-page="settings" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button></div></header>
  <section class="workspace-body" id="chat-layout">
   <div class="chat-area">
    <div class="messages" id="messages">
@@ -346,7 +352,7 @@ body{background:var(--bg);}
   <h2>設定</h2>
   <div class="settings-card"><h3>本機模型</h3><div class="model-filters" id="model-filters"></div><div class="info-note" id="model-meta-source"></div><div class="model-grid" id="model-grid"></div><div class="info-note" id="model-info" style="margin:8px 0"></div><button class="secondary" id="custom-model-toggle">自訂模型 ID</button><div class="field" id="custom-model-field" style="display:none"><label>自訂模型識別碼</label><input id="model-id" value="" placeholder="組織／模型名稱"></div><div class="field"><label>量化版本</label><select id="quantization"><option value="4bit">4-bit（Q4_K_M，最省記憶體）</option><option value="8bit">8-bit（Q8_0，品質損失較小）</option><option value="none">不量化（F16，品質最佳）</option></select></div><div class="info-note" id="quant-info" style="margin:8px 0"></div><div class="info-note" id="node-status" style="margin:8px 0"></div><button class="primary" id="save-model">套用模型</button></div>
   <div class="settings-card"><h3>環境診斷</h3><button class="secondary" id="run-diagnostics" title="檢查 Python、PyTorch、CUDA、GPU VRAM 與磁碟空間；不會下載模型">執行環境診斷</button><pre id="diagnostics-output" style="white-space:pre-wrap;max-height:260px;overflow:auto;background:#171a1b;color:#cbd0d0;border:1px solid #3b4142;border-radius:7px;padding:12px;margin:12px 0 0;font:11px/1.6 ui-monospace">尚未執行診斷。</pre></div>
-  <div class="settings-card"><h3>自動更新</h3><p>更新先驗證完整性，安裝前要求確認。</p><label style="display:flex;align-items:center;gap:10px;color:#d4dada;font-size:12px"><input id="auto-updates" type="checkbox" checked>啟用自動更新</label><div id="update-result" class="info-note" style="margin-top:10px">自動更新已啟用</div></div>
+  <div class="settings-card"><h3>自動更新</h3><p>更新先驗證完整性，安裝前要求確認。</p><label style="display:flex;align-items:center;gap:10px;color:#d4dada;font-size:12px"><input id="auto-updates" type="checkbox" checked>啟用自動更新</label><div style="margin-top:10px"><button class="secondary" id="check-updates">檢查更新</button></div><div id="update-result" class="info-note" style="margin-top:10px">自動更新已啟用</div></div>
   <div class="settings-card"><h3>插件</h3><div id="plugin-list"></div></div>
   <div class="settings-card"><h3>控制模式</h3><div style="display:flex;align-items:center;gap:12px"><span id="control-state" class="info-note">已停止</span><button class="primary" id="control-toggle">啟用控制模式</button></div></div>
   <div class="settings-card"><h3>本機記憶</h3><p>對話記憶保存在 Windows 使用者的本機資料夾，不會自動同步至 GitHub。</p><div id="memory-state" class="info-value">載入中…</div></div>
@@ -379,7 +385,34 @@ $('attach-install-vision').addEventListener('click',async()=>{if(!window.confirm
 
 async function scanAttachApps(){const root=$('attach-app-list');root.textContent='掃描中…';const r=await call('attach_scan');if(!r?.ok){$('attach-scan-status').textContent=r?.error||'掃描失敗';root.textContent='無法取得應用程式清單。';return}$('attach-scan-status').textContent='找到 '+r.count+' 個可見視窗。';root.textContent='';r.windows.forEach(app=>{const row=document.createElement('div');row.className='event-row';const label=document.createElement('span');label.textContent=app.process+' · '+app.title+' · PID '+app.pid;const btn=document.createElement('button');btn.textContent='Attach';btn.onclick=async()=>{if(!window.confirm('允許 Local AI Agent 附加並檢視此視窗的介面元素？\n\n'+app.process+'\n'+app.title+'\n\n後續點擊或輸入仍須逐次確認。'))return;btn.disabled=true;const connected=await call('attach_connect',app.window_id,true);if(!connected?.ok){toast(connected?.error||'附加失敗');btn.disabled=false;return}attachSessions.set(connected.session_id,{process:app.process,title:app.title,window_id:app.window_id});renderAttachSessions();const detail=$('attach-control-details');detail.textContent='已附加 '+app.process+'。正在檢查 UI Automation…';const inspected=await call('attach_inspect',connected.session_id);if(inspected?.ok){detail.textContent='可存取 '+inspected.controls.length+' 個介面控制項。AI 可使用這些資訊規劃操作；實際點擊與輸入仍需逐次確認。'}else{detail.textContent='已附加視窗，但無法讀取 UI Automation：'+(inspected?.error||'未知錯誤')+'。此軟體可能需要其他控制介面。'}};row.append(label,btn);root.append(row)});if(!r.windows.length)root.textContent='目前沒有可附加的可見應用程式視窗。'}
 $('attach-scan').addEventListener('click',scanAttachApps);
-function appendMessage(role,content,error){$('welcome')?.remove();const row=document.createElement('div');row.className='message '+(role==='user'?'user':'assistant')+(error?' error':'');const avatar=document.createElement('div');avatar.className='avatar'+(role==='user'?' user':'');avatar.textContent=role==='user'?'你':'K';const body=document.createElement('div');body.className='message-content';const label=document.createElement('div');label.className='message-role';label.textContent=role==='user'?'你':'Local AI Agent';const text=document.createElement('div');text.textContent=content;body.append(label,text);row.append(avatar,body);$('messages').append(row);$('messages').scrollTop=$('messages').scrollHeight}
+function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderMarkdown(src){
+ const blocks=[];let text=String(src).replace(/```(\w*)\n?([\s\S]*?)```/g,(m,lang,code)=>{blocks.push('<pre><code>'+escapeHtml(code.replace(/\n$/,''))+'</code></pre>');return '\u0000'+(blocks.length-1)+'\u0000'});
+ text=escapeHtml(text);
+ text=text.replace(/`([^`\n]+)`/g,'<code>$1</code>');
+ text=text.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^\s*][^*\n]*?)\*/g,'$1<em>$2</em>');
+ text=text.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+ const lines=text.split('\n');const out=[];let list=null;
+ const closeList=()=>{if(list){out.push('</'+list+'>');list=null}};
+ for(const line of lines){
+  const block=line.trim().match(/^\u0000(\d+)\u0000$/);
+  if(block){closeList();out.push(blocks[Number(block[1])]);continue}
+  const heading=line.match(/^(#{1,4})\s+(.*)$/);
+  if(heading){closeList();const n=heading[1].length;out.push('<h'+n+'>'+heading[2]+'</h'+n+'>');continue}
+  const ul=line.match(/^\s*[-*]\s+(.*)$/),ol=line.match(/^\s*\d+[.)]\s+(.*)$/);
+  if(ul||ol){const kind=ul?'ul':'ol';if(list!==kind){closeList();out.push('<'+kind+'>');list=kind}out.push('<li>'+(ul?ul[1]:ol[1])+'</li>');continue}
+  closeList();
+  if(line.trim())out.push('<p>'+line+'</p>');
+ }
+ closeList();return out.join('');
+}
+let streamingBody=null;
+function appendMessage(role,content,error){$('welcome')?.remove();const row=document.createElement('div');row.className='message '+(role==='user'?'user':'assistant')+(error?' error':'');const avatar=document.createElement('div');avatar.className='avatar'+(role==='user'?' user':'');avatar.textContent=role==='user'?'你':'K';const body=document.createElement('div');body.className='message-content';const label=document.createElement('div');label.className='message-role';label.textContent=role==='user'?'你':'Local AI Agent';const text=document.createElement('div');if(role==='assistant'&&!error){text.className='md';text.innerHTML=renderMarkdown(content)}else text.textContent=content;body.append(label,text);row.append(avatar,body);$('messages').append(row);$('messages').scrollTop=$('messages').scrollHeight;return text}
+function streamAnswer(partial){
+ if(!streamingBody)streamingBody=appendMessage('assistant','');
+ streamingBody.innerHTML=renderMarkdown(partial);
+ $('messages').scrollTop=$('messages').scrollHeight;
+}
 function suggestContextualTool(userText){
  const q=String(userText||'').toLocaleLowerCase();
  const rules=[
@@ -406,10 +439,10 @@ $('control-toggle').onclick=async()=>{const b=$('control-toggle');b.disabled=tru
 setInterval(()=>{if(activePage==='settings')loadControlState()},2000);
 async function loadPlugins(){const root=$('plugin-list');const r=await call('plugins_list');root.textContent='';if(!r?.ok){root.textContent=r?.error||'';return}r.plugins.forEach(p=>{const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:10px;color:#d4dada;font-size:12px;margin:8px 0';const box=document.createElement('input');box.type='checkbox';box.checked=!!p.enabled;box.onchange=async()=>{const s=await call('plugin_set_enabled',p.id,box.checked);if(!s?.ok){box.checked=!box.checked;toast(s?.error||'儲存失敗')}};const label=document.createElement('span');label.textContent=p.name+(p.version?' '+p.version:'');row.append(box,label);root.append(row)})}
 let lastUserPrompt='';
-async function sendChat(){const input=$('chat-input'),value=input.value.trim();if(!value||busy)return;lastUserPrompt=value;input.value='';appendMessage('user',value);setBusy(true);const r=await call('chat',value,$('chat-mode').value);if(!r?.ok){appendMessage('assistant',r?.error||'無法送出訊息',true);setBusy(false)}}
+async function sendChat(){const input=$('chat-input'),value=input.value.trim();if(!value||busy)return;lastUserPrompt=value;input.value='';streamingBody=null;appendMessage('user',value);setBusy(true);const r=await call('chat',value,$('chat-mode').value);if(!r?.ok){appendMessage('assistant',r?.error||'無法送出訊息',true);setBusy(false)}}
 (()=>{const t=$('theme-select');try{const v=localStorage.getItem('local-ai-agent-theme');if(v&&[...t.options].some(o=>o.value===v))t.value=v}catch(e){}t.onchange=()=>{try{localStorage.setItem('local-ai-agent-theme',t.value)}catch(e){}}})();
 $('send').onclick=sendChat;$('chat-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat()}});
-window.kaptiaChatUpdate=d=>{if(d.status){$('composer-state').textContent=d.status;$('status-left').textContent=d.status}if(d.answer){appendMessage('assistant',d.answer);if(!d.github_setup_required)suggestContextualTool(lastUserPrompt);setBusy(false)}if(d.error){appendMessage('assistant',d.error,true);setBusy(false)}if(d.github_setup_required){switchPage('github');(async()=>{const s=await call('github_plugin_status');if(s?.ok&&!s.installed&&window.confirm('偵測到你需要使用 GitHub，但 GitHub 外掛尚未安裝。現在安裝必要的安全憑證元件嗎？')){const b=$('install-github-plugin');b.disabled=true;const r=await call('github_install_dependencies',true);b.disabled=false;toast(r?.ok?'GitHub 外掛安裝完成':(r?.error||'安裝失敗'));await refreshGitHubPluginStatus()}})()}};
+window.kaptiaChatUpdate=d=>{if(d.status){$('composer-state').textContent=d.status;$('status-left').textContent=d.status}if(d.update_status){$('update-result').textContent=d.update_status;$('status-left').textContent=d.update_status}if(d.stream!==undefined){streamAnswer(d.stream)}if(d.answer){if(streamingBody){streamingBody.innerHTML=renderMarkdown(d.answer);streamingBody=null}else appendMessage('assistant',d.answer);if(!d.github_setup_required)suggestContextualTool(lastUserPrompt);setBusy(false)}if(d.error){streamingBody=null;appendMessage('assistant',d.error,true);setBusy(false)}if(d.github_setup_required){switchPage('github');(async()=>{const s=await call('github_plugin_status');if(s?.ok&&!s.installed&&window.confirm('偵測到你需要使用 GitHub，但 GitHub 外掛尚未安裝。現在安裝必要的安全憑證元件嗎？')){const b=$('install-github-plugin');b.disabled=true;const r=await call('github_install_dependencies',true);b.disabled=false;toast(r?.ok?'GitHub 外掛安裝完成':(r?.error||'安裝失敗'));await refreshGitHubPluginStatus()}})()}};
 
 let modelCatalog=[],selectedModelId='',modelFilter='all',modelFilters=[];
 function selectedCatalogModel(){return modelCatalog.find(m=>m.id===selectedModelId)||null}
@@ -421,7 +454,7 @@ function renderModelCatalog(catalog,currentId,currentQuant){if(!catalog?.models?
 async function loadModelCatalogLive(){const catalog=await call('get_model_catalog');if(catalog?.models?.length)renderModelCatalog(catalog,selectedModelId||$('model-id').value.trim(),$('quantization').value)}
 $('custom-model-toggle').onclick=()=>{const f=$('custom-model-field');const show=f.style.display==='none';f.style.display=show?'block':'none';if(show){selectedModelId='';renderModelCards();updateModelInfo()}};
 $('quantization').addEventListener('change',()=>{renderModelCards();updateModelInfo()});
-async function refresh(){const d=await call('get_status');if(!d)return;$('about-build').textContent='核心更新通道';$('local-status').textContent=d.model_status||'未載入';$('model-state').textContent=d.model_status||'首次對話時載入';$('side-model').textContent=d.model||'未選擇模型';$('model-label').textContent=d.model||'Local AI Agent Assistant';$('model-id').value=d.model_id||'';renderModelCatalog(d.model_catalog,d.model_id||'',d.quantization||'4bit');$('state-dot').classList.toggle('ready',!!d.ready);$('status-left').textContent=d.status||'就緒';$('memory-state').textContent=d.memory||'本機記憶可用';if(d.hardware)$('status-left').title=d.hardware;await loadUpdateSettings();loadHistory();loadLocalModels()}
+async function refresh(){const d=await call('get_status');if(!d)return;$('about-build').textContent='核心更新通道';$('local-status').textContent=d.model_status||'未載入';$('model-state').textContent=d.model_status||'首次對話時載入';$('side-model').textContent=d.model||'未選擇模型';$('model-label').textContent=d.model||'Local AI Agent Assistant';$('model-id').value=d.model_id||'';renderModelCatalog(d.model_catalog,d.model_id||'',d.quantization||'4bit');$('state-dot').classList.toggle('ready',!!d.ready);$('status-left').textContent=d.status||'就緒';$('memory-state').textContent=d.memory||'本機記憶可用';if(d.hardware)$('status-left').title=d.hardware;await loadUpdateSettings();loadHistory();loadLocalModels();loadUpdateNotice()}
 async function loadHistory(){const items=await call('recent_history');if(!items)return;const root=$('history');root.textContent='';if(!items.length){root.textContent='目前沒有已保存的訊息';return}items.slice().reverse().forEach(item=>{const b=document.createElement('button');b.className='history-item';b.textContent=item;b.title=item;b.onclick=()=>{$('chat-input').value=item;$('chat-input').focus();switchPage('chat')};root.append(b)})}
 async function loadEvents(){const d=await call('list_events');if(!d)return;$('events').textContent='';if(!d.events.length){$('events').textContent='目前沒有事件';return}d.events.forEach(e=>{const row=document.createElement('div');row.className='event-row';const label=document.createElement('span');label.textContent=e.date+' '+e.time+' · '+e.title;const del=document.createElement('button');del.textContent='刪除';del.onclick=async()=>{await call('delete_event',e.id);loadEvents()};row.append(label,del);$('events').append(row)})}
 function memoryButton(label,action){const b=document.createElement('button');b.className='secondary';b.textContent=label;b.onclick=action;return b}
@@ -669,6 +702,16 @@ $('add-memory').onclick=async()=>{const category=$('memory-category').value,key=
 $('add-event').onclick=async()=>{const title=$('event-title').value.trim();if(!title)return toast('請輸入事件名稱');const raw=$('lead').value,days=raw==='both'?[1,2]:[Number(raw)];const r=await call('add_event',title,$('event-date').value,$('event-time').value,$('event-notes').value,days);if(r?.ok){$('event-title').value='';$('event-notes').value='';loadEvents()}else toast(r?.error||'新增失敗')};
 async function loadUpdateSettings(){const r=await call('get_update_settings');if(!r)return;$('auto-updates').checked=!!r.auto_updates;const msg=r.auto_updates?'自動更新已啟用（每 6 小時檢查）':'自動更新已關閉';$('update-state').textContent=msg;$('update-result').textContent=msg}
 $('auto-updates').onchange=async()=>{const enabled=$('auto-updates').checked;$('auto-updates').disabled=true;const r=await call('set_auto_updates',enabled);$('auto-updates').disabled=false;if(!r?.ok){$('auto-updates').checked=!enabled;toast(r?.error||'更新設定失敗');return}const msg=enabled?'自動更新已啟用':'自動更新已關閉';$('update-state').textContent=msg;$('update-result').textContent=r.warning||msg;toast(r.warning||msg)}
+
+let updateTag='';
+async function loadUpdateNotice(force){const r=await call('get_update_notice',!!force);if(!r)return r;
+ if(r.should_prompt&&r.tag){updateTag=r.tag;$('update-pill-text').textContent='新版本 '+r.tag;$('update-pill').classList.add('show')}
+ return r}
+$('update-close').onclick=async()=>{$('update-pill').classList.remove('show');if(updateTag)await call('dismiss_update_notice',updateTag)};
+$('update-go').onclick=async()=>{$('update-go').disabled=true;$('update-pill-text').textContent='正在下載更新…';const r=await call('install_update');if(!r?.ok){$('update-go').disabled=false;toast('無法開始更新')}};
+$('check-updates').onclick=async()=>{const b=$('check-updates');b.disabled=true;$('update-result').textContent='正在檢查更新…';const r=await call('check_updates');b.disabled=false;
+ if(r?.available){$('update-result').textContent=r.message;loadUpdateNotice(true)}
+ else $('update-result').textContent=r?.message||r?.error||'檢查更新失敗'};
 async function runDiagnostics(){const button=$('run-diagnostics'),output=$('diagnostics-output');button.disabled=true;button.textContent='正在檢查…';output.textContent='正在檢查本機執行環境，請稍候。';const r=await call('diagnostics');if(!r){output.textContent='診斷服務無回應。';}else{const labels={pass:'PASS',warn:'WARN',fail:'FAIL'};output.textContent=r.summary+'\n\n'+r.checks.map(x=>'['+(labels[x.status]||x.status)+'] '+x.label+'\n'+x.detail).join('\n\n');$('status-left').textContent=r.summary;}button.disabled=false;button.textContent='重新執行診斷'}
 $('run-diagnostics').onclick=runDiagnostics;
 

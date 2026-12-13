@@ -48,13 +48,72 @@ def normalize_mode(value: str) -> str:
 
 
 def fast_prompt(user_request: str) -> str:
-    return (
-        "你正在 Local AI Agent 快速模式。優先以最短可靠路徑完成需求；"
-        "不得省略必要的事實核對、邏輯檢查或安全限制。"
-        "不確定時明確標示，不得猜測或宣稱未執行的測試已通過。"
-        "先給可直接使用的結果，再簡短列出限制。\n\n"
-        f"使用者需求：\n{user_request}"
-    )
+    """Fast mode sends the request as-is.
+
+    Wrapping every turn in format instructions made small local models
+    parrot a fixed template instead of answering.  Conversation policy
+    already lives in the system prompt; nothing is added here.
+    """
+    return user_request
+
+
+# --- Tool routing -----------------------------------------------------------
+# Ordinary chat must never enter a plugin tool loop: a bare keyword such as
+# "Blender" or "建模" in a question is not a request to operate anything.
+# A tool intent needs both a target and an explicit action/request verb.
+
+_PLUGIN_TARGETS = ("roblox", "blender", "forma")
+_PLUGIN_ACTIONS = (
+    "打開", "開啟", "啟動", "建立", "新增", "加入", "做一個", "做個", "製作",
+    "建模", "渲染", "打光", "匯出", "匯入", "刪除", "移除", "設定", "修改",
+    "調整", "寫腳本", "寫一個腳本", "放一個", "生成", "產生", "幫我做",
+    "open", "create", "add", "build", "make", "render", "export", "import",
+    "delete", "remove", "model a", "model an", "model the",
+)
+_QUESTION_CUES = ("什麼是", "是什麼", "介紹", "解釋", "為什麼", "怎麼", "如何",
+                  "what is", "explain", "why", "how does", "how do")
+_GITHUB_TARGETS = ("github", "repository", "repo", "pull request", "branch",
+                   "commit", "git 倉庫", "儲存庫", "程式庫")
+_GITHUB_ACTIONS = (
+    "接手", "讀取", "查看", "檢視", "看看", "分析", "修改", "編輯", "提交",
+    "建立", "檢查", "列出", "更新", "修復", "修正", "修好", "新增", "添加",
+    "補上", "開發", "寫入", "合併", "推送",
+    "read", "check", "fix", "create", "merge", "push", "list", "review",
+)
+_CONTROL_ACTIONS = ("幫我點", "幫我按", "幫我打字", "點擊", "按下", "輸入",
+                    "滑鼠移到", "移動滑鼠", "截圖", "控制電腦", "操作電腦",
+                    "click", "type", "screenshot")
+
+
+def tool_intent(user_text: str, *, control_active: bool = False) -> str | None:
+    """Return "github" | "plugin" | "control" for explicit tool requests.
+
+    Returns None for ordinary conversation, including questions that
+    merely mention a tool or a modeling term.
+    """
+    text = str(user_text).casefold().strip()
+    if not text:
+        return None
+    is_question = any(cue in text for cue in _QUESTION_CUES)
+    if control_active and any(term in text for term in _CONTROL_ACTIONS):
+        return "control"
+    if (any(term in text for term in _GITHUB_TARGETS)
+            and any(term in text for term in _GITHUB_ACTIONS)
+            and not (is_question and "幫我" not in text)):
+        return "github"
+    if any(term in text for term in _PLUGIN_TARGETS):
+        if is_question and "幫我" not in text and "請" not in text:
+            return None
+        if any(term in text for term in _PLUGIN_ACTIONS):
+            return "plugin"
+        return None
+    # Modeling verbs without a named engine still mean the modeling tools,
+    # but only as an explicit request, not as a topic of conversation.
+    if any(term in text for term in ("建模", "打光", "渲染", "做一個遊戲", "做個遊戲")):
+        if any(term in text for term in ("幫我", "請", "我要", "想要", "做", "進行", "開始")) \
+                and not is_question:
+            return "plugin"
+    return None
 
 
 def deep_analysis_prompt(user_request: str) -> str:

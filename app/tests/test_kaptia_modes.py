@@ -16,10 +16,13 @@ class KaptiaModeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_mode("turbo")
 
-    def test_fast_prompt_keeps_verification_requirement(self):
+    def test_fast_prompt_adds_no_template(self):
+        # Regression: wrapping fast turns in format instructions made
+        # small models parrot a fixed 需求/結果/限制 template.
+        self.assertEqual(fast_prompt("你好，今天過得如何？"), "你好，今天過得如何？")
         prompt = fast_prompt("請完成功能")
-        self.assertIn("不得猜測", prompt)
-        self.assertIn("必要", prompt)
+        for phrase in ("需求", "結果", "限制", "快速模式", "使用者需求"):
+            self.assertNotIn(phrase, prompt)
 
     def test_model_generated_test_plan_is_pending_not_passed(self):
         report = parse_test_plan('{"tests":[{"id":"T01","name":"正常流程","status":"passed"},{"id":"T02","name":"錯誤處理","status":"passed"}]}')

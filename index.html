@@ -225,6 +225,10 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 .pv-composer-tools{display:flex;align-items:center;gap:8px}
 .pv-local-model{max-width:170px;text-overflow:ellipsis}.pv-mode{background:var(--pv-panel2);border:1px solid var(--pv-line);color:var(--pv-muted);border-radius:999px;padding:7px 14px;font:inherit;font-size:11px;cursor:pointer}
 .pv-top-actions{display:flex;align-items:center;gap:8px}
+.pv-update-pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--pv-line2);background:var(--pv-panel2);color:var(--pv-text);border-radius:999px;padding:5px 6px 5px 12px;font-size:11px;white-space:nowrap}
+.pv-update-pill button{border:0;border-radius:999px;padding:4px 10px;font:inherit;font-size:11px;cursor:pointer}
+.pv-update-pill .pv-update-go{background:var(--pv-accent);color:var(--pv-accent-fg)}
+.pv-update-pill .pv-update-close{background:transparent;color:var(--pv-muted);padding:4px 6px}
 .pv-theme-select{background:var(--pv-panel2);border:1px solid var(--pv-line);color:var(--pv-muted);border-radius:99px;padding:6px 10px;font:inherit;font-size:11px;cursor:pointer}
 .pv-gear-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:50%;background:transparent;color:var(--pv-muted);cursor:pointer;transition:background .16s,border-color .16s,color .16s}.pv-gear-btn svg{width:18px;height:18px}.pv-gear-btn:hover{background:var(--pv-panel2);border-color:var(--pv-line);color:var(--pv-text)}.pv-gear-btn:active{transform:translateY(1px)}
 .pv-composer textarea{display:block;width:100%;min-height:52px;resize:none;background:transparent;border:0;outline:0;color:var(--pv-text);padding:15px 16px 8px 44px;font:inherit;font-size:14px;cursor:default}
@@ -347,7 +351,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
   </aside>
   <div class="pv-main">
     <div class="pv-topbar">
-      <div class="pv-crumb"><span class="pv-dot"></span><strong id="pvViewTitle">新對話</strong><span>/</span><span id="pvModelLabel">Qwen3 8B</span></div><div class="pv-top-actions"><select class="pv-theme-select" id="pvTheme" aria-label="主題" title="主題"><option value="light" data-pv-i18n="themeLight">淺色</option><option value="dark" data-pv-i18n="themeDark">深色</option><option value="system" data-pv-i18n="themeSystem">系統</option></select><button type="button" class="pv-gear-btn" data-pv-view="settings" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button></div>
+      <div class="pv-crumb"><span class="pv-dot"></span><strong id="pvViewTitle">新對話</strong><span>/</span><span id="pvModelLabel">Qwen3 8B</span></div><div class="pv-top-actions"><span class="pv-update-pill" id="pvUpdatePill"><span>新版本 v2.26</span><button type="button" class="pv-update-go" id="pvUpdateGo">更新</button><button type="button" class="pv-update-close" id="pvUpdateClose" aria-label="關閉">×</button></span><select class="pv-theme-select" id="pvTheme" aria-label="主題" title="主題"><option value="light" data-pv-i18n="themeLight">淺色</option><option value="dark" data-pv-i18n="themeDark">深色</option><option value="system" data-pv-i18n="themeSystem">系統</option></select><button type="button" class="pv-gear-btn" data-pv-view="settings" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button></div>
     </div>
 
     <div class="pv-view active" data-pv-panel="chat">
@@ -995,6 +999,8 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     $("pvVram").textContent = copy.about + " " + gb + " GB";
     $("pvApplyStatus").textContent = "";
   }
+  $("pvUpdateClose").addEventListener("click", () => { $("pvUpdatePill").style.display = "none"; });
+  $("pvUpdateGo").addEventListener("click", event => { event.currentTarget.textContent = "下載中…"; event.currentTarget.disabled = true; });
   $("pvLocalModel").addEventListener("change", event => {
     $("pvModelLabel").textContent = event.target.value;
     $("pvLocalStatus").textContent = event.target.value;
