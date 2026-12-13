@@ -1,7 +1,8 @@
 """Preflight diagnostics for Local AI Agent's local model runtime.
 
 This module deliberately imports heavy ML libraries only when diagnostics run.
-It reports actionable checks and never silently switches a CUDA model to CPU.
+Ollama is the primary runtime (GPU or CPU automatically); CUDA/PyTorch
+problems are warnings here, never a reason to block chat.
 """
 from __future__ import annotations
 
@@ -46,7 +47,7 @@ def run_diagnostics(model_id: str = "",
     python_bits = struct.calcsize("P") * 8
     add("platform", "作業系統", "pass" if system == "Windows" and architecture in {"amd64", "x86_64"} else "warn",
         f"{system} / {architecture}；Local AI Agent 主要驗證目標為 Windows x64。")
-    add("python", "Python 執行環境", "pass" if python_bits == 64 and sys_version_supported() else "fail",
+    add("python", "Python 執行環境", "pass" if python_bits == 64 and sys_version_supported() else "warn",
         f"Python {platform.python_version()} / {python_bits}-bit；需要 64 位元 Python 3.10 或 3.11。")
 
     try:
@@ -56,8 +57,8 @@ def run_diagnostics(model_id: str = "",
         cuda_ok = bool(torch.cuda.is_available())
         add("pytorch", "PyTorch", "pass", f"版本 {torch_version}；CUDA runtime {cuda_version or '未包含'}。")
         if not cuda_ok:
-            add("cuda", "NVIDIA CUDA", "fail",
-                "PyTorch 無法使用 CUDA。請確認 NVIDIA 驅動程式與 CUDA 版 PyTorch 相容；目前不會自動退回高記憶體需求的 CPU 推論。")
+            add("cuda", "NVIDIA CUDA", "warn",
+                "PyTorch 無法使用 CUDA；模型改由 Ollama 運行（自動使用 GPU 或 CPU），不影響聊天。")
             gpu_name = None
             vram_gb = None
             capability = None
@@ -71,14 +72,14 @@ def run_diagnostics(model_id: str = "",
                 cc = f"{capability[0]}.{capability[1]}"
                 add("cuda", "NVIDIA CUDA", "pass", f"{gpu_name}；CUDA {cuda_version}；Compute Capability {cc}。")
                 if capability < (6, 0):
-                    add("gpu_capability", "GPU 運算能力", "fail",
+                    add("gpu_capability", "GPU 運算能力", "warn",
                         f"Compute Capability {cc} 低於 NF4 量化最低要求 6.0。")
                 else:
                     entry = find_model(str(model_id).strip())
                     if entry is not None and quantization in QUANTIZATION_OPTIONS:
                         needed = estimate_vram_gb(entry["params_b"], quantization)
                         if needed > vram_gb:
-                            add("vram", "GPU VRAM", "fail",
+                            add("vram", "GPU VRAM", "warn",
                                 f"{vram_gb} GB；{entry['name']} 以 {quantization} 預估需要約 {needed} GB 權重 VRAM，"
                                 "請改用較小模型或更強量化。")
                         elif needed > vram_gb - 2:
@@ -95,13 +96,13 @@ def run_diagnostics(model_id: str = "",
                         add("vram", "GPU VRAM", "pass", f"{vram_gb} GB。")
             except Exception as exc:
                 gpu_name, vram_gb, capability = None, None, None
-                add("gpu_probe", "GPU 資訊", "fail", f"{type(exc).__name__}: {exc}")
+                add("gpu_probe", "GPU 資訊", "warn", f"{type(exc).__name__}: {exc}")
     except Exception as exc:
         torch = None
         gpu_name, vram_gb, capability = None, None, None
-        add("pytorch", "PyTorch", "fail",
-            f"無法載入 PyTorch：{type(exc).__name__}: {exc}。請重新安裝與目前 Python 相容的 PyTorch。")
-        add("cuda", "NVIDIA CUDA", "fail", "PyTorch 未能載入，無法驗證 CUDA。")
+        add("pytorch", "PyTorch（備援）", "warn",
+            "未安裝 PyTorch 備援環境；模型由 Ollama 運行，不影響聊天。")
+        add("cuda", "NVIDIA CUDA", "warn", "由 Ollama 自動使用 GPU 或 CPU。")
 
     try:
         transformers = importlib.import_module("transformers")
@@ -110,12 +111,12 @@ def run_diagnostics(model_id: str = "",
             parts = tuple(int(part) for part in version.split(".")[:2])
         except ValueError:
             parts = (0, 0)
-        status = "pass" if parts >= (4, 51) else "fail"
+        status = "pass" if parts >= (4, 51) else "warn"
         add("transformers", "Transformers", status,
             f"版本 {version}；Qwen3 需要 Transformers 4.51.0 或更新版本。")
     except Exception as exc:
-        add("transformers", "Transformers", "fail",
-            f"無法載入：{type(exc).__name__}: {exc}。")
+        add("transformers", "Transformers（備援）", "warn",
+            "未安裝 Transformers 備援環境；模型由 Ollama 運行，不影響聊天。")
 
     if quantization in {"4bit", "8bit"}:
         try:
@@ -123,8 +124,8 @@ def run_diagnostics(model_id: str = "",
             add("bitsandbytes", "量化套件", "pass",
                 f"bitsandbytes {getattr(bnb, '__version__', '已載入')} 可被目前 Python 載入。")
         except Exception as exc:
-            add("bitsandbytes", "量化套件", "fail",
-                f"bitsandbytes 載入失敗：{type(exc).__name__}: {exc}。請檢查 PyTorch、CUDA 與 bitsandbytes 相容性。")
+            add("bitsandbytes", "量化套件（備援）", "warn",
+                "bitsandbytes 未就緒；Ollama 量化（GGUF）不受影響。")
     elif quantization not in QUANTIZATION_OPTIONS:
         add("quantization", "量化設定", "fail", f"不支援的量化設定：{quantization!r}。")
     else:

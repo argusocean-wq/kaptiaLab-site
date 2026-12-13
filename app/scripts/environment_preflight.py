@@ -201,7 +201,12 @@ def _probe_optional_tools() -> dict[str, bool]:
                     "Blender*/blender.exe")):
                 blender = True
                 break
-    return {"roblox_studio": roblox, "blender": blender, "node": node, "forma": forma}
+    ollama = bool(shutil.which("ollama"))
+    if not ollama and os.name == "nt":
+        local = Path(os.environ.get("LOCALAPPDATA", ""))
+        ollama = bool(local and (local / "Programs" / "Ollama" / "ollama.exe").is_file())
+    return {"roblox_studio": roblox, "blender": blender, "node": node,
+            "forma": forma, "ollama": ollama}
 
 
 def run_preflight(
@@ -283,8 +288,11 @@ def run_preflight(
             for gpu in gpus)
         driver = nvidia.get("driver_version") or "未知"
         if torch_plan["variant"] is None:
-            _check(checks, "gpu", "GPU / CUDA", "fail",
-                   f"{names}；驅動 {driver}。{torch_plan['reason']}", "manual")
+            # Ollama runs the model (GPU when its own stack supports it,
+            # CPU otherwise); an old driver must not block installation.
+            _check(checks, "gpu", "GPU / CUDA", "warn",
+                   f"{names}；驅動 {driver} 較舊，模型將由 Ollama 自動使用 "
+                   "GPU 或 CPU 運行，不影響安裝。", "optional")
         else:
             _check(checks, "gpu", "GPU / CUDA", "pass",
                    f"{names}；驅動 {driver}。{torch_plan['reason']}")
@@ -324,10 +332,13 @@ def run_preflight(
     for tool_id, label in (("roblox_studio", "Roblox Studio（插件）"),
                            ("blender", "Blender（插件）"),
                            ("forma", "Forma 簡易建模（插件，經 Node.js）"),
-                           ("node", "Node.js（插件／工具）")):
+                           ("node", "Node.js（插件／工具）"),
+                           ("ollama", "Ollama（模型運行環境）")):
         present = bool(tools.get(tool_id))
         _check(checks, tool_id, label, "pass" if present else "warn",
-               "已偵測到。" if present else "未偵測到；插件選用，不影響安裝。",
+               "已偵測到。" if present else
+               ("未偵測到；選模型時會自動安裝。" if tool_id == "ollama"
+                else "未偵測到；插件選用，不影響安裝。"),
                "optional")
 
     blocking = [c for c in checks if c["status"] == "fail" and c["action"] == "manual"]

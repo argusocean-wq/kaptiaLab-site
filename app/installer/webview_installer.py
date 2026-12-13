@@ -268,11 +268,11 @@ class InstallerAPI:
    missing=probe_missing_python_distributions(python_executable,app)
    if missing:raise RuntimeError("依賴補裝後仍有缺少的模組："+", ".join(missing))
    self._js({"log":"缺少的 Python 依賴已自動補裝並重新檢查。"})
-  smoke="import torch, transformers, accelerate, safetensors, bitsandbytes, webview, clr, winotify, pywinauto; print('Local AI Agent runtime imports: PASS')"
+  smoke="import webview, clr, winotify, pywinauto; print('Local AI Agent runtime imports: PASS')"
   result=subprocess.run([str(python_executable),"-c",smoke],cwd=str(app),capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=180,check=False,**no_window_kwargs())
   if result.returncode:
    detail=(result.stderr or result.stdout or "").strip()[-2500:]
-   raise RuntimeError("必要依賴已安裝，但執行時載入檢查失敗；請檢查 Python/.NET/CUDA 相容性："+detail)
+   raise RuntimeError("必要依賴已安裝，但執行時載入檢查失敗："+detail)
   self._run([str(python_executable),"-m","pip","check"],app,"DEPENDENCIES","驗證 Python 依賴版本一致性")
  def _install(self):
   try:
@@ -303,11 +303,7 @@ class InstallerAPI:
    if not vp.is_file():self._run(py+["-m","venv",str(venv)],app,"ENVIRONMENT","建立獨立 Python 環境")
    self._update("正在安裝本機執行環境…",phase="DEPENDENCIES",progress=18)
    self._run([str(vp),"-m","pip","install","--upgrade","pip"],app,"DEPENDENCIES","更新 pip")
-   variant=(getattr(self,"preflight",None) or {}).get("torch_variant")
-   index=(getattr(self,"preflight",None) or {}).get("torch_index_url")
-   if variant and index:
-    self._js({"log":f"PyTorch 變體：{variant}（{(getattr(self,'preflight',None) or {}).get('torch_reason','')}）"})
-    self._run([str(vp),"-m","pip","install","torch>=2.4.0","--index-url",index],app,"DEPENDENCIES",f"安裝 PyTorch（{variant}）")
+   self._js({"log":"模型運行環境（Ollama）將在首次選擇模型時自動安裝。"})
    self._run([str(vp),"-m","pip","install","-r",str(app/"requirements.txt")],app,"DEPENDENCIES","安裝 AI 助手執行環境")
    self._ensure_python_dependencies(vp,app)
    self._update("正在檢查 Microsoft Edge WebView2…",phase="WEBVIEW2",progress=50)
@@ -376,7 +372,7 @@ class InstallerAPI:
      subprocess.run(["schtasks.exe","/Delete","/TN","KaptiaLabUpdateCheck","/F"],capture_output=True,text=True,timeout=30,**no_window_kwargs())
      self._js({"log":"使用者已關閉自動更新，不建立背景排程。"})
    except Exception as e:self._js({"log":"自動更新排程設定未完成："+str(e)})
-   self._update("安裝完成",detail="Local AI Agent 已安裝。預設不會下載任何模型；請先在「設定 → 本機模型」指定模型，之後首次送出對話時才會載入或下載該模型。",phase="COMPLETE",progress=100,busy=False,done="安裝完成")
+   self._update("安裝完成",detail="Local AI Agent 已安裝。到「設定 → 本機模型」選一個模型，就會自動下載並可直接聊天。",phase="COMPLETE",progress=100,busy=False,done="安裝完成")
    gui=vp.with_name("pythonw.exe");gui=gui if gui.exists() else vp
    subprocess.Popen([str(gui),str(app/"scripts"/"kaptia_webview.py")],cwd=app,env=env,**no_window_kwargs())
   except Exception as e:self._update("安裝失敗",detail=f"{type(e).__name__}: {e}",phase="ERROR",busy=False,log=f"{type(e).__name__}: {e}",done="安裝失敗；請檢查錯誤日誌")

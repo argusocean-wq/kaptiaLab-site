@@ -187,8 +187,25 @@ def _load_generator():
     if provider != "local":
         raise ValueError("KAPTIA_PROVIDER 僅支援 local 或 openai-compatible。")
     os.environ.pop("KAPTIA_SCRATCH_CHECKPOINT", None)
+    # Ollama first: pick a model, it downloads and runs (GPU or CPU).
+    # Transformers/PyTorch is only a fallback for unmapped models.
+    model_id = os.environ.get("KAPTIA_MODEL_ID", "").strip()
+    quantization = os.environ.get("KAPTIA_QUANTIZATION", "4bit").strip().lower()
+    if model_id:
+        try:
+            from ollama_runtime import prepare_model, build_ollama_generator
+        except ImportError:
+            from scripts.ollama_runtime import prepare_model, build_ollama_generator
+        result = prepare_model(
+            model_id, quantization,
+            lambda text: print(f"[Local AI Agent] {text}"))
+        if result.get("ok"):
+            print(f"[Local AI Agent] 模型已就緒（Ollama：{result['ollama_name']}）。")
+            return build_ollama_generator(result["ollama_name"])
+        print(f"[Local AI Agent] Ollama 未就緒（{result.get('reason', '')}），改用備援方式。")
+    os.environ["KAPTIA_ALLOW_CPU"] = "1"
     from kaptia_qwen_runtime import load_language_engine, build_generator
-    print("[Local AI Agent] 正在載入 Qwen 本機語言引擎；首次載入會下載模型權重。")
+    print("[Local AI Agent] 正在以備援方式載入模型…")
     tokenizer, model = load_language_engine()
     return build_generator(tokenizer, model)
 

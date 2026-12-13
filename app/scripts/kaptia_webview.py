@@ -27,6 +27,7 @@ try:
     from model_catalog import QUANTIZATION_OPTIONS, catalog_payload
     from hf_metadata import catalog_with_metadata
     from environment_preflight import ensure_nodejs
+    from ollama_runtime import prepare_model, build_ollama_generator, friendly_status
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -41,6 +42,7 @@ except ImportError:
     from scripts.model_catalog import QUANTIZATION_OPTIONS, catalog_payload
     from scripts.hf_metadata import catalog_with_metadata
     from scripts.environment_preflight import ensure_nodejs
+    from scripts.ollama_runtime import prepare_model, build_ollama_generator, friendly_status
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
@@ -84,6 +86,8 @@ class Bridge:
         self.chat_lock=threading.RLock()
         self.chat_busy=False
         self.model_loading=False
+        self.model_prepare={"status":"idle","detail":""}
+        self.backend_label=""
         self.attach_vision_lock=threading.RLock()
         self.attach_vision_busy=False
         self.attach_vision_state={"status":"尚未安裝","ok":False,"error":""}
@@ -115,14 +119,24 @@ class Bridge:
         except Exception:
             memory="本機記憶尚未建立"
         ready=self.generator is not None
-        model_status="模型已載入" if ready else ("模型載入中" if self.model_loading else ("首次對話時載入" if model else "尚未選擇模型"))
+        prepare=self.model_prepare
+        if ready:
+            model_status="模型已就緒"+(f"（{self.backend_label}）" if self.backend_label else "")
+        elif prepare.get("status")=="preparing":
+            model_status=prepare.get("detail") or "正在準備模型…"
+        elif prepare.get("status")=="ready":
+            model_status="模型已下載，首次對話時載入"
+        elif self.model_loading:
+            model_status="模型載入中"
+        else:
+            model_status="首次對話時自動下載" if model else "尚未選擇模型"
         try:
             version=json.loads((ROOT/"version.json").read_text(encoding="utf-8"))
             build=version.get("build_tag","development")
         except (OSError,ValueError):
             build="development"
         return {"build":build,"model_id":model,"model":model.split("/")[-1] if model else "未選擇模型","model_status":model_status,
-                "ready":ready,"status":self.status,"hardware":hardware,"memory":memory,"quantization":quant,"model_catalog":catalog_payload(gpu_vram_gb)}
+                "ready":ready,"model_prepare":prepare,"backend":self.backend_label,"status":self.status,"hardware":hardware,"memory":memory,"quantization":quant,"model_catalog":catalog_payload(gpu_vram_gb)}
 
     def get_model_catalog(self):
         # Live HF metadata (downloads/author) over HTTPS, cached on disk;
@@ -637,13 +651,71 @@ class Bridge:
         temp=SETTINGS_PATH.with_suffix(".tmp")
         temp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
         temp.replace(SETTINGS_PATH)
-        # Node.js is the plugin/tool runtime; install it alongside applying
-        # a model.  Failure is reported but never blocks the saved model.
+        # Ollama-style flow: applying a model prepares it in the
+        # background (install Ollama if needed, download the model,
+        # ensure Node.js) so chat just works.  Progress is visible via
+        # get_status().model_prepare; failure never blocks the save.
+        self.generator=None
+        self.backend_label=""
+        self.model_prepare={"status":"preparing","detail":"正在準備模型…"}
+        def prepare_worker():
+            def say(text):
+                self.model_prepare={"status":"preparing","detail":text}
+            try:
+                result=prepare_model(model_id,quantization,say)
+                try:
+                    node=ensure_nodejs()
+                except Exception as exc:
+                    node={"ok":False,"status":"failed","reason":str(exc)}
+                if result.get("ok"):
+                    self.model_prepare={"status":"ready",
+                        "detail":"模型已下載，可直接聊天",
+                        "ollama_name":result.get("ollama_name",""),
+                        "node":node}
+                else:
+                    self.model_prepare={"status":"fallback",
+                        "detail":"將使用備援方式運行模型","node":node,
+                        "reason":result.get("reason","")}
+                    self._log_runtime_error("prepare_model",result.get("reason",""))
+            except Exception as exc:
+                self.model_prepare={"status":"fallback",
+                    "detail":"將使用備援方式運行模型"}
+                self._log_runtime_error("prepare_model",f"{type(exc).__name__}: {exc}")
+        threading.Thread(target=prepare_worker,daemon=True).start()
+        return {"ok":True,"preparing":True}
+
+    def _log_runtime_error(self,stage,detail):
         try:
-            node=ensure_nodejs()
-        except Exception as exc:
-            node={"ok":False,"status":"failed","reason":str(exc)}
-        return {"ok":True,"node":node}
+            log_dir=ROOT/"logs";log_dir.mkdir(parents=True,exist_ok=True)
+            with (log_dir/"model-runtime.log").open("a",encoding="utf-8") as fh:
+                fh.write(f"{stage}: {detail}\n")
+        except Exception:
+            pass
+
+    def _load_generator_ollama_first(self,settings):
+        """Ollama primary; Transformers CPU/GPU only as fallback."""
+        model_id=resolve_model_id(settings.get("model_id"), None)
+        quantization=settings.get("quantization","4bit")
+        def say(text):
+            self.model_prepare={"status":"preparing","detail":text}
+            self._js_chat({"thinking":True,"status":text})
+        result=prepare_model(model_id,quantization,say)
+        if result.get("ok"):
+            self.backend_label="Ollama"
+            self.model_prepare={"status":"ready","detail":"模型已就緒",
+                                "ollama_name":result["ollama_name"]}
+            return build_ollama_generator(result["ollama_name"])
+        self._log_runtime_error("ollama",result.get("reason",""))
+        say("正在以備援方式載入模型…")
+        os.environ.pop("KAPTIA_SCRATCH_CHECKPOINT",None)
+        os.environ.setdefault("HF_HOME",str(ROOT/"model-cache"))
+        os.environ["KAPTIA_PROVIDER"]="local"
+        os.environ["KAPTIA_MODEL_ID"]=model_id
+        os.environ["KAPTIA_QUANTIZATION"]=quantization
+        os.environ["KAPTIA_ALLOW_CPU"]="1"
+        from chat import _load_generator
+        self.backend_label="備援（CPU/GPU 自動）"
+        return _load_generator()
 
     def _github_task_requested(self,user_text):
         lower=str(user_text).casefold()
@@ -683,20 +755,9 @@ class Bridge:
             self.model_loading=self.generator is None
         def worker():
             try:
-                self._js_chat({"thinking":True,"status":"正在下載／載入語言模型；首次啟動可能需要較長時間"})
+                self._js_chat({"thinking":True,"status":"正在準備模型…"})
                 if self.generator is None:
-                    settings=_read_settings()
-                    os.environ.pop("KAPTIA_SCRATCH_CHECKPOINT",None)
-                    os.environ.setdefault("HF_HOME",str(ROOT/"model-cache"))
-                    os.environ["KAPTIA_PROVIDER"]="local"
-                    os.environ["KAPTIA_MODEL_ID"]=resolve_model_id(settings.get("model_id"), None)
-                    os.environ["KAPTIA_QUANTIZATION"]=settings.get("quantization","4bit")
-                    preflight = self.diagnostics()
-                    if not preflight.get("ok"):
-                        failures = [f"{item['label']}：{item['detail']}" for item in preflight.get("checks", []) if item.get("status") == "fail"]
-                        raise RuntimeError("本機模型環境檢查未通過。\n" + "\n".join(failures))
-                    from chat import _load_generator
-                    candidate = _load_generator()
+                    candidate = self._load_generator_ollama_first(_read_settings())
                     # Do not mark the runtime ready until a real generation succeeds.
                     probe = candidate([{"role": "user", "content": "請只回覆 OK。"}], max_new_tokens=16, temperature=0.0)
                     if not isinstance(probe, str) or not probe.strip():
@@ -758,8 +819,9 @@ class Bridge:
                 self.status="就緒"
                 self._js_chat({"answer":answer,"thinking":False})
             except Exception as exc:
-                self.status="模型或推論發生錯誤"
-                self._js_chat({"error":f"{type(exc).__name__}: {exc}","thinking":False})
+                self.status="模型暫時無法回應"
+                self._log_runtime_error("chat",f"{type(exc).__name__}: {exc}")
+                self._js_chat({"error":friendly_status(exc),"thinking":False})
             finally:
                 with self.chat_lock:
                     self.chat_busy=False

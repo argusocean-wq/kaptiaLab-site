@@ -30,13 +30,13 @@ def test_reject_absent_zero_or_malformed_webview2_versions():
 
 
 def test_missing_runtime_imports_map_to_declared_pip_dependencies():
-    missing = required_missing_distributions({"torch", "webview"})
-    assert "torch>=2.4.0" not in missing
+    missing = required_missing_distributions({"webview"})
     assert "pywebview>=5.3,<7" not in missing
-    assert "transformers>=4.51.0" in missing
     assert "pythonnet>=3.0.3" in missing
     assert len(missing) == len(set(missing))
-    assert set(REQUIRED_RUNTIME_MODULES) >= {"torch", "transformers", "webview", "clr"}
+    # Heavy ML stack is optional fallback only (Ollama is primary).
+    assert not ({"torch", "transformers", "bitsandbytes"} & set(REQUIRED_RUNTIME_MODULES))
+    assert set(REQUIRED_RUNTIME_MODULES) >= {"webview", "clr"}
 
  
 def test_github_cli_detection_uses_path_and_known_install_locations(tmp_path):

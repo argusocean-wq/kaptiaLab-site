@@ -39,16 +39,8 @@ def validate_runtime_config(cuda_available: bool, quantization: str,
         raise ValueError("KAPTIA_QUANTIZATION 僅支援 4bit、8bit 或 none。")
     if cuda_available:
         return "cuda"
-    if not allow_cpu:
-        raise RuntimeError(
-            "沒有偵測到可用的 NVIDIA CUDA GPU。所選本機模型需要相容的 NVIDIA GPU；"
-            "若要在 CPU 上嘗試低速推論，請明確設定 KAPTIA_ALLOW_CPU=1。"
-        )
-    if quantization in {"4bit", "8bit"}:
-        raise RuntimeError(
-            "目前 CPU 路徑不支援此設定的 bitsandbytes 量化；"
-            "原本的行為會靜默改用 FP32，可能造成大量 RAM 使用或系統記憶體不足。"
-            "請改用相容的 CUDA 量化環境。CPU FP32 僅能在具備足夠系統記憶體時，"
-            "明確設定 KAPTIA_QUANTIZATION=none 後嘗試。"
-        )
+    # Ollama is the primary runtime and handles GPU/CPU itself; this
+    # Transformers path is only a fallback.  CUDA being unavailable must
+    # never block the user with an environment error -- degrade to CPU
+    # automatically (quantization is ignored on CPU, see the runtime).
     return "cpu"

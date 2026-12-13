@@ -39,7 +39,7 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertTrue(report["ok"])
         self.assertEqual(report["failure_count"], 0)
 
-    def test_missing_cuda_blocks_local_model(self):
+    def test_missing_cuda_warns_and_does_not_block(self):
         modules = {
             "torch": self._fake_torch(cuda=False),
             "transformers": types.SimpleNamespace(__version__="4.52.0"),
@@ -52,10 +52,10 @@ class DiagnosticsTests(unittest.TestCase):
              mock.patch.object(diagnostics.struct, "calcsize", return_value=8), \
              mock.patch.object(diagnostics.shutil, "disk_usage", return_value=types.SimpleNamespace(free=30 * 1024 ** 3)):
             report = diagnostics.run_diagnostics(model_id="test/model", cache_dir=".")
-        self.assertFalse(report["ok"])
-        self.assertTrue(any(item["id"] == "cuda" and item["status"] == "fail" for item in report["checks"]))
+        self.assertTrue(report["ok"])
+        self.assertTrue(any(item["id"] == "cuda" and item["status"] == "warn" for item in report["checks"]))
 
-    def test_low_vram_is_reported_as_failure(self):
+    def test_low_vram_is_reported_as_warning(self):
         modules = {
             "torch": self._fake_torch(vram=6),
             "transformers": types.SimpleNamespace(__version__="4.52.0"),
@@ -68,8 +68,8 @@ class DiagnosticsTests(unittest.TestCase):
              mock.patch.object(diagnostics.struct, "calcsize", return_value=8), \
              mock.patch.object(diagnostics.shutil, "disk_usage", return_value=types.SimpleNamespace(free=30 * 1024 ** 3)):
             report = diagnostics.run_diagnostics(model_id="Qwen/Qwen3-32B", cache_dir=".")
-        self.assertFalse(report["ok"])
-        self.assertTrue(any(item["id"] == "vram" and item["status"] == "fail" for item in report["checks"]))
+        self.assertTrue(report["ok"])
+        self.assertTrue(any(item["id"] == "vram" and item["status"] == "warn" for item in report["checks"]))
 
     def test_unquantized_model_requires_more_vram(self):
         modules = {
@@ -83,8 +83,8 @@ class DiagnosticsTests(unittest.TestCase):
              mock.patch.object(diagnostics.struct, "calcsize", return_value=8), \
              mock.patch.object(diagnostics.shutil, "disk_usage", return_value=types.SimpleNamespace(free=30 * 1024 ** 3)):
             report = diagnostics.run_diagnostics(model_id="Qwen/Qwen3-14B", quantization="none", cache_dir=".")
-        self.assertFalse(report["ok"])
-        self.assertTrue(any(item["id"] == "vram" and item["status"] == "fail" for item in report["checks"]))
+        self.assertTrue(report["ok"])
+        self.assertTrue(any(item["id"] == "vram" and item["status"] == "warn" for item in report["checks"]))
 
 
 if __name__ == "__main__":

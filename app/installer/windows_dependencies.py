@@ -26,12 +26,11 @@ RUNTIME_TIMEOUT_SECONDS = 900
 # Distribution names mirror app/requirements.txt, including Windows-only
 # packages.  Missing imports are installed individually after the main
 # requirements pass, then imports are smoke-tested again.
+# Heavy ML packages (torch/transformers/bitsandbytes) are deliberately
+# absent: models run through Ollama, installed automatically when the
+# user first picks a model.  They remain an optional fallback
+# (app/requirements-ml.txt), never an install requirement.
 REQUIRED_RUNTIME_MODULES = {
-    "torch": "torch>=2.4.0",
-    "transformers": "transformers>=4.51.0",
-    "accelerate": "accelerate>=1.2.0",
-    "safetensors": "safetensors>=0.4.5",
-    "bitsandbytes": "bitsandbytes>=0.46.0",
     "webview": "pywebview>=5.3,<7",
     "clr": "pythonnet>=3.0.3",
     "winotify": "winotify>=1.1.0",

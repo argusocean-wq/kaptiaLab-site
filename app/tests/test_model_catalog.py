@@ -56,9 +56,8 @@ class ModelCatalogTests(unittest.TestCase):
             self.assertEqual(validate_runtime_config(True, mode, False), "cuda")
         with self.assertRaises(ValueError):
             validate_runtime_config(True, "2bit", False)
-        for mode in ("4bit", "8bit"):
-            with self.assertRaises(RuntimeError):
-                validate_runtime_config(False, mode, True)
+        for mode in QUANTIZATION_OPTIONS:
+            self.assertEqual(validate_runtime_config(False, mode, True), "cpu")
 
     def test_vram_estimate_is_monotonic(self):
         for entry in MODEL_CATALOG:

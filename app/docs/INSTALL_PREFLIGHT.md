@@ -8,8 +8,8 @@ Setup 在解壓核心套件前先跑一次環境自檢查（`scripts/environment
 - Python 3.10 / 3.11 x64
 - GPU 型號、NVIDIA 驅動版本、驅動支援的 CUDA 版本（`nvidia-smi`）
 - VC++ Redistributable、WebView2 Runtime、GitHub CLI
-- 模型運行套件（torch / transformers / bitsandbytes 等）
-- 插件選用工具：Roblox Studio、Blender（缺失只標示，不擋安裝）
+- Ollama 模型運行環境（缺失時在首次選擇模型時自動安裝，不擋安裝）
+- 插件選用工具：Roblox Studio、Blender、Node.js（缺失只標示，不擋安裝）
 
 ## 自動補齊
 
@@ -17,8 +17,11 @@ Setup 在解壓核心套件前先跑一次環境自檢查（`scripts/environment
 
 ## 停止並回報
 
-不可靜默處理的項目會停止安裝並明確回報：GPU 驅動太舊（附 NVIDIA 官方下載頁；驅動安裝需使用者同意與重開機，不靜默安裝）、磁碟空間不足、無網路、非 Windows x64。
+不可靜默處理的項目會停止安裝並明確回報：磁碟空間不足、無網路、非 Windows x64。GPU 驅動太舊只標示警告：模型由 Ollama 自動使用 GPU 或 CPU，不擋安裝。
 
-## CUDA 對應
+## 模型運行環境
 
-依驅動支援的 CUDA 版本選 PyTorch wheel 變體（cu128 / cu126 / cu124 / cu121 / cu118，取不超過驅動支援的最新版），避免裝到跑不起來的版本；無 NVIDIA GPU 時安裝 CPU 版並標示 CPU 模式。驅動支援低於 CUDA 11.8 時停止安裝並提示更新驅動。
+模型以 Ollama 運行（GGUF），首次選擇模型時自動安裝並下載模型，
+GPU/CPU 由 Ollama 自動決定，使用者不需要處理 CUDA/PyTorch。
+PyTorch/Transformers 重型依賴改為選用備援（`requirements-ml.txt`），
+Setup 預設不安裝。

@@ -39,13 +39,11 @@ class RuntimeConfigTests(unittest.TestCase):
     def test_cuda_accepts_unquantized_configuration(self):
         self.assertEqual(validate_runtime_config(True, "none", False), "cuda")
 
-    def test_cpu_requires_explicit_opt_in(self):
-        with self.assertRaisesRegex(RuntimeError, "CUDA GPU"):
-            validate_runtime_config(False, "none", False)
-
-    def test_cpu_four_bit_is_rejected_instead_of_silently_using_fp32(self):
-        with self.assertRaisesRegex(RuntimeError, "靜默改用 FP32"):
-            validate_runtime_config(False, "4bit", True)
+    def test_cpu_fallback_is_automatic_without_cuda(self):
+        # CUDA unavailable must never block the user; degrade to CPU.
+        self.assertEqual(validate_runtime_config(False, "none", False), "cpu")
+        self.assertEqual(validate_runtime_config(False, "4bit", False), "cpu")
+        self.assertEqual(validate_runtime_config(False, "8bit", True), "cpu")
 
     def test_cpu_fp32_requires_explicit_opt_in(self):
         self.assertEqual(validate_runtime_config(False, "none", True), "cpu")

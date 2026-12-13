@@ -102,12 +102,14 @@ class PreflightClassificationTests(unittest.TestCase):
         gpu = next(c for c in report["checks"] if c["id"] == "gpu")
         self.assertEqual((gpu["status"], gpu["action"]), ("warn", "optional"))
 
-    def test_old_driver_blocks_with_manual_action(self):
+    def test_old_driver_warns_but_does_not_block_install(self):
         report = _run(_probes(nvidia=lambda: {
             "driver_version": "450.00", "cuda_supported": (11, 0),
             "gpus": [{"name": "GTX 1060", "vram_mb": 6144}]}))
-        self.assertFalse(report["ok_to_install"])
-        self.assertEqual([c["id"] for c in report["blocking"]], ["gpu"])
+        self.assertTrue(report["ok_to_install"])
+        self.assertEqual(report["blocking"], [])
+        gpu = next(c for c in report["checks"] if c["id"] == "gpu")
+        self.assertEqual((gpu["status"], gpu["action"]), ("warn", "optional"))
         self.assertIsNone(report["torch_variant"])
 
     def test_missing_auto_fixable_items_are_listed_not_blocking(self):
