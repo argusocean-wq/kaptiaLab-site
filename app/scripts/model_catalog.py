@@ -236,6 +236,42 @@ def ollama_model_name(model_id: str, quantization: str = "4bit") -> str | None:
     return entry["template"].format(quant=quant)
 
 
+# Built-in llama.cpp runtime downloads GGUF files directly from Hugging
+# Face; no Ollama required.  Repos/files verified 2026-12-13 via HF API.
+GGUF_QUANT_TAGS = {"4bit": "Q4_K_M", "8bit": "Q8_0", "none": "F16"}
+GGUF_MODEL_FILES = {
+    "Qwen/Qwen3-4B-Instruct-2507": ("bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF", "Qwen_Qwen3-4B-Instruct-2507-{quant}.gguf"),
+    "mistralai/Mistral-7B-Instruct-v0.3": ("bartowski/Mistral-7B-Instruct-v0.3-GGUF", "Mistral-7B-Instruct-v0.3-{quant}.gguf"),
+    "meta-llama/Llama-3.1-8B-Instruct": ("bartowski/Meta-Llama-3.1-8B-Instruct-GGUF", "Meta-Llama-3.1-8B-Instruct-{quant}.gguf"),
+    "Qwen/Qwen3-8B": ("Qwen/Qwen3-8B-GGUF", "Qwen3-8B-{quant}.gguf"),
+    "google/gemma-3-4b-it": ("bartowski/google_gemma-3-4b-it-GGUF", "google_gemma-3-4b-it-{quant}.gguf"),
+    "Qwen/Qwen3-14B": ("Qwen/Qwen3-14B-GGUF", "Qwen3-14B-{quant}.gguf"),
+    "microsoft/phi-4": ("bartowski/phi-4-GGUF", "phi-4-{quant}.gguf"),
+    "deepseek-ai/DeepSeek-R1-Distill-Qwen-14B": ("bartowski/DeepSeek-R1-Distill-Qwen-14B-GGUF", "DeepSeek-R1-Distill-Qwen-14B-{quant}.gguf"),
+    "Qwen/Qwen3-30B-A3B-Instruct-2507": ("bartowski/Qwen_Qwen3-30B-A3B-Instruct-2507-GGUF", "Qwen_Qwen3-30B-A3B-Instruct-2507-{quant}.gguf"),
+    "Qwen/Qwen3-32B": ("Qwen/Qwen3-32B-GGUF", "Qwen3-32B-{quant}.gguf"),
+    "dphn/Dolphin3.0-Llama3.2-3B": ("bartowski/Dolphin3.0-Llama3.2-3B-GGUF", "Dolphin3.0-Llama3.2-3B-{quant}.gguf"),
+    "dphn/Dolphin3.0-Llama3.1-8B": ("bartowski/Dolphin3.0-Llama3.1-8B-GGUF", "Dolphin3.0-Llama3.1-8B-{quant}.gguf"),
+    "cognitivecomputations/dolphin-2.9.4-llama3.1-8b": ("bartowski/dolphin-2.9.4-llama3.1-8b-GGUF", "dolphin-2.9.4-llama3.1-8b-{quant}.gguf"),
+    "NousResearch/Hermes-3-Llama-3.1-8B": ("bartowski/Hermes-3-Llama-3.1-8B-GGUF", "Hermes-3-Llama-3.1-8B-{quant}.gguf"),
+    "NousResearch/Hermes-4-14B": ("bartowski/NousResearch_Hermes-4-14B-GGUF", "NousResearch_Hermes-4-14B-{quant}.gguf"),
+    "huihui-ai/Qwen3-14B-abliterated": ("mradermacher/Qwen3-14B-abliterated-GGUF", "Qwen3-14B-abliterated.{quant}.gguf"),
+    "cognitivecomputations/Dolphin3.0-R1-Mistral-24B": ("bartowski/cognitivecomputations_Dolphin3.0-R1-Mistral-24B-GGUF", "cognitivecomputations_Dolphin3.0-R1-Mistral-24B-{quant}.gguf"),
+}
+
+
+def gguf_download_spec(model_id: str, quantization: str = "4bit") -> dict | None:
+    """HF GGUF download spec for the built-in engine, or None if unmapped."""
+    entry = GGUF_MODEL_FILES.get(str(model_id or "").strip())
+    if entry is None:
+        return None
+    repo, template = entry
+    quant = GGUF_QUANT_TAGS.get(quantization, GGUF_QUANT_TAGS["4bit"])
+    filename = template.format(quant=quant)
+    return {"repo": repo, "filename": filename,
+            "url": f"https://huggingface.co/{repo}/resolve/main/{filename}"}
+
+
 def ollama_default_name(model_id: str) -> str | None:
     """Fallback Ollama tag (default Q4) when a quant-specific tag is absent."""
     entry = OLLAMA_MODEL_NAMES.get(str(model_id or "").strip())
@@ -329,7 +365,7 @@ def catalog_payload(vram_gb: float | None = None) -> dict:
                            for mode in QUANTIZATION_OPTIONS}
         item["ollama_names"] = {mode: ollama_model_name(entry["id"], mode)
                                 for mode in QUANTIZATION_OPTIONS}
-        item["backend"] = "ollama" if item["ollama_names"]["4bit"] else "transformers"
+        item["backend"] = "builtin" if gguf_download_spec(entry["id"]) else "transformers"
         models.append(item)
     return {
         "models": models,
