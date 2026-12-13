@@ -38,3 +38,13 @@
 - **簡易建模 → Forma**：基本幾何、零件、道具、家具、布林切割/倒角等低複雜度任務。
 - **複雜建模 → Blender**：打光、渲染、動畫、骨骼/綁定、粒子、複雜材質/UV、場景級（物件數超過 40）等任務；含打光/渲染需求時走 `blender_render_model` 輸出 PNG。
 - `engine` 可指定 `forma` 或 `blender`，指定時遵從指定、不自動切換；`auto` 時 Forma 失敗或不可用會自動 fallback 到 Blender 並在結果標示 `fallback_from`。
+
+## 控制模式（control）
+
+AI 直接控制這台電腦的滑鼠與鍵盤。**預設關閉**，且有兩道閘門：插件本身預設停用（`default_enabled: false`），每次控制工作階段還必須在設定頁按「啟用控制模式」並確認後才開始；未啟用時所有 `control_*` 工具一律拒絕執行。
+
+- **Esc 緊急停止**：控制期間全域監聽 Esc，按下立即停止、退出控制模式並取消排隊中的動作；設定頁的「停止控制」按鈕效果相同。agent 本身不可送出 Esc。
+- **預設無法取得管理員權限**：以一般權限運行，不要求提權、不繞過 UAC。程式若以管理員權限啟動會拒絕啟用控制模式；前景視窗若需要管理員權限，控制會停止並回報，不會嘗試提權。
+- 工具：`control_status`、`control_screen_info`（螢幕尺寸/游標）、`control_screenshot`（截圖存 BMP 並回報路徑；目前模型無法直接檢視圖片）、`control_mouse_move`、`control_mouse_click`（left/right/middle、1–3 連擊）、`control_mouse_scroll`、`control_key_type`（輸入文字）、`control_key_press`（按鍵/組合鍵，如 `ctrl+c`）。座標會驗證在螢幕範圍內，動作有最小間隔。
+- 輸入經 Windows 原生 `SendInput`（ctypes）送出，不需額外依賴；僅支援 Windows。
+- 每個動作寫入 `%LOCALAPPDATA%\Kaptia\control-log.jsonl`（時間、動作、座標）；輸入的文字內容**不記錄**，只記長度。
