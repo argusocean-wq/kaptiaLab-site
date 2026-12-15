@@ -235,22 +235,20 @@ class IntegrationTests(unittest.TestCase):
     root = Path(__file__).resolve().parent.parent.parent
 
     def test_prepare_does_not_download_engine(self):
-        import llama_runtime
-        called = []
+        import gguf_models
         with tempfile.TemporaryDirectory() as tmp:
             model = Path(tmp) / "m.gguf"
             model.write_bytes(b"x" * (11 * 1024 * 1024))
-            result = llama_runtime.prepare_builtin_model(
+            result = gguf_models.prepare_builtin_model(
                 "builtin:m.gguf", "4bit",
-                ensure_engine_fn=lambda: called.append(True),
                 ensure_model_fn=lambda: model)
         self.assertTrue(result["ok"])
         self.assertEqual(result["backend"], "laa-engine")
-        self.assertEqual(called, [])
 
     def test_installer_no_engine_download(self):
         text = (self.root / "app/installer/webview_installer.py").read_text()
         self.assertNotIn("ensure_engine", text)
+        self.assertNotIn("llama.cpp", text)
         self.assertIn("LAA 自研推論引擎已內建", text)
 
     def test_token_rate_ui_desktop_and_preview(self):

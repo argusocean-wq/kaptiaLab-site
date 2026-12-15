@@ -1,6 +1,7 @@
 # Runtime dependencies for the Local AI Agent desktop assistant.
 # Models run on LAA's own GGUF inference engine (scripts/laa_engine.py,
-# NumPy-vectorized); llama.cpp/Ollama are optional fallbacks and the
+# NumPy-vectorized, its only local GGUF engine); Ollama is an optional
+# backend and the
 # heavy PyTorch/Transformers stack is an optional fallback in
 # requirements-ml.txt, not installed by default.
 numpy>=1.26,<3

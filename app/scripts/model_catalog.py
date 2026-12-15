@@ -236,7 +236,7 @@ def ollama_model_name(model_id: str, quantization: str = "4bit") -> str | None:
     return entry["template"].format(quant=quant)
 
 
-# Built-in llama.cpp runtime downloads GGUF files directly from Hugging
+# LAA's own engine runs GGUF files downloaded directly from Hugging
 # Face; no Ollama required.  Repos/files verified 2026-12-13 via HF API.
 GGUF_QUANT_TAGS = {"4bit": "Q4_K_M", "8bit": "Q8_0", "none": "F16"}
 GGUF_MODEL_FILES = {

@@ -1,4 +1,4 @@
-"""Local AI Agent's own inference engine (no llama.cpp required).
+"""Local AI Agent's own inference engine -- its only local GGUF engine.
 
 A self-contained GGUF runtime written for LAA: GGUF parsing, quantized
 weight dequantization (F32/F16/BF16/Q8_0/Q4_0/Q4_1/Q5_0/Q5_1/Q4_K/Q5_K/Q6_K),
@@ -9,12 +9,12 @@ streaming, sampling, cancellation and token/s statistics.
 Supported architectures: ``llama`` (Llama 3.x, Mistral, Dolphin, Hermes),
 ``qwen2`` (Qwen2.5, DeepSeek-R1 distills) and ``qwen3`` (incl. per-head
 Q/K norm).  Anything else (Gemma, Phi, MoE, SentencePiece tokenizers,
-other quant types) raises :class:`EngineUnavailable` so the caller can
-fall back to the optional llama.cpp / Ollama backends, labelled as such.
+other quant types) raises :class:`EngineUnavailable` with a plain
+human-readable reason; there is no external-engine fallback for GGUF.
 
 Performance honesty: this is a CPU NumPy engine.  Correctness comes
-first; large models will be slower than llama.cpp.  The UI shows the
-measured token/s so the real speed is always visible.
+first; large models will be slower than native engines.  The UI shows
+the measured token/s so the real speed is always visible.
 """
 from __future__ import annotations
 
@@ -64,10 +64,10 @@ class EngineUnavailable(RuntimeError):
 
 
 try:  # share the desktop stop exception so one except clause works
-    from llama_runtime import GenerationCancelled
+    from gguf_models import GenerationCancelled
 except ImportError:
     try:
-        from scripts.llama_runtime import GenerationCancelled
+        from scripts.gguf_models import GenerationCancelled
     except ImportError:
         class GenerationCancelled(RuntimeError):
             """User pressed stop; not an error."""
@@ -349,11 +349,11 @@ class BPETokenizer:
         model = metadata.get("tokenizer.ggml.model")
         if model != "gpt2":
             raise EngineUnavailable(
-                f"LAA 引擎尚未支援此 tokenizer（{model or '未知'}），將使用備援引擎。")
+                f"LAA 引擎尚未支援此 tokenizer（{model or '未知'}），目前不支援。")
         self.tokens: list[str] = list(metadata.get("tokenizer.ggml.tokens") or [])
         merges = list(metadata.get("tokenizer.ggml.merges") or [])
         if not self.tokens:
-            raise EngineUnavailable("模型缺少 tokenizer 資料，將使用備援引擎。")
+            raise EngineUnavailable("模型缺少 tokenizer 資料，目前不支援。")
         self.token_to_id = {t: i for i, t in enumerate(self.tokens)}
         self.ranks: dict[tuple[str, str], int] = {}
         for rank, merge in enumerate(merges):
@@ -483,7 +483,7 @@ class _Linear:
     def __init__(self, gguf: GGUFFile, info: TensorInfo):
         if info.type_id not in _TENSOR_TYPES:
             raise EngineUnavailable(
-                f"LAA 引擎尚未支援量化型別 {info.type_name}，將使用備援引擎。")
+                f"LAA 引擎尚未支援量化型別 {info.type_name}，目前不支援。")
         self.gguf = gguf
         self.info = info
         self.in_features, self.out_features = int(info.shape[0]), int(info.shape[1])
@@ -556,7 +556,7 @@ class LAAModel:
         if self.arch not in SUPPORTED_ARCHITECTURES:
             self.gguf.close()
             raise EngineUnavailable(
-                f"LAA 引擎尚未支援 {self.arch or '未知'} 架構，將使用備援引擎。")
+                f"LAA 引擎尚未支援 {self.arch or '未知'} 架構，目前不支援。")
         prefix = self.arch + "."
         def cfg(key, default=None):
             return meta.get(prefix + key, default)
@@ -595,7 +595,7 @@ class LAAModel:
     def _linear(self, name: str) -> _Linear:
         info = self._tensor(name)
         if info is None:
-            raise EngineUnavailable(f"模型缺少權重 {name}，將使用備援引擎。")
+            raise EngineUnavailable(f"模型缺少權重 {name}，目前不支援。")
         return _Linear(self.gguf, info)
 
     def _build_layers(self, cache_budget_mb: int) -> None:
@@ -859,16 +859,16 @@ def check_supported(model_path: str | Path) -> dict[str, Any]:
         arch = str(gguf.metadata.get("general.architecture") or "")
         if arch not in SUPPORTED_ARCHITECTURES:
             raise EngineUnavailable(
-                f"LAA 引擎尚未支援 {arch or '未知'} 架構，將使用備援引擎。")
+                f"LAA 引擎尚未支援 {arch or '未知'} 架構，目前不支援。")
         tokenizer_model = gguf.metadata.get("tokenizer.ggml.model")
         if tokenizer_model != "gpt2":
             raise EngineUnavailable(
-                "LAA 引擎尚未支援此 tokenizer，將使用備援引擎。")
+                "LAA 引擎尚未支援此 tokenizer，目前不支援。")
         bad = sorted({info.type_name for info in gguf.tensors.values()
                       if info.type_id not in _TENSOR_TYPES})
         if bad:
             raise EngineUnavailable(
-                f"LAA 引擎尚未支援量化型別 {'/'.join(bad)}，將使用備援引擎。")
+                f"LAA 引擎尚未支援量化型別 {'/'.join(bad)}，目前不支援。")
         return {"arch": arch, "tensors": len(gguf.tensors)}
     finally:
         gguf.close()

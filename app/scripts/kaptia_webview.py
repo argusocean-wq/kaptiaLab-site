@@ -28,7 +28,7 @@ try:
     from hf_metadata import catalog_with_metadata
     from environment_preflight import ensure_nodejs
     from ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
-    from llama_runtime import prepare_builtin_model, build_llama_generator, list_builtin_models, request_cancel, GenerationCancelled, ensure_engine, cancel_requested as _cancel_requested
+    from gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, GenerationCancelled, cancel_requested as _cancel_requested
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -44,7 +44,7 @@ except ImportError:
     from scripts.hf_metadata import catalog_with_metadata
     from scripts.environment_preflight import ensure_nodejs
     from scripts.ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
-    from scripts.llama_runtime import prepare_builtin_model, build_llama_generator, list_builtin_models, request_cancel, GenerationCancelled, ensure_engine, cancel_requested as _cancel_requested
+    from scripts.gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, GenerationCancelled, cancel_requested as _cancel_requested
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
@@ -732,7 +732,7 @@ class Bridge:
             pass
 
     def _load_generator_ollama_first(self,settings):
-        """LAA's own engine primary; llama.cpp/Ollama fallbacks labelled."""
+        """LAA's own engine is the only GGUF engine; Ollama optional."""
         model_id=str(settings.get("model_id") or "").strip()
         if not model_id.startswith("builtin:"):
             model_id=resolve_model_id(model_id, None)
@@ -754,18 +754,10 @@ class Bridge:
                 self.model_prepare={"status":"ready","detail":"模型已就緒","backend":"laa-engine"}
                 return generator
             except Exception as exc:
-                # Unsupported arch/quant/tokenizer (or numpy missing):
-                # fall back to llama.cpp, downloaded only now, labelled.
+                # Unsupported arch/quant/tokenizer: report it plainly,
+                # then try the optional Ollama backend, labelled as such.
                 self._log_runtime_error("laa-engine",f"{type(exc).__name__}: {exc}")
-                say("此模型將使用備援引擎載入…")
-                try:
-                    ensure_engine(say)
-                    self.backend_label="備援引擎（llama.cpp）"
-                    self.model_prepare={"status":"ready","detail":"模型已就緒","backend":"llama.cpp-fallback"}
-                    return build_llama_generator(builtin["model_path"])
-                except Exception as fallback_exc:
-                    self._log_runtime_error("llama.cpp-fallback",
-                        f"{type(fallback_exc).__name__}: {fallback_exc}")
+                say(f"LAA 引擎目前不支援此模型（{exc}），改用 Ollama…")
         else:
             self._log_runtime_error("builtin",builtin.get("reason",""))
         say("正在以備援方式載入模型…")

@@ -15,17 +15,17 @@ metadata（下載量、likes、上傳用戶、更新時間），不下載模型�
 
 ## 量化與套用（LAA 自研引擎，自包含）
 
-Local AI Agent 預設使用自研推論引擎（`app/scripts/laa_engine.py`，
-GGUF 解析＋NumPy 向量化 Transformer），不依賴 llama.cpp、Ollama、
-CUDA 或 PyTorch，Setup 也不再下載外部引擎。支援架構：llama
-（Llama 3.x／Mistral／Dolphin／Hermes）、qwen2（Qwen2.5／DeepSeek
-蒸餾）、qwen3；量化：F32／F16／BF16／Q8_0／Q4_0／Q4_1／Q5_0／
-Q5_1／Q4_K／Q5_K／Q6_K（Q4_K_M、Q8_0、F16 目錄檔案皆涵蓋）。
-未支援者（Gemma、Phi、MoE、SentencePiece tokenizer 等）自動改走
-備援引擎 llama.cpp（此時才下載釘選版本並驗證 SHA-256）並在狀態列
-標示「備援引擎（llama.cpp）」，不假裝由自研引擎運行。自研引擎為
-CPU 推論，大模型速度可能低於 llama.cpp；生成時狀態列即時顯示
-token/s，結束顯示平均。選卡片後選量化
+Local AI Agent 使用自研推論引擎（`app/scripts/laa_engine.py`，
+GGUF 解析＋NumPy 向量化 Transformer），是本機 GGUF 的唯一引擎，
+不依賴任何外部推論程式、Ollama、CUDA 或 PyTorch，Setup 也不下載
+外部引擎。支援架構：llama（Llama 3.x／Mistral／Dolphin／Hermes）、
+qwen2（Qwen2.5／DeepSeek 蒸餾）、qwen3；量化：F32／F16／BF16／
+Q8_0／Q4_0／Q4_1／Q5_0／Q5_1／Q4_K／Q5_K／Q6_K（Q4_K_M、Q8_0、
+F16 目錄檔案皆涵蓋）。未支援者（Gemma、Phi、MoE、SentencePiece
+tokenizer 等）會明確回報不支援，並改用選用的 Ollama 後端（狀態列
+標示來源），不默默假裝由自研引擎運行。自研引擎為 CPU 推論，
+大模型速度可能低於原生引擎；生成時狀態列即時顯示 token/s，
+結束顯示平均。選卡片後選量化
 版本（4-bit Q4_K_M／8-bit Q8_0／不量化 F16），按「套用模型」自動
 下載 GGUF 模型（顯示進度、可續傳）→ 就緒，直接聊天。預設 CPU 推論
 相容性最高；推理模型思考長度受限、串流顯示，生成中可按停止。

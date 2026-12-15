@@ -304,7 +304,7 @@ class InstallerAPI:
    self._update("正在安裝本機執行環境…",phase="DEPENDENCIES",progress=18)
    self._run([str(vp),"-m","pip","install","--upgrade","pip"],app,"DEPENDENCIES","更新 pip")
    # LAA's own inference engine ships with the app; Setup downloads no
-   # external engine.  llama.cpp remains an on-demand fallback only.
+   # external inference engine.
    self._js({"log":"LAA 自研推論引擎已內建，不需下載外部引擎。"})
    self._run([str(vp),"-m","pip","install","-r",str(app/"requirements.txt")],app,"DEPENDENCIES","安裝 AI 助手執行環境")
    self._ensure_python_dependencies(vp,app)

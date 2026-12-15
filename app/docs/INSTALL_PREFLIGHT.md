@@ -8,7 +8,7 @@ Setup 在解壓核心套件前先跑一次環境自檢查（`scripts/environment
 - Python 3.10 / 3.11 x64
 - GPU 型號、NVIDIA 驅動版本、驅動支援的 CUDA 版本（`nvidia-smi`）
 - VC++ Redistributable、WebView2 Runtime、GitHub CLI
-- LAA 自研推論引擎隨程式內建，Setup 不下載外部引擎（llama.cpp 僅在模型架構未支援時作為備援、屆時才下載並驗證 SHA-256）
+- LAA 自研推論引擎隨程式內建，是本機 GGUF 的唯一引擎，Setup 不下載任何外部推論引擎
 - 插件選用工具：Roblox Studio、Blender、Node.js（缺失只標示，不擋安裝）
 
 ## 自動補齊
@@ -21,7 +21,7 @@ Setup 在解壓核心套件前先跑一次環境自檢查（`scripts/environment
 
 ## 模型運行環境
 
-模型以 LAA 自研引擎運行（GGUF），不依賴 llama.cpp 或 Ollama；首次選擇
+模型以 LAA 自研引擎運行（GGUF），不依賴外部推論程式或 Ollama；首次選擇
 模型時自動下載模型，使用者不需要處理 CUDA/PyTorch。Ollama 為選用
 後端（已安裝者可用其本地模型）。
 PyTorch/Transformers 重型依賴改為選用備援（`requirements-ml.txt`），

@@ -187,16 +187,16 @@ def _load_generator():
     if provider != "local":
         raise ValueError("KAPTIA_PROVIDER 僅支援 local 或 openai-compatible。")
     os.environ.pop("KAPTIA_SCRATCH_CHECKPOINT", None)
-    # LAA's own engine first: standalone, no external program required.
-    # llama.cpp/Ollama are optional fallbacks; Transformers is last.
+    # LAA's own engine is the only GGUF engine; Ollama is an optional
+    # backend and Transformers the last fallback.
     model_id = os.environ.get("KAPTIA_MODEL_ID", "").strip()
     quantization = os.environ.get("KAPTIA_QUANTIZATION", "4bit").strip().lower()
     if model_id:
         try:
-            from llama_runtime import prepare_builtin_model, build_llama_generator
+            from gguf_models import prepare_builtin_model
             from ollama_runtime import prepare_model, build_ollama_generator
         except ImportError:
-            from scripts.llama_runtime import prepare_builtin_model, build_llama_generator
+            from scripts.gguf_models import prepare_builtin_model
             from scripts.ollama_runtime import prepare_model, build_ollama_generator
         say = lambda text: print(f"[Local AI Agent] {text}")
         builtin = prepare_builtin_model(model_id, quantization, say)
@@ -210,14 +210,7 @@ def _load_generator():
                 print("[Local AI Agent] 模型已就緒（LAA 引擎）。")
                 return generator
             except Exception as exc:
-                print(f"[Local AI Agent] 此模型將使用備援引擎（{exc}）。")
-                try:
-                    from llama_runtime import ensure_engine
-                except ImportError:
-                    from scripts.llama_runtime import ensure_engine
-                ensure_engine(say)
-                print("[Local AI Agent] 模型已就緒（備援引擎 llama.cpp）。")
-                return build_llama_generator(builtin["model_path"])
+                print(f"[Local AI Agent] LAA 引擎目前不支援此模型（{exc}），改用 Ollama。")
         print(f"[Local AI Agent] 內建引擎未就緒（{builtin.get('reason', '')}），改用備援方式。")
         result = prepare_model(model_id, quantization, say)
         if result.get("ok"):
