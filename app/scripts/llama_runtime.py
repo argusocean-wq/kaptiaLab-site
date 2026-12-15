@@ -1,11 +1,11 @@
-"""Built-in llama.cpp runtime: Local AI Agent runs standalone.
+"""Model download + optional llama.cpp fallback runtime.
 
-No Ollama, Python ML stack, or CUDA is required from the user.  Setup
-(or first use) downloads the pinned llama.cpp Windows CPU build,
-verifies its SHA-256, and the app manages a local ``llama-server``
-subprocess on 127.0.0.1.  Models are GGUF files downloaded on demand
-from Hugging Face with progress and resume.  Ollama remains an optional
-backend for models the user already has there.
+Local AI Agent's own engine (``laa_engine``) is the default backend and
+needs no external program.  This module downloads GGUF model files on
+demand from Hugging Face (progress + resume) and keeps the pinned
+llama.cpp build as a labelled fallback for architectures/quant types
+the LAA engine does not support yet; it is downloaded only if that
+fallback is actually needed.  Ollama remains another optional backend.
 
 llama.cpp is MIT-licensed (ggml-org/llama.cpp); it is invoked as an
 external program, not linked or redistributed in this repository.
@@ -243,14 +243,17 @@ def prepare_builtin_model(model_id: str, quantization: str = "4bit",
                           status: Callable[[str], None] | None = None, *,
                           ensure_engine_fn: Callable | None = None,
                           ensure_model_fn: Callable | None = None) -> dict[str, Any]:
-    """Ensure engine + model file are ready.  Never raises."""
+    """Ensure the model file is ready.  Never raises.
+
+    The LAA engine is built in, so no engine download happens here;
+    ``ensure_engine_fn`` is accepted for compatibility and unused.
+    """
     say = status or (lambda _text: None)
     try:
-        (ensure_engine_fn or (lambda: ensure_engine(say)))()
         path = (ensure_model_fn or
                 (lambda: ensure_model_file(model_id, quantization, say)))()
         say("模型已就緒。")
-        return {"ok": True, "status": "ready", "backend": "builtin",
+        return {"ok": True, "status": "ready", "backend": "laa-engine",
                 "model_path": str(path)}
     except GenerationCancelled:
         return {"ok": False, "status": "cancelled", "reason": "已停止。"}
@@ -354,7 +357,8 @@ def build_llama_generator(model_path: str | Path, *,
     srv = server or _server_for(model_path)
     open_fn = opener or urllib.request.urlopen
 
-    def generate(messages, max_new_tokens=512, temperature=0.35, on_token=None):
+    def generate(messages, max_new_tokens=512, temperature=0.35, on_token=None,
+                 on_stats=None):
         clear_cancel()
         base = srv.start()
         prepared = [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -377,6 +381,8 @@ def build_llama_generator(model_path: str | Path, *,
             data=json.dumps(payload).encode("utf-8"), method="POST",
             headers={"Content-Type": "application/json"})
         parts: list[str] = []
+        token_count = 0
+        first_token_at = None
         sent_visible = 0
         think_chars = 0
         last_token_at = time.monotonic()
@@ -403,11 +409,22 @@ def build_llama_generator(model_path: str | Path, *,
                     continue
                 delta = ((event.get("choices") or [{}])[0].get("delta") or {})
                 reasoning = delta.get("reasoning_content") or ""
+                content = delta.get("content") or ""
+                if reasoning or content:
+                    token_count += 1
+                    if first_token_at is None:
+                        first_token_at = now
+                    if on_stats is not None:
+                        elapsed = now - first_token_at
+                        rate = (token_count - 1) / elapsed if elapsed > 0 else 0.0
+                        try:
+                            on_stats(token_count, rate)
+                        except Exception:
+                            pass
                 if reasoning:
                     think_chars += len(reasoning)
                     last_token_at = now
                     continue  # folded away; answer follows
-                content = delta.get("content") or ""
                 if content:
                     last_token_at = now
                     parts.append(content)

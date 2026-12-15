@@ -1,6 +1,6 @@
 """Desktop assistant bridge for chat, local memory, calendar, and updates."""
 from __future__ import annotations
-import json, os, subprocess, sys, threading
+import inspect, json, os, subprocess, sys, threading, time
 from pathlib import Path
 import webview
 
@@ -28,7 +28,7 @@ try:
     from hf_metadata import catalog_with_metadata
     from environment_preflight import ensure_nodejs
     from ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
-    from llama_runtime import prepare_builtin_model, build_llama_generator, list_builtin_models, request_cancel, GenerationCancelled
+    from llama_runtime import prepare_builtin_model, build_llama_generator, list_builtin_models, request_cancel, GenerationCancelled, ensure_engine, cancel_requested as _cancel_requested
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -44,7 +44,7 @@ except ImportError:
     from scripts.hf_metadata import catalog_with_metadata
     from scripts.environment_preflight import ensure_nodejs
     from scripts.ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
-    from scripts.llama_runtime import prepare_builtin_model, build_llama_generator, list_builtin_models, request_cancel, GenerationCancelled
+    from scripts.llama_runtime import prepare_builtin_model, build_llama_generator, list_builtin_models, request_cancel, GenerationCancelled, ensure_engine, cancel_requested as _cancel_requested
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
@@ -154,15 +154,15 @@ class Bridge:
         builtin=[]
         for filename in list_builtin_models():
             value="builtin:"+filename
-            builtin.append({"value":value,"label":filename[:-5]+"（內建）",
-                            "ollama_name":"","downloaded":True,"source":"內建",
+            builtin.append({"value":value,"label":filename[:-5]+"（LAA 引擎）",
+                            "ollama_name":"","downloaded":True,"source":"LAA 引擎",
                             "current":value==model})
         merged=builtin+options
         if model and not any(o.get("current") for o in merged):
             merged.insert(0,{"value":model,
                              "label":model.split("/")[-1]+"（尚未下載）",
                              "ollama_name":"","downloaded":False,
-                             "source":"內建","current":True})
+                             "source":"LAA 引擎","current":True})
         return {"online":True,"options":merged,"current_model_id":model}
 
     def stop_generation(self):
@@ -732,7 +732,7 @@ class Bridge:
             pass
 
     def _load_generator_ollama_first(self,settings):
-        """Built-in llama.cpp primary; Ollama optional; Transformers last."""
+        """LAA's own engine primary; llama.cpp/Ollama fallbacks labelled."""
         model_id=str(settings.get("model_id") or "").strip()
         if not model_id.startswith("builtin:"):
             model_id=resolve_model_id(model_id, None)
@@ -742,10 +742,32 @@ class Bridge:
             self._js_chat({"thinking":True,"status":text})
         builtin=prepare_builtin_model(model_id,quantization,say)
         if builtin.get("ok"):
-            self.backend_label="內建引擎"
-            self.model_prepare={"status":"ready","detail":"模型已就緒","backend":"builtin"}
-            return build_llama_generator(builtin["model_path"])
-        self._log_runtime_error("builtin",builtin.get("reason",""))
+            try:
+                try:
+                    from laa_engine import build_engine_generator, EngineUnavailable
+                except ImportError:
+                    from scripts.laa_engine import build_engine_generator, EngineUnavailable
+                generator=build_engine_generator(
+                    builtin["model_path"],
+                    cancel_check=_cancel_requested)
+                self.backend_label="LAA 引擎"
+                self.model_prepare={"status":"ready","detail":"模型已就緒","backend":"laa-engine"}
+                return generator
+            except Exception as exc:
+                # Unsupported arch/quant/tokenizer (or numpy missing):
+                # fall back to llama.cpp, downloaded only now, labelled.
+                self._log_runtime_error("laa-engine",f"{type(exc).__name__}: {exc}")
+                say("此模型將使用備援引擎載入…")
+                try:
+                    ensure_engine(say)
+                    self.backend_label="備援引擎（llama.cpp）"
+                    self.model_prepare={"status":"ready","detail":"模型已就緒","backend":"llama.cpp-fallback"}
+                    return build_llama_generator(builtin["model_path"])
+                except Exception as fallback_exc:
+                    self._log_runtime_error("llama.cpp-fallback",
+                        f"{type(fallback_exc).__name__}: {fallback_exc}")
+        else:
+            self._log_runtime_error("builtin",builtin.get("reason",""))
         say("正在以備援方式載入模型…")
         result=prepare_model(model_id,quantization,say)
         if result.get("ok"):
@@ -808,6 +830,21 @@ class Bridge:
                         raise RuntimeError("模型已載入，但推論冒煙測試未產生有效文字。")
                     self.generator = candidate
                     self.history=[m for m in load_recent_messages(max_messages=10,max_chars=12000) if m.get("role") in {"user","assistant"}]
+                # token/s: wrap whichever backend runs so the UI shows
+                # live speed while streaming and the average at the end.
+                rate_state={"tokens":0,"rate":0.0,"sent_at":0.0}
+                def _on_stats(tokens,rate):
+                    rate_state["tokens"]=tokens;rate_state["rate"]=rate
+                    now=time.monotonic()
+                    if rate>0 and now-rate_state["sent_at"]>=0.25:
+                        rate_state["sent_at"]=now
+                        self._js_chat({"token_rate":round(rate,1),"tokens":tokens})
+                _raw_generator=self.generator
+                def _generator_with_stats(*args,**kwargs):
+                    if "on_stats" in inspect.signature(_raw_generator).parameters:
+                        kwargs.setdefault("on_stats",_on_stats)
+                    return _raw_generator(*args,**kwargs)
+                self.generator=_generator_with_stats
                 from chat import _append_bounded_history,_response_token_budget,_response_temperature
                 from kaptia_modes import normalize_mode,fast_prompt,run_deep_workflow,tool_intent
                 selected=normalize_mode(mode)
@@ -864,10 +901,9 @@ class Bridge:
                         if len(streamed["text"])-streamed["sent"]>=24:
                             streamed["sent"]=len(streamed["text"])
                             self._js_chat({"stream":streamed["text"]})
-                    try:
+                    if "on_token" in inspect.signature(_raw_generator).parameters:
                         answer=self.generator(hist,max_new_tokens=_response_token_budget(text),temperature=_response_temperature(text),on_token=on_token)
-                    except TypeError:
-                        # Fallback generators without streaming support.
+                    else:
                         answer=self.generator(hist,max_new_tokens=_response_token_budget(text),temperature=_response_temperature(text))
                 if not isinstance(answer,str) or not answer.strip():
                     raise RuntimeError("模型沒有產生可用文字")
@@ -875,7 +911,11 @@ class Bridge:
                 try: append_exchange(text,answer)
                 except Exception as exc: self._js_chat({"error":"回答已產生，但本機記憶寫入失敗："+str(exc)})
                 self.status="就緒"
-                self._js_chat({"answer":answer,"thinking":False})
+                payload={"answer":answer,"thinking":False}
+                if rate_state["rate"]>0:
+                    payload["token_rate"]=round(rate_state["rate"],1)
+                    payload["tokens"]=rate_state["tokens"]
+                self._js_chat(payload)
             except GenerationCancelled:
                 self.status="就緒"
                 self._js_chat({"answer":"已停止生成。","thinking":False,"cancelled":True})
