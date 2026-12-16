@@ -168,7 +168,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("new AbortController()", self.sw)
         self.assertIn("if (response.status >= 500)", self.sw)
         self.assertIn("A storage/quota failure must not discard a good network response", self.sw)
-        self.assertIn("const CACHE = \"kaptia-pages-v29\"", self.sw)
+        self.assertIn("const CACHE = \"kaptia-pages-v31\"", self.sw)
 
     def test_interface_preview_is_clickable_but_composer_is_inert(self) -> None:
         self.assertIn("interface-preview", self.parser.ids)

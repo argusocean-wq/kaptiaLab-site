@@ -252,6 +252,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 .pv-badge{display:inline-block;border:1px solid var(--pv-line2);border-radius:99px;padding:1px 8px;margin:0 4px 4px 0;font-size:10px;color:var(--pv-muted)}
 .pv-badge.unofficial{border-color:#c9a45c;color:#9a7422}
 .pv-badge.uncensored{border-color:#c47b5c;color:#a0522d}
+.pv-hf-search{display:flex;gap:8px;margin:0 0 6px}.pv-hf-search input{flex:1;background:var(--pv-bg);color:var(--pv-text);border:1px solid var(--pv-line);border-radius:6px;padding:8px 9px;font:inherit;font-size:12px;outline:0}.pv-hf-progress{height:6px;background:var(--pv-panel2);border-radius:99px;overflow:hidden;margin:8px 0}.pv-hf-progress>div{height:100%;width:42%;background:var(--pv-accent)}
 .pv-card{border:1px solid var(--pv-line);background:var(--pv-panel);border-radius:8px;padding:18px;margin:12px 0}
 .pv-card h4{font-size:12px;font-weight:600;margin:0 0 12px;color:var(--pv-text)}
 .pv-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--pv-line);font-size:12px;color:var(--pv-text)}
@@ -381,6 +382,27 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
         <h3 data-pv-i18n="models">模型</h3>
         <div class="pv-filters" id="pvFilters"></div>
         <div class="pv-model-grid" id="pvModelGrid"></div>
+        <div class="pv-card" id="pvHfExplore">
+          <h4>探索 Hugging Face GGUF <span class="pv-badge">示範資料</span></h4>
+          <div class="pv-hf-search"><input id="pvHfQuery" placeholder="搜尋模型" aria-label="搜尋 Hugging Face GGUF 模型（示範）"><button type="button" class="pv-primary" id="pvHfSearch">搜尋</button></div>
+          <div id="pvHfResults">
+            <div class="pv-row"><span>Qwen/Qwen3-8B-GGUF<small>官方 · Qwen · 下載 1.2M · apache-2.0 · LAA 引擎支援（qwen3）</small></span><button type="button" class="pv-chip" data-pv-hf-files>查看檔案</button></div>
+            <div class="pv-row"><span>bartowski/Dolphin3.0-Llama3.1-8B-GGUF<small>非官方·去限制 · bartowski · 下載 84K · llama3.1 · LAA 引擎支援（llama）</small></span><button type="button" class="pv-chip" data-pv-hf-files>查看檔案</button></div>
+            <div class="pv-row"><span>bartowski/google_gemma-3-4b-it-GGUF<small>非官方 · bartowski · 下載 210K · gemma · 引擎未支援（gemma），可改用 Ollama</small></span><button type="button" class="pv-chip" data-pv-hf-files>查看檔案</button></div>
+          </div>
+          <div id="pvHfFiles" style="display:none">
+            <div class="pv-row"><span>Qwen3-8B-Q4_K_M.gguf<small>Q4_K_M · 5.0 GB</small></span><button type="button" class="pv-chip" data-pv-hf-download>下載</button></div>
+            <div class="pv-row"><span>Qwen3-8B-Q8_0.gguf<small>Q8_0 · 8.7 GB</small></span><button type="button" class="pv-chip" data-pv-hf-download>下載</button></div>
+          </div>
+          <div id="pvHfDownload" style="display:none"><div class="pv-status" style="margin:0">正在下載 Qwen3-8B-Q4_K_M.gguf… 42%（示範）</div><div class="pv-hf-progress"><div></div></div><button type="button" class="pv-chip" id="pvHfCancel">取消下載</button></div>
+        </div>
+        <div class="pv-card" id="pvLocalModels">
+          <h4>已下載模型 <span class="pv-badge">示範資料</span></h4>
+          <div class="pv-status" style="margin:0 0 4px">共 2 個 · 占用 7.1 GB</div>
+          <div class="pv-row"><span>Qwen3-8B-Q4_K_M.gguf<small>官方 · Qwen/Qwen3-8B-GGUF · Q4_K_M · 5.0 GB</small></span><span><button type="button" class="pv-chip">使用</button> <button type="button" class="pv-chip">刪除</button></span></div>
+          <div class="pv-row"><span>Dolphin3.0-Llama3.2-3B-Q4_K_M.gguf<small>非官方·去限制 · bartowski/Dolphin3.0-Llama3.2-3B-GGUF · Q4_K_M · 2.1 GB</small></span><span><button type="button" class="pv-chip">使用</button> <button type="button" class="pv-chip">刪除</button></span></div>
+          <div style="margin-top:10px"><button type="button" class="pv-chip">開啟模型資料夾</button></div>
+        </div>
       </div>
     </div>
 
@@ -1012,6 +1034,12 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     $("pvVram").textContent = copy.about + " " + gb + " GB";
     $("pvApplyStatus").textContent = "";
   }
+  $("pvHfSearch").addEventListener("click", () => { $("pvHfResults").style.display = ""; });
+  shell.querySelectorAll("[data-pv-hf-files]").forEach(b =>
+    b.addEventListener("click", () => { $("pvHfFiles").style.display = ""; }));
+  shell.querySelectorAll("[data-pv-hf-download]").forEach(b =>
+    b.addEventListener("click", () => { $("pvHfDownload").style.display = ""; }));
+  $("pvHfCancel").addEventListener("click", () => { $("pvHfDownload").style.display = "none"; });
   $("pvUpdateClose").addEventListener("click", () => { $("pvUpdatePill").style.display = "none"; });
   $("pvUpdateGo").addEventListener("click", event => { event.currentTarget.textContent = "下載中…"; event.currentTarget.disabled = true; });
   $("pvLocalModel").addEventListener("change", event => {

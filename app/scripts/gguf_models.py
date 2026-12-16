@@ -9,10 +9,12 @@ explicitly instead of being silently routed elsewhere.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
@@ -49,10 +51,28 @@ def cancel_requested() -> bool:
     return _cancel_event.is_set()
 
 
+def _validate_download_host(url: str) -> None:
+    """HF resolve redirects to its CDN; anything else is refused."""
+    parsed = urllib.parse.urlparse(url)
+    host = parsed.hostname or ""
+    if parsed.scheme != "https" or not (
+            host == "huggingface.co" or host.endswith(".huggingface.co")
+            or host.endswith(".hf.co")):
+        raise ModelUnavailable("下載來源不是 Hugging Face，已中止。")
+
+
 def _download(url: str, target: Path, status: Callable[[str], None],
               label: str, *, opener: Callable | None = None,
-              resume: bool = True) -> Path:
-    """Download with progress + .part resume; returns the finished file."""
+              resume: bool = True,
+              progress: Callable[[int, int | None], None] | None = None,
+              cancel_event: Any = None,
+              expected_size: int | None = None,
+              sha256: str | None = None) -> Path:
+    """Download with progress + .part resume; returns the finished file.
+
+    Verifies final size and SHA-256 when the caller knows them; a failed
+    checksum deletes the partial file so a retry starts clean.
+    """
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_suffix(target.suffix + ".part")
     existing = part.stat().st_size if resume and part.is_file() else 0
@@ -69,6 +89,9 @@ def _download(url: str, target: Path, status: Callable[[str], None],
             return target
         raise
     with response:
+        final_url = getattr(response, "url", None) or getattr(
+            response, "geturl", lambda: url)()
+        _validate_download_host(final_url)
         status_code = getattr(response, "status", 200)
         if existing and status_code != 206:
             existing = 0  # server ignored Range; start over
@@ -80,20 +103,32 @@ def _download(url: str, target: Path, status: Callable[[str], None],
         last_percent = -1
         with part.open("ab" if existing else "wb") as fh:
             while True:
-                if cancel_requested():
+                if cancel_requested() or (cancel_event is not None
+                                          and cancel_event.is_set()):
                     raise GenerationCancelled("已停止下載。")
                 chunk = response.read(1024 * 256)
                 if not chunk:
                     break
                 fh.write(chunk)
                 done += len(chunk)
+                if progress is not None:
+                    progress(done, total or expected_size)
                 if total:
                     percent = int(done * 100 / total)
                     if percent != last_percent:
                         last_percent = percent
                         status(f"正在下載{label}… {percent}%")
-    if total and part.stat().st_size != total:
-        raise ModelUnavailable(f"{label}下載不完整，請再試一次。")
+    final_total = total or expected_size
+    if final_total and part.stat().st_size != final_total:
+        raise ModelUnavailable(f"{label}下載不完整，請再試一次（可續傳）。")
+    if sha256:
+        digest = hashlib.sha256()
+        with part.open("rb") as fh:
+            for block in iter(lambda: fh.read(1024 * 1024), b""):
+                digest.update(block)
+        if digest.hexdigest().lower() != sha256.lower():
+            part.unlink(missing_ok=True)
+            raise ModelUnavailable(f"{label}檔案驗證失敗（SHA-256 不符），請重新下載。")
     part.replace(target)
     return target
 

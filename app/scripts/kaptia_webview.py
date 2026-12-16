@@ -26,6 +26,8 @@ try:
     from kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
     from model_catalog import QUANTIZATION_OPTIONS, catalog_payload, local_model_options
     from hf_metadata import catalog_with_metadata
+    from scripts.hf_explore import search_gguf_models, list_gguf_files, download_hf_gguf, list_local_models_detailed, delete_local_model
+    from scripts.gguf_models import MODELS_DIR as GGUF_MODELS_DIR, ModelUnavailable as _ModelUnavailable, GenerationCancelled as _HfCancelled
     from environment_preflight import ensure_nodejs
     from ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
     from gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, GenerationCancelled, cancel_requested as _cancel_requested
@@ -42,6 +44,8 @@ except ImportError:
     from scripts.kaptia_runtime_config import resolve_model_id, clear_legacy_model_default
     from scripts.model_catalog import QUANTIZATION_OPTIONS, catalog_payload, local_model_options
     from scripts.hf_metadata import catalog_with_metadata
+    from scripts.hf_explore import search_gguf_models, list_gguf_files, download_hf_gguf, list_local_models_detailed, delete_local_model
+    from scripts.gguf_models import MODELS_DIR as GGUF_MODELS_DIR, ModelUnavailable as _ModelUnavailable, GenerationCancelled as _HfCancelled
     from scripts.environment_preflight import ensure_nodejs
     from scripts.ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
     from scripts.gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, GenerationCancelled, cancel_requested as _cancel_requested
@@ -93,6 +97,8 @@ class Bridge:
         self.attach_vision_lock=threading.RLock()
         self.attach_vision_busy=False
         self.attach_vision_state={"status":"尚未安裝","ok":False,"error":""}
+        self.hf_download={"status":"idle","percent":0,"detail":"","filename":""}
+        self.hf_download_cancel=threading.Event()
 
     def _js_chat(self,payload):
         try:
@@ -189,6 +195,89 @@ class Bridge:
             return catalog_with_metadata(gpu_vram_gb,cache_path=ROOT/"hf-metadata-cache.json")
         except Exception:
             return catalog_payload(gpu_vram_gb)
+
+    def hf_search_models(self,query):
+        try:
+            return {"ok":True,"results":search_gguf_models(str(query or ""))}
+        except _ModelUnavailable as exc:
+            return {"ok":False,"error":str(exc)}
+        except Exception:
+            return {"ok":False,"error":"搜尋失敗，請稍後再試。"}
+
+    def hf_model_files(self,repo_id):
+        try:
+            return {"ok":True,**list_gguf_files(str(repo_id or ""))}
+        except _ModelUnavailable as exc:
+            return {"ok":False,"error":str(exc)}
+        except Exception:
+            return {"ok":False,"error":"讀取模型檔案清單失敗，請稍後再試。"}
+
+    def hf_download_model(self,repo_id,filename,size=None,sha256=None):
+        if self.hf_download.get("status")=="downloading":
+            return {"ok":False,"error":"已有模型正在下載。"}
+        self.hf_download_cancel=threading.Event()
+        cancel=self.hf_download_cancel
+        name=str(filename or "").split("/")[-1]
+        self.hf_download={"status":"downloading","percent":0,
+                          "detail":f"正在下載 {name}…","filename":name}
+        def progress(done,total):
+            percent=int(done*100/total) if total else 0
+            self.hf_download={"status":"downloading","percent":percent,
+                              "detail":f"正在下載 {name}… {percent}%",
+                              "filename":name}
+        def worker():
+            try:
+                path=download_hf_gguf(str(repo_id or ""),str(filename or ""),
+                    expected_size=int(size) if isinstance(size,(int,float)) and size>0 else None,
+                    sha256=str(sha256) if sha256 else None,
+                    progress=progress,cancel_event=cancel)
+                self.hf_download={"status":"done","percent":100,
+                                  "detail":f"{path.name} 下載完成",
+                                  "filename":path.name}
+            except _HfCancelled:
+                self.hf_download={"status":"cancelled","percent":0,
+                                  "detail":"已取消下載（可續傳）","filename":name}
+            except _ModelUnavailable as exc:
+                self.hf_download={"status":"failed","percent":0,
+                                  "detail":str(exc),"filename":name}
+            except Exception:
+                self.hf_download={"status":"failed","percent":0,
+                                  "detail":"下載失敗，請稍後再試（可續傳）。",
+                                  "filename":name}
+        threading.Thread(target=worker,daemon=True).start()
+        return {"ok":True}
+
+    def hf_download_status(self):
+        return dict(self.hf_download)
+
+    def hf_download_cancel_request(self):
+        self.hf_download_cancel.set()
+        return {"ok":True}
+
+    def local_models_manage(self):
+        return {"ok":True,**list_local_models_detailed()}
+
+    def delete_local_model_file(self,filename,confirmed=False):
+        if not confirmed:
+            return {"ok":False,"error":"刪除前需要確認。"}
+        try:
+            return {"ok":True,**delete_local_model(str(filename or ""))}
+        except _ModelUnavailable as exc:
+            return {"ok":False,"error":str(exc)}
+        except OSError:
+            return {"ok":False,"error":"刪除失敗，檔案可能正在使用中。"}
+
+    def open_models_folder(self):
+        try:
+            GGUF_MODELS_DIR.mkdir(parents=True,exist_ok=True)
+            if sys.platform.startswith("win"):
+                os.startfile(str(GGUF_MODELS_DIR))  # noqa: S606 - fixed folder
+            else:
+                opener="open" if sys.platform=="darwin" else "xdg-open"
+                subprocess.Popen([opener,str(GGUF_MODELS_DIR)],**no_window_kwargs())
+            return {"ok":True}
+        except OSError:
+            return {"ok":False,"error":"無法開啟模型資料夾。"}
 
     def diagnostics(self):
         settings = _read_settings()
