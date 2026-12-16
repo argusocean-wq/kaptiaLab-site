@@ -244,7 +244,7 @@ def build_ollama_generator(ollama_name: str, *,
     models without native tool support simply answer in text, which the
     agent loop already handles honestly.
     """
-    def generate(messages, max_new_tokens=512, temperature=0.35,
+    def generate(messages, max_new_tokens=512, temperature=0.35, on_stats=None,
                  on_token=None):
         prepared = [{"role": "system", "content": SYSTEM_PROMPT}]
         prepared.extend(
@@ -268,6 +268,8 @@ def build_ollama_generator(ollama_name: str, *,
             },
         }
         parts: list[str] = []
+        token_count = 0
+        first_token_at = None
         with _request("/api/chat", payload, timeout=1800, opener=opener) as response:
             for raw in response:
                 line = raw.decode("utf-8", "replace").strip() if isinstance(raw, bytes) else str(raw).strip()
@@ -278,6 +280,17 @@ def build_ollama_generator(ollama_name: str, *,
                     raise OllamaUnavailable(str(event["error"]))
                 content = (event.get("message") or {}).get("content") or ""
                 if content:
+                    token_count += 1
+                    now = time.monotonic()
+                    if first_token_at is None:
+                        first_token_at = now
+                    if on_stats is not None:
+                        elapsed = now - first_token_at
+                        rate = (token_count - 1) / elapsed if elapsed > 0 else 0.0
+                        try:
+                            on_stats(token_count, rate)
+                        except Exception:
+                            pass
                     parts.append(content)
                     if on_token is not None:
                         try:

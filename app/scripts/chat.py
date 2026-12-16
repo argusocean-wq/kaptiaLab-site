@@ -187,22 +187,30 @@ def _load_generator():
     if provider != "local":
         raise ValueError("KAPTIA_PROVIDER 僅支援 local 或 openai-compatible。")
     os.environ.pop("KAPTIA_SCRATCH_CHECKPOINT", None)
-    # Built-in llama.cpp first: standalone, no Ollama/CUDA required.
-    # Ollama is optional; Transformers/PyTorch is the last fallback.
+    # LAA's own engine is the only GGUF engine; Ollama is an optional
+    # backend and Transformers the last fallback.
     model_id = os.environ.get("KAPTIA_MODEL_ID", "").strip()
     quantization = os.environ.get("KAPTIA_QUANTIZATION", "4bit").strip().lower()
     if model_id:
         try:
-            from llama_runtime import prepare_builtin_model, build_llama_generator
+            from gguf_models import prepare_builtin_model
             from ollama_runtime import prepare_model, build_ollama_generator
         except ImportError:
-            from scripts.llama_runtime import prepare_builtin_model, build_llama_generator
+            from scripts.gguf_models import prepare_builtin_model
             from scripts.ollama_runtime import prepare_model, build_ollama_generator
         say = lambda text: print(f"[Local AI Agent] {text}")
         builtin = prepare_builtin_model(model_id, quantization, say)
         if builtin.get("ok"):
-            print("[Local AI Agent] 模型已就緒（內建引擎）。")
-            return build_llama_generator(builtin["model_path"])
+            try:
+                try:
+                    from laa_engine import build_engine_generator
+                except ImportError:
+                    from scripts.laa_engine import build_engine_generator
+                generator = build_engine_generator(builtin["model_path"])
+                print("[Local AI Agent] 模型已就緒（LAA 引擎）。")
+                return generator
+            except Exception as exc:
+                print(f"[Local AI Agent] LAA 引擎目前不支援此模型（{exc}），改用 Ollama。")
         print(f"[Local AI Agent] 內建引擎未就緒（{builtin.get('reason', '')}），改用備援方式。")
         result = prepare_model(model_id, quantization, say)
         if result.get("ok"):
