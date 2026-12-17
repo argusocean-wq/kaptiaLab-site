@@ -33,6 +33,8 @@ try:
     from model_runtime import normalize_params, load_fields_changed, disk_speed_hint, measure_read_speed, DEFAULT_PARAMS
     from gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, clear_cancel as _clear_cancel, GenerationCancelled, cancel_requested as _cancel_requested
     from local_server import LocalApiServer, normalize_server_settings, EXTERNAL_WARNING as _SERVER_EXTERNAL_WARNING
+    from conversations import list_conversations, create_conversation, switch_conversation, delete_conversation, search_conversations, export_conversation, active_messages, append_exchange_to_active
+    from system_monitor import monitor_snapshot, estimate_model_memory
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -53,6 +55,8 @@ except ImportError:
     from scripts.model_runtime import normalize_params, load_fields_changed, disk_speed_hint, measure_read_speed, DEFAULT_PARAMS
     from scripts.gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, clear_cancel as _clear_cancel, GenerationCancelled, cancel_requested as _cancel_requested
     from scripts.local_server import LocalApiServer, normalize_server_settings, EXTERNAL_WARNING as _SERVER_EXTERNAL_WARNING
+    from scripts.conversations import list_conversations, create_conversation, switch_conversation, delete_conversation, search_conversations, export_conversation, active_messages, append_exchange_to_active
+    from scripts.system_monitor import monitor_snapshot, estimate_model_memory
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
@@ -181,6 +185,7 @@ class Bridge:
         self.hf_download={"status":"idle","percent":0,"detail":"","filename":""}
         self.hf_download_cancel=threading.Event()
         self.local_server=None
+        self.last_generation_stats={"ttft_ms":None,"token_rate":None,"tokens":None}
 
     def _js_chat(self,payload):
         try:
@@ -331,7 +336,7 @@ class Bridge:
                 generator=self._load_generator_ollama_first(_read_settings(),explicit_load=True)
                 self.generator=generator
                 if self.history is None:
-                    self.history=[m for m in load_recent_messages(max_messages=10,max_chars=12000) if m.get("role") in {"user","assistant"}]
+                    self.history=active_messages(max_messages=10,max_chars=12000)
             except Exception as exc:
                 self.generator=None
                 self.loaded_info={"loaded":False,"loading":False,
@@ -423,6 +428,7 @@ class Bridge:
         if self.local_server is not None:
             self.local_server.stop()
             self.local_server=None
+        self.last_generation_stats={"ttft_ms":None,"token_rate":None,"tokens":None}
         return self._local_server_status()
 
     def get_model_catalog(self):
@@ -537,6 +543,79 @@ class Bridge:
                     if item.get("role")=="user" and str(item.get("content","")).strip()][-8:]
         except Exception:
             return []
+
+    def conversations_list(self,query=""):
+        try:return list_conversations(str(query or ""))
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def conversation_create(self):
+        try:
+            result=create_conversation();self.history=[];return result
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def conversation_switch(self,conversation_id):
+        if self.chat_busy:return {"ok":False,"error":"回應中無法切換對話"}
+        try:
+            result=switch_conversation(str(conversation_id or ""))
+            self.history=[{"role":m["role"],"content":m["content"]} for m in result["messages"][-10:]]
+            return result
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def conversation_delete(self,conversation_id,confirmed=False):
+        if self.chat_busy:return {"ok":False,"error":"回應中無法刪除對話"}
+        try:
+            result=delete_conversation(str(conversation_id or ""),confirmed is True)
+            self.history=active_messages(max_messages=10,max_chars=12000)
+            return result
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def conversations_search(self,query):
+        try:return search_conversations(str(query or ""))
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def conversation_export(self,conversation_id,export_format="markdown"):
+        try:return export_conversation(str(conversation_id or ""),str(export_format or "markdown"))
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def system_monitor(self):
+        settings=_read_settings();params=_generation_params()
+        estimate=None
+        try:
+            model_file=self._current_model_file()
+            file_bytes=model_file.stat().st_size if model_file and model_file.is_file() else None
+            kv_bytes=None
+            if file_bytes:
+                try:
+                    from laa_engine import GGUFFile
+                except ImportError:
+                    from scripts.laa_engine import GGUFFile
+                gguf=GGUFFile(model_file)
+                try:
+                    meta=gguf.metadata;arch=str(meta.get("general.architecture") or "")
+                    layers=int(meta.get(f"{arch}.block_count") or 0)
+                    heads=int(meta.get(f"{arch}.attention.head_count") or 0)
+                    kv_heads=int(meta.get(f"{arch}.attention.head_count_kv") or heads)
+                    embed=int(meta.get(f"{arch}.embedding_length") or 0)
+                    context=int(params.get("context_length") or meta.get(f"{arch}.context_length") or 0)
+                    if layers and heads and kv_heads and embed and context:
+                        try:
+                            from model_runtime import kv_cache_bytes
+                        except ImportError:
+                            from scripts.model_runtime import kv_cache_bytes
+                        kv_bytes=kv_cache_bytes(layers,context,kv_heads,embed//heads)
+                finally:
+                    gguf.close()
+            else:
+                context=params.get("context_length")
+            estimate=estimate_model_memory(file_bytes=file_bytes,
+                quantization=str(settings.get("quantization") or "4bit"),
+                context_length=int(context) if context else None,
+                kv_bytes=kv_bytes,weight_cache_mb=params.get("weight_cache_mb"),
+                disk_mode=str(params.get("disk_mode") or "auto"))
+        except Exception:
+            estimate=estimate_model_memory()
+        return monitor_snapshot(model_estimate=estimate,
+                                last_stats=dict(self.last_generation_stats))
 
     def list_memory_facts(self):
         try:
@@ -1199,10 +1278,10 @@ class Bridge:
                     if not isinstance(probe, str) or not probe.strip():
                         raise RuntimeError("模型已載入，但推論冒煙測試未產生有效文字。")
                     self.generator = candidate
-                    self.history=[m for m in load_recent_messages(max_messages=10,max_chars=12000) if m.get("role") in {"user","assistant"}]
+                    self.history=active_messages(max_messages=10,max_chars=12000)
                 # token/s: wrap whichever backend runs so the UI shows
                 # live speed while streaming and the average at the end.
-                rate_state={"tokens":0,"rate":0.0,"sent_at":0.0}
+                rate_state={"tokens":0,"rate":0.0,"sent_at":0.0,"started_at":time.monotonic(),"ttft_ms":None}
                 def _on_stats(tokens,rate):
                     rate_state["tokens"]=tokens;rate_state["rate"]=rate
                     now=time.monotonic()
@@ -1267,6 +1346,8 @@ class Bridge:
                         self._js_chat({"status":"正在回覆…"})
                     streamed={"text":"","sent":0}
                     def on_token(chunk):
+                        if rate_state["ttft_ms"] is None and chunk:
+                            rate_state["ttft_ms"]=round((time.monotonic()-rate_state["started_at"])*1000)
                         streamed["text"]+=chunk
                         if len(streamed["text"])-streamed["sent"]>=24:
                             streamed["sent"]=len(streamed["text"])
@@ -1283,13 +1364,20 @@ class Bridge:
                 if not isinstance(answer,str) or not answer.strip():
                     raise RuntimeError("模型沒有產生可用文字")
                 _append_bounded_history(self.history,"assistant",answer,12000)
-                try: append_exchange(text,answer)
+                try:
+                    append_exchange(text,answer)
+                    append_exchange_to_active(text,answer)
                 except Exception as exc: self._js_chat({"error":"回答已產生，但本機記憶寫入失敗："+str(exc)})
+                self.last_generation_stats={"ttft_ms":rate_state["ttft_ms"],
+                    "token_rate":round(rate_state["rate"],1) if rate_state["rate"]>0 else None,
+                    "tokens":rate_state["tokens"] or None}
                 self.status="就緒"
                 payload={"answer":answer,"thinking":False}
                 if rate_state["rate"]>0:
                     payload["token_rate"]=round(rate_state["rate"],1)
                     payload["tokens"]=rate_state["tokens"]
+                if rate_state["ttft_ms"] is not None:
+                    payload["ttft_ms"]=rate_state["ttft_ms"]
                 self._js_chat(payload)
             except GenerationCancelled:
                 self.status="就緒"

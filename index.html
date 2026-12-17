@@ -464,6 +464,12 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
           <div class="pv-row"><span>允許區域網路連線（0.0.0.0）<small id="pvServerWarning" style="display:none">警告：同一網路的裝置都能連到此伺服器並使用你的模型，建議同時設定 API key</small></span><label class="pv-switch"><input type="checkbox" id="pvServerExternal"><span class="pv-switch-track"><span></span></span></label></div>
           <div class="pv-row"><span id="pvServerCurl">curl http://127.0.0.1:1234/v1/chat/completions</span></div>
         </div>
+        <div class="pv-card" id="pvMultiChatMonitor">
+          <h4>多對話與系統監控 <span class="pv-badge">示範資料</span></h4>
+          <div class="pv-row"><span>對話清單<small>新增／切換／搜尋／刪除，匯出 Markdown 或 JSON</small></span></div>
+          <div class="pv-row"><span>RAM / CPU 即時占用<small>取不到的數據標示不可用，不顯示假數據</small></span></div>
+          <div class="pv-row"><span>模型記憶體估算 · TTFT · token/s<small>LAA 引擎未支援 GPU 加速（CPU 推論）</small></span></div>
+        </div>
         <div class="pv-card">
           <div class="pv-row"><span data-pv-i18n="theme">主題</span><select class="pv-select" id="pvThemeSettings" aria-label="主題"><option value="light" data-pv-i18n="themeLight">淺色</option><option value="dark" data-pv-i18n="themeDark">深色</option><option value="system" data-pv-i18n="themeSystem">系統</option></select></div>
           <div class="pv-row"><span data-pv-i18n="autoUpdate">自動更新</span><label class="pv-switch"><input type="checkbox" checked><span class="pv-switch-track"><span></span></span></label></div>
