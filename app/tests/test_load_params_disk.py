@@ -356,7 +356,7 @@ class UiStageBTests(unittest.TestCase):
                        "Chat template"):
             self.assertIn(marker, html)
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("kaptia-pages-v33", sw)
+        self.assertIn("kaptia-pages-v34", sw)
 
 
 if __name__ == "__main__":
