@@ -348,7 +348,7 @@ class UiStageBTests(unittest.TestCase):
                        "params=_generation_params"):
             self.assertIn(marker, bridge)
 
-    def test_preview_sync_and_sw_v32(self):
+    def test_preview_sync_and_sw_v33(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         for marker in ('id="pvLoadParams"', 'id="pvLoadNow"',
                        'id="pvUnloadNow"', 'id="pvParamDisk"',
@@ -356,7 +356,7 @@ class UiStageBTests(unittest.TestCase):
                        "Chat template"):
             self.assertIn(marker, html)
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("kaptia-pages-v32", sw)
+        self.assertIn("kaptia-pages-v33", sw)
 
 
 if __name__ == "__main__":
