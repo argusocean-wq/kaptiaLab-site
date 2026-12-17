@@ -29,7 +29,8 @@ try:
     from scripts.hf_explore import search_gguf_models, list_gguf_files, download_hf_gguf, list_local_models_detailed, delete_local_model
     from scripts.gguf_models import MODELS_DIR as GGUF_MODELS_DIR, ModelUnavailable as _ModelUnavailable, GenerationCancelled as _HfCancelled
     from environment_preflight import ensure_nodejs
-    from ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
+    from ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models, load_ollama_model, unload_ollama_model
+    from model_runtime import normalize_params, load_fields_changed, disk_speed_hint, measure_read_speed, DEFAULT_PARAMS
     from gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, GenerationCancelled, cancel_requested as _cancel_requested
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
@@ -47,7 +48,8 @@ except ImportError:
     from scripts.hf_explore import search_gguf_models, list_gguf_files, download_hf_gguf, list_local_models_detailed, delete_local_model
     from scripts.gguf_models import MODELS_DIR as GGUF_MODELS_DIR, ModelUnavailable as _ModelUnavailable, GenerationCancelled as _HfCancelled
     from scripts.environment_preflight import ensure_nodejs
-    from scripts.ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models
+    from scripts.ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models, load_ollama_model, unload_ollama_model
+    from scripts.model_runtime import normalize_params, load_fields_changed, disk_speed_hint, measure_read_speed, DEFAULT_PARAMS
     from scripts.gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, GenerationCancelled, cancel_requested as _cancel_requested
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.local_document_session import LocalDocumentSession
@@ -61,6 +63,15 @@ def _read_settings():
         return data if isinstance(data,dict) else {}
     except (OSError,ValueError):
         return {}
+
+def _write_settings(data):
+    ROOT.mkdir(parents=True,exist_ok=True)
+    temp=SETTINGS_PATH.with_suffix(".tmp")
+    temp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
+    temp.replace(SETTINGS_PATH)
+
+def _generation_params():
+    return normalize_params(_read_settings().get("generation_params"))
 
 class Bridge:
     def __init__(self):
@@ -97,6 +108,7 @@ class Bridge:
         self.attach_vision_lock=threading.RLock()
         self.attach_vision_busy=False
         self.attach_vision_state={"status":"尚未安裝","ok":False,"error":""}
+        self.loaded_info={"loaded":False,"loading":False,"detail":"尚未載入","mode_label":"","backend":"","needs_reload":False}
         self.hf_download={"status":"idle","percent":0,"detail":"","filename":""}
         self.hf_download_cancel=threading.Event()
 
@@ -129,7 +141,8 @@ class Bridge:
         ready=self.generator is not None
         prepare=self.model_prepare
         if ready:
-            model_status="模型已就緒"+(f"（{self.backend_label}）" if self.backend_label else "")
+            mode_label=self.loaded_info.get("mode_label","")
+            model_status="模型已就緒"+(f"（{self.backend_label}）" if self.backend_label else "")+(f" · {mode_label}" if mode_label else "")
         elif prepare.get("status")=="preparing":
             model_status=prepare.get("detail") or "正在準備模型…"
         elif prepare.get("status")=="ready":
@@ -143,7 +156,7 @@ class Bridge:
             build=version.get("build_tag","development")
         except (OSError,ValueError):
             build="development"
-        return {"build":build,"model_id":model,"model":model.split("/")[-1] if model else "未選擇模型","model_status":model_status,
+        return {"build":build,"load":dict(self.loaded_info),"model_id":model,"model":model.split("/")[-1] if model else "未選擇模型","model_status":model_status,
                 "ready":ready,"model_prepare":prepare,"backend":self.backend_label,"status":self.status,"hardware":hardware,"memory":memory,"quantization":quant,"model_catalog":catalog_payload(gpu_vram_gb)}
 
     def get_local_models(self):
@@ -180,6 +193,107 @@ class Bridge:
         # existing automatic download flow inside save_model_settings.
         quant=_read_settings().get("quantization") or "4bit"
         return self.save_model_settings(str(value or "").strip(),quant)
+
+    # ---- LM Studio stage B: load control + generation parameters ----
+    def _current_model_file(self):
+        """Local GGUF path for the selected model, if already downloaded."""
+        settings=_read_settings()
+        model=str(settings.get("model_id") or "").strip()
+        if model.startswith("builtin:"):
+            path=GGUF_MODELS_DIR/model[len("builtin:"):]
+            return path if path.is_file() else None
+        try:
+            from model_catalog import gguf_download_spec
+        except ImportError:
+            from scripts.model_catalog import gguf_download_spec
+        spec=gguf_download_spec(model,settings.get("quantization","4bit"))
+        if spec:
+            path=GGUF_MODELS_DIR/spec["filename"]
+            return path if path.is_file() else None
+        return None
+
+    def get_generation_params(self):
+        params=_generation_params()
+        template=""
+        path=self._current_model_file()
+        if path is not None:
+            try:
+                try:
+                    from laa_engine import read_chat_template
+                except ImportError:
+                    from scripts.laa_engine import read_chat_template
+                template=read_chat_template(path)[:8000]
+            except Exception:
+                template=""
+        return {"ok":True,"params":params,"defaults":dict(DEFAULT_PARAMS),
+                "chat_template_original":template,
+                "load":dict(self.loaded_info),
+                "gpu_label":"GPU 加速：LAA 引擎未支援（CPU 推論）；Ollama 模型由 Ollama 管理"}
+
+    def save_generation_params(self,params):
+        old=_generation_params()
+        new=normalize_params(params if isinstance(params,dict) else {})
+        data=_read_settings();data["generation_params"]=new
+        _write_settings(data)
+        needs_reload=bool(self.loaded_info.get("loaded")) and load_fields_changed(old,new)
+        if needs_reload:
+            self.loaded_info["needs_reload"]=True
+            self.loaded_info["detail"]="載入設定已變更，重新載入後生效"
+        return {"ok":True,"params":new,"needs_reload":needs_reload,
+                "load":dict(self.loaded_info)}
+
+    def reset_generation_params(self):
+        return self.save_generation_params(dict(DEFAULT_PARAMS))
+
+    def model_load_status(self):
+        return {"ok":True,"load":dict(self.loaded_info),
+                "params":_generation_params()}
+
+    def load_model_now(self):
+        if self.loaded_info.get("loading"):
+            return {"ok":False,"error":"模型正在載入。"}
+        if self.chat_busy:
+            return {"ok":False,"error":"模型正在回應，請等目前工作完成。"}
+        self.loaded_info={"loaded":False,"loading":True,"detail":"正在載入模型…",
+                          "mode_label":"","backend":"","needs_reload":False}
+        def worker():
+            try:
+                generator=self._load_generator_ollama_first(_read_settings(),explicit_load=True)
+                self.generator=generator
+                if self.history is None:
+                    self.history=[m for m in load_recent_messages(max_messages=10,max_chars=12000) if m.get("role") in {"user","assistant"}]
+            except Exception as exc:
+                self.generator=None
+                self.loaded_info={"loaded":False,"loading":False,
+                    "detail":friendly_status(exc),"mode_label":"","backend":"",
+                    "needs_reload":False}
+                self._log_runtime_error("load",f"{type(exc).__name__}: {exc}")
+        threading.Thread(target=worker,daemon=True).start()
+        return {"ok":True,"loading":True}
+
+    def unload_model_now(self):
+        if self.loaded_info.get("loading"):
+            return {"ok":False,"error":"模型正在載入，請等載入完成或停止生成。"}
+        if self.chat_busy:
+            return {"ok":False,"error":"模型正在回應，請先停止生成。"}
+        ollama_name=self.loaded_info.get("ollama_name","")
+        self.generator=None
+        self.backend_label=""
+        try:
+            try:
+                from laa_engine import unload_model
+            except ImportError:
+                from scripts.laa_engine import unload_model
+            unload_model()
+        except Exception:
+            pass
+        if ollama_name:
+            threading.Thread(target=lambda: unload_ollama_model(ollama_name),
+                             daemon=True).start()
+        self.loaded_info={"loaded":False,"loading":False,"detail":"尚未載入",
+                          "mode_label":"","backend":"","needs_reload":False}
+        self.model_prepare={"status":"idle","detail":""}
+        return {"ok":True,"load":dict(self.loaded_info)}
 
     def get_model_catalog(self):
         # Live HF metadata (downloads/author) over HTTPS, cached on disk;
@@ -783,6 +897,16 @@ class Bridge:
         # get_status().model_prepare; failure never blocks the save.
         self.generator=None
         self.backend_label=""
+        self.loaded_info={"loaded":False,"loading":False,"detail":"尚未載入",
+                          "mode_label":"","backend":"","needs_reload":False}
+        try:
+            try:
+                from laa_engine import unload_model as _unload_engine
+            except ImportError:
+                from scripts.laa_engine import unload_model as _unload_engine
+            _unload_engine()
+        except Exception:
+            pass
         self.model_prepare={"status":"preparing","detail":"正在準備模型…"}
         def prepare_worker():
             def say(text):
@@ -820,7 +944,7 @@ class Bridge:
         except Exception:
             pass
 
-    def _load_generator_ollama_first(self,settings):
+    def _load_generator_ollama_first(self,settings,explicit_load=False):
         """LAA's own engine is the only GGUF engine; Ollama optional."""
         model_id=str(settings.get("model_id") or "").strip()
         if not model_id.startswith("builtin:"):
@@ -838,9 +962,26 @@ class Bridge:
                     from scripts.laa_engine import build_engine_generator, EngineUnavailable
                 generator=build_engine_generator(
                     builtin["model_path"],
-                    cancel_check=_cancel_requested)
+                    cancel_check=_cancel_requested,
+                    params=_generation_params)
                 self.backend_label="LAA 引擎"
                 self.model_prepare={"status":"ready","detail":"模型已就緒","backend":"laa-engine"}
+                try:
+                    from laa_engine import loaded_model
+                except ImportError:
+                    from scripts.laa_engine import loaded_model
+                resident=loaded_model()
+                stats=resident.stats() if resident is not None else {}
+                decision=getattr(resident,"load_decision",None) or {}
+                mode_label="硬碟硬跑" if stats.get("mode")=="disk" else "記憶體模式"
+                detail=decision.get("reason") or mode_label
+                if stats.get("mode")=="disk":
+                    detail+="。"+disk_speed_hint(measure_read_speed(
+                        builtin["model_path"],16*1024*1024))
+                self.loaded_info={"loaded":True,"loading":False,
+                    "detail":detail,"mode_label":mode_label,
+                    "backend":"LAA 引擎","needs_reload":False,
+                    "model_path":builtin["model_path"],**stats}
                 return generator
             except Exception as exc:
                 # Unsupported arch/quant/tokenizer: report it plainly,
@@ -855,7 +996,21 @@ class Bridge:
             self.backend_label="Ollama"
             self.model_prepare={"status":"ready","detail":"模型已就緒",
                                 "ollama_name":result["ollama_name"]}
-            return build_ollama_generator(result["ollama_name"])
+            if explicit_load:
+                loaded=load_ollama_model(result["ollama_name"],
+                                         _generation_params())
+                if not loaded.get("ok"):
+                    say(loaded.get("reason","Ollama 載入失敗"))
+            params=_generation_params()
+            self.loaded_info={"loaded":True,"loading":False,
+                "detail":"Ollama 管理記憶體與 GPU；硬碟硬跑與 chat template 覆寫僅 LAA 引擎支援",
+                "mode_label":"Ollama","backend":"Ollama","needs_reload":False,
+                "ollama_name":result["ollama_name"],
+                "context_length":params.get("context_length") or 4096,
+                "threads":params.get("threads") or 0,
+                "gpu":"由 Ollama 管理"}
+            return build_ollama_generator(result["ollama_name"],
+                                          params=_generation_params)
         self._log_runtime_error("ollama",result.get("reason",""))
         say("正在以備援方式載入模型…")
         os.environ.pop("KAPTIA_SCRATCH_CHECKPOINT",None)
@@ -866,7 +1021,11 @@ class Bridge:
         os.environ["KAPTIA_ALLOW_CPU"]="1"
         from chat import _load_generator
         self.backend_label="備援（CPU/GPU 自動）"
-        return _load_generator()
+        generator=_load_generator()
+        self.loaded_info={"loaded":True,"loading":False,
+            "detail":"備援後端；載入參數僅部分適用","mode_label":"備援",
+            "backend":self.backend_label,"needs_reload":False}
+        return generator
 
     def _github_task_requested(self,user_text):
         lower=str(user_text).casefold()
@@ -982,10 +1141,15 @@ class Bridge:
                         if len(streamed["text"])-streamed["sent"]>=24:
                             streamed["sent"]=len(streamed["text"])
                             self._js_chat({"stream":streamed["text"]})
+                    panel=_generation_params()
+                    budget=panel.get("max_tokens") or _response_token_budget(text)
+                    temperature=panel.get("temperature")
+                    if temperature is None:
+                        temperature=_response_temperature(text)
                     if "on_token" in inspect.signature(_raw_generator).parameters:
-                        answer=self.generator(hist,max_new_tokens=_response_token_budget(text),temperature=_response_temperature(text),on_token=on_token)
+                        answer=self.generator(hist,max_new_tokens=budget,temperature=temperature,on_token=on_token)
                     else:
-                        answer=self.generator(hist,max_new_tokens=_response_token_budget(text),temperature=_response_temperature(text))
+                        answer=self.generator(hist,max_new_tokens=budget,temperature=temperature)
                 if not isinstance(answer,str) or not answer.strip():
                     raise RuntimeError("模型沒有產生可用文字")
                 _append_bounded_history(self.history,"assistant",answer,12000)
