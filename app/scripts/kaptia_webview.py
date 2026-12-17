@@ -31,7 +31,8 @@ try:
     from environment_preflight import ensure_nodejs
     from ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models, load_ollama_model, unload_ollama_model
     from model_runtime import normalize_params, load_fields_changed, disk_speed_hint, measure_read_speed, DEFAULT_PARAMS
-    from gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, GenerationCancelled, cancel_requested as _cancel_requested
+    from gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, clear_cancel as _clear_cancel, GenerationCancelled, cancel_requested as _cancel_requested
+    from local_server import LocalApiServer, normalize_server_settings, EXTERNAL_WARNING as _SERVER_EXTERNAL_WARNING
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -50,7 +51,8 @@ except ImportError:
     from scripts.environment_preflight import ensure_nodejs
     from scripts.ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models, load_ollama_model, unload_ollama_model
     from scripts.model_runtime import normalize_params, load_fields_changed, disk_speed_hint, measure_read_speed, DEFAULT_PARAMS
-    from scripts.gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, GenerationCancelled, cancel_requested as _cancel_requested
+    from scripts.gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, clear_cancel as _clear_cancel, GenerationCancelled, cancel_requested as _cancel_requested
+    from scripts.local_server import LocalApiServer, normalize_server_settings, EXTERNAL_WARNING as _SERVER_EXTERNAL_WARNING
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
@@ -72,6 +74,73 @@ def _write_settings(data):
 
 def _generation_params():
     return normalize_params(_read_settings().get("generation_params"))
+
+def _server_settings():
+    return normalize_server_settings(_read_settings().get("local_server"))
+
+class _ServerBusy(RuntimeError):
+    http_status=503
+    code="server_busy"
+
+class _LocalServerBackend:
+    """Stage C backend: local GGUF files via the LAA engine, plus
+    Ollama models, labelled by source.  Request options are merged
+    over the stage-B parameter panel (request wins)."""
+    def __init__(self,bridge):
+        self.bridge=bridge
+        self.entries={}
+    def list_models(self):
+        entries={}
+        for filename in list_builtin_models():
+            model_id=filename[:-5] if filename.lower().endswith(".gguf") else filename
+            entries.setdefault(model_id,{"id":model_id,"owned_by":"Local AI Agent",
+                "source":"LAA 引擎","aliases":[filename,"builtin:"+filename],
+                "_kind":"builtin","_filename":filename})
+        for name in list_local_models()["models"]:
+            entries.setdefault(name,{"id":name,"owned_by":"Ollama",
+                "source":"Ollama","aliases":[],"_kind":"ollama","_filename":""})
+        self.entries=entries
+        return list(entries.values())
+    def generate(self,model_id,messages,options,on_token):
+        if self.bridge.chat_busy:
+            raise _ServerBusy("Local AI Agent 正在回應桌面對話，請稍後再試。")
+        entry=self.entries.get(model_id)
+        if entry is None:
+            self.list_models();entry=self.entries.get(model_id)
+        if entry is None:
+            raise RuntimeError(f"找不到模型「{model_id}」，請重新查詢 /v1/models。")
+        merged=dict(_generation_params())
+        for key in ("temperature","top_p","top_k","repeat_penalty","max_tokens","seed"):
+            if options.get(key) is not None:merged[key]=options[key]
+        if options.get("system_prompt"):merged["system_prompt"]=options["system_prompt"]
+        merged=normalize_params(merged)
+        chat=[m for m in messages if m.get("role") in {"user","assistant"}]
+        counted={"tokens":0}
+        def on_stats(tokens,rate):counted["tokens"]=tokens
+        max_new=merged.get("max_tokens") or 512
+        if entry["_kind"]=="builtin":
+            path=GGUF_MODELS_DIR/entry["_filename"]
+            if not path.is_file():
+                raise RuntimeError("模型檔案已不存在，請重新下載或改用其他模型。")
+            try:
+                from laa_engine import build_engine_generator
+            except ImportError:
+                from scripts.laa_engine import build_engine_generator
+            _clear_cancel()  # a stale UI stop must not kill API calls
+            generator=build_engine_generator(path,cancel_check=_cancel_requested,params=merged)
+            text=generator(chat,max_new_tokens=max_new,on_token=on_token,on_stats=on_stats)
+            self.bridge.backend_label="LAA 引擎"
+            self.bridge.loaded_info={"loaded":True,"loading":False,
+                "detail":"本地伺服器使用中","mode_label":"LAA 引擎",
+                "backend":"LAA 引擎","needs_reload":False,"model_path":str(path)}
+        else:
+            generator=build_ollama_generator(entry["id"],params=merged)
+            text=generator(chat,max_new_tokens=max_new,on_token=on_token,on_stats=on_stats)
+            self.bridge.backend_label="Ollama"
+            self.bridge.loaded_info={"loaded":True,"loading":False,
+                "detail":"本地伺服器使用中（Ollama）","mode_label":"Ollama",
+                "backend":"Ollama","needs_reload":False,"ollama_name":entry["id"]}
+        return {"text":text,"completion_tokens":counted["tokens"] or None}
 
 class Bridge:
     def __init__(self):
@@ -111,6 +180,7 @@ class Bridge:
         self.loaded_info={"loaded":False,"loading":False,"detail":"尚未載入","mode_label":"","backend":"","needs_reload":False}
         self.hf_download={"status":"idle","percent":0,"detail":"","filename":""}
         self.hf_download_cancel=threading.Event()
+        self.local_server=None
 
     def _js_chat(self,payload):
         try:
@@ -294,6 +364,66 @@ class Bridge:
                           "mode_label":"","backend":"","needs_reload":False}
         self.model_prepare={"status":"idle","detail":""}
         return {"ok":True,"load":dict(self.loaded_info)}
+
+    # ---- LM Studio stage C: OpenAI-compatible local server ----
+    def _local_server_status(self):
+        settings=_server_settings()
+        if self.local_server is not None and self.local_server.running:
+            status=self.local_server.status()
+        else:
+            status={"running":False,
+                    "host":"0.0.0.0" if settings["allow_external"] else "127.0.0.1",
+                    "port":settings["port"],
+                    "base_url":f"http://127.0.0.1:{settings['port']}/v1",
+                    "allow_external":settings["allow_external"],
+                    "warning":_SERVER_EXTERNAL_WARNING if settings["allow_external"] else "",
+                    "api_key_set":bool(settings["api_key"]),
+                    "request_count":0,"recent_logs":[]}
+        models=[]
+        try:
+            models=[{"id":m["id"],"source":m["source"]}
+                    for m in _LocalServerBackend(self).list_models()]
+        except Exception:
+            models=[]
+        return {"ok":True,"server":status,"settings":settings,"models":models}
+
+    def local_server_status(self):
+        return self._local_server_status()
+
+    def start_local_server(self,settings=None):
+        if self.local_server is not None and self.local_server.running:
+            return self._local_server_status()
+        normalized=normalize_server_settings(
+            settings if isinstance(settings,dict) else _server_settings())
+        data=_read_settings();data["local_server"]=normalized
+        _write_settings(data)
+        def log_sink(entry):
+            # Time/path/model/tokens/duration only; never content.
+            try:
+                log_dir=ROOT/"logs";log_dir.mkdir(parents=True,exist_ok=True)
+                with (log_dir/"local-server.log").open("a",encoding="utf-8") as fh:
+                    fh.write("{time} {method} {path} model={model} "
+                             "status={status} prompt_tokens={prompt_tokens} "
+                             "completion_tokens={completion_tokens} "
+                             "duration_ms={duration_ms}\n".format(**entry))
+            except Exception:
+                pass
+        server=LocalApiServer(_LocalServerBackend(self),normalized,
+                              panel_params=_generation_params,
+                              log_sink=log_sink)
+        try:
+            server.start()
+        except Exception as exc:
+            return {"ok":False,"error":str(exc),
+                    **{k:v for k,v in self._local_server_status().items() if k!="ok"}}
+        self.local_server=server
+        return self._local_server_status()
+
+    def stop_local_server(self):
+        if self.local_server is not None:
+            self.local_server.stop()
+            self.local_server=None
+        return self._local_server_status()
 
     def get_model_catalog(self):
         # Live HF metadata (downloads/author) over HTTPS, cached on disk;
@@ -1383,9 +1513,15 @@ def main():
             window.events.shown += lambda: apply_windows_window_icon(window,icon_path)
         except Exception:
             pass
-        webview.start(debug=False,gui="edgechromium")
+        try:
+            webview.start(debug=False,gui="edgechromium")
+        finally:
+            api.stop_local_server()
     else:
-        webview.start(debug=False)
+        try:
+            webview.start(debug=False)
+        finally:
+            api.stop_local_server()
 
 if __name__=="__main__":
     main()
