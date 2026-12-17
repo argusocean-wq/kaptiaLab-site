@@ -126,7 +126,9 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn('downloadReady === true', self.html)
         self.assertNotIn("github.com", self.html.lower())
         self.assertNotIn("raw.githubusercontent.com", self.html.lower())
-        self.assertIn('a.setAttribute("download", "Kaptia-Setup.exe")', self.html)
+        # Release-list downloads route through the EULA setup dialog.
+        self.assertIn("kaptiaOpenSetupDialog", self.html)
+        self.assertIn('id="eulaAgree"', self.html)
         self.assertIn("installer.size_bytes", self.html)
         gate = self.html.split("const versionReady =", 1)[1].split("const checkedInstaller =", 1)[0]
         self.assertIn('installer.tag_name || "") === latestTag', gate)
@@ -168,7 +170,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("new AbortController()", self.sw)
         self.assertIn("if (response.status >= 500)", self.sw)
         self.assertIn("A storage/quota failure must not discard a good network response", self.sw)
-        self.assertIn("const CACHE = \"kaptia-pages-v34\"", self.sw)
+        self.assertIn("const CACHE = \"kaptia-pages-v35\"", self.sw)
 
     def test_interface_preview_is_clickable_but_composer_is_inert(self) -> None:
         self.assertIn("interface-preview", self.parser.ids)

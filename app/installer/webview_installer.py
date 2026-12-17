@@ -19,6 +19,7 @@ try:
 except ImportError:
  BUILD_NUMBER, BUILD_TAG, SOURCE_COMMIT, SOURCE_SHA256 = 0, "development", "", ""
 ROOT=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"Kaptia"
+EULA_VERSION="2026-12-17-draft"
 PAYLOAD_ROOT=Path(getattr(sys,"_MEIPASS",REPO_ROOT))/"payload"
 EMBEDDED_CORE_ZIP=PAYLOAD_ROOT/"kaptia-core-source.zip"
 def _create_app_shortcuts(pythonw: Path, app_dir: Path, icon_path: Path, create_desktop: bool = True):
@@ -174,7 +175,7 @@ def _winget_path():
  return str(candidate) if candidate.is_file() else None
 
 class InstallerAPI:
- def __init__(self): self.lock=threading.RLock();self.busy=False;self.language="zh-TW";self.hardware=None;self.create_desktop_shortcut=True
+ def __init__(self): self.lock=threading.RLock();self.busy=False;self.language="zh-TW";self.hardware=None;self.create_desktop_shortcut=True;self.eula_accepted=False
  def _js(self,d):
   try:
    if webview.windows:webview.windows[0].evaluate_js("update("+json.dumps(d,ensure_ascii=False)+")")
@@ -244,7 +245,19 @@ class InstallerAPI:
    gpu=", ".join(f"{g.get('name')} ({g.get('vram_mb') or '?'} MB)" for g in r.gpus) or "GPU telemetry unavailable"
    return {"summary":f"{r.os_name} · {r.architecture} · {r.cpu_logical_cores} CPU threads · RAM {r.ram_total_gb} GB · {gpu} · {r.profile_label}"}
   except Exception as e:return {"summary":f"掃描失敗，使用安全預設：{type(e).__name__}: {e}"}
- def start_install(self,create_desktop_shortcut=True):
+ def eula_status(self):
+  accepted=False
+  try:
+   data=json.loads((ROOT/"settings.json").read_text(encoding="utf-8"))
+   accepted=isinstance(data,dict) and data.get("eula_accepted_version")==EULA_VERSION
+  except (OSError,ValueError):accepted=False
+  return {"version":EULA_VERSION,"accepted":accepted}
+ def start_install(self,create_desktop_shortcut=True,eula_accepted=False):
+  # EULA gate: fresh installs must agree in the UI; updates that already
+  # accepted the same EULA version are not asked again.
+  if not (eula_accepted or self.eula_status()["accepted"]):
+   return {"ok":False,"error":"尚未同意 EULA 授權合約，無法安裝。"}
+  self.eula_accepted=bool(eula_accepted)
   with self.lock:
    if self.busy:return {"ok":False,"error":"安裝程序已在執行"}
    self.busy=True
@@ -340,6 +353,9 @@ class InstallerAPI:
    settings_data.setdefault("model_id","")
    settings_data.setdefault("quantization","4bit")
    settings_data.setdefault("auto_updates",True)
+   settings_data["eula_accepted_version"]=EULA_VERSION
+   from datetime import datetime as _dt
+   settings_data["eula_accepted_at"]=_dt.now().astimezone().isoformat()
    settings_tmp=settings.with_suffix(".tmp")
    settings_tmp.write_text(json.dumps(settings_data,ensure_ascii=False,indent=2),encoding="utf-8")
    settings_tmp.replace(settings)

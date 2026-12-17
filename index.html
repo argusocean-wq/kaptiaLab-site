@@ -288,6 +288,23 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
   .pv-page{padding:22px 16px}
 }
 @media(prefers-reduced-motion:reduce){.pv-shell *{transition:none!important}}
+/* Hermes-style shell preview: 80px icon rail, 15px workspace card inset
+   6px, 40px titlebar with window controls, 48px chat bar. */
+.pv-shell{grid-template-columns:80px 224px minmax(0,1fr);gap:6px;padding:6px;background:var(--pv-side)}
+.pv-rail{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0}
+.pv-rail button{width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:var(--pv-muted);font:inherit;font-size:17px;cursor:pointer}
+.pv-rail button:hover,.pv-rail button.active{background:var(--pv-panel2);color:var(--pv-text)}
+.pv-side{border:1px solid var(--pv-line);border-radius:15px;background:var(--pv-bg)}
+.pv-main{border:1px solid var(--pv-line);border-radius:15px;overflow:hidden;background:var(--pv-bg)}
+.pv-topbar{height:40px;flex-basis:40px;padding:0 8px 0 18px}
+.pv-window-controls{display:inline-flex;gap:2px;margin-left:6px}
+.pv-window-controls span{width:42px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--pv-muted);font-size:13px}
+.pv-composer{min-height:48px}
+.setup-eula{margin-top:18px}
+.setup-eula pre{max-height:220px;overflow:auto;white-space:pre-wrap;border:1px solid #e5e5e5;border-radius:12px;background:#fafafa;padding:14px;font:12px/1.7 ui-monospace,monospace;color:#333}
+.setup-eula label{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:13px;line-height:1.6;cursor:pointer}
+@media(max-width:800px){.pv-shell{grid-template-columns:64px minmax(0,1fr)}.pv-side{display:none}}
+
 </style>
 
 </head>
@@ -335,6 +352,12 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 <section id="interface-preview" aria-labelledby="preview-title">
 <div class="eyebrow">INTERFACE PREVIEW</div><h2 id="preview-title" data-pv-i18n="title">介面預覽</h2>
 <div class="pv-shell" id="pvShell">
+  <aside class="pv-rail" aria-label="Local AI Agent">
+      <button type="button" class="active" data-pv-view="chat" title="對話">◫</button>
+      <button type="button" data-pv-view="models" title="模型">◎</button>
+      <button type="button" data-pv-view="plugins" title="插件">▦</button>
+      <button type="button" data-pv-view="settings" title="設定">⚙</button>
+    </aside>
   <aside class="pv-side">
     <div class="pv-brand"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#000"/><path d="M176 128v256h160v-64H240V128z" fill="#fff"/><circle cx="352" cy="176" r="32" fill="#fff"/></svg><span>Local AI Agent<small data-pv-i18n="workspace">個人助理工作區</small></span></div>
     <nav class="pv-nav" aria-label="Local AI Agent">
@@ -353,7 +376,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
   </aside>
   <div class="pv-main">
     <div class="pv-topbar">
-      <div class="pv-crumb"><span class="pv-dot"></span><strong id="pvViewTitle">新對話</strong><span>/</span><span id="pvModelLabel">Qwen3 8B</span></div><div class="pv-top-actions"><span class="pv-update-pill" id="pvUpdatePill"><span>新版本 v2.26</span><button type="button" class="pv-update-go" id="pvUpdateGo">更新</button><button type="button" class="pv-update-close" id="pvUpdateClose" aria-label="關閉">×</button></span><button type="button" class="pv-gear-btn" data-pv-view="settings" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button></div>
+      <div class="pv-crumb"><span class="pv-dot"></span><strong id="pvViewTitle">新對話</strong><span>/</span><span id="pvModelLabel">Qwen3 8B</span></div><div class="pv-top-actions"><span class="pv-update-pill" id="pvUpdatePill"><span>新版本 v2.26</span><button type="button" class="pv-update-go" id="pvUpdateGo">更新</button><button type="button" class="pv-update-close" id="pvUpdateClose" aria-label="關閉">×</button></span><button type="button" class="pv-gear-btn" data-pv-view="settings" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button><span class="pv-window-controls" aria-hidden="true"><span>─</span><span>▢</span><span>✕</span></span></div>
     </div>
 
     <div class="pv-view active" data-pv-panel="chat">
@@ -516,6 +539,21 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
       <div class="setup-hardware-row"><span>GPU / VRAM</span><strong>需由安裝程式確認</strong></div>
       <div class="setup-hardware-row"><span>建議配置</span><strong>等待檢查</strong></div>
     </div>
+    <div class="setup-eula">
+      <label for="eulaText" style="font-size:13px;font-weight:650">授權合約（EULA）</label>
+      <pre id="eulaText" tabindex="0">Local AI Agent 最終使用者授權合約（EULA）
+草稿版本：2026-12-17-draft（待產品負責人確認，不構成法律意見）
+下載、安裝或使用本軟體，即表示同意本合約；不同意請勿下載或安裝。
+1. 授權範圍：非專屬、不可轉讓授權，於你擁有或控制的裝置安裝使用；不得出租、出售或再授權。
+2. 禁止事項：除法律允許外，不得逆向工程、移除權利標示、規避安全或授權機制。
+3. 第三方模型與元件：依其各自授權條款提供，不屬於本合約範圍；非官方或去限制模型由社群提供，使用前請確認其授權。
+4. 本地運行與隱私：對話與記憶預設保存在你的裝置，不自動上傳；自行設定外部 API 時資料可能傳送至該服務商。
+5. AI 輸出：可能不正確或不完整，應自行查證；不提供醫療、法律、財務等專業意見。
+6. 免責：本軟體依「現狀」提供，不附任何保證；法律允許範圍內不負間接或衍生損害責任。
+7. 終止：違反本合約時授權自動終止，應停止使用並移除。
+8. 其他：條款更新時將於下載或安裝時提示重新確認。</pre>
+      <label><input type="checkbox" id="eulaAgree">我已閱讀並同意 EULA 授權合約</label>
+    </div>
     <p class="setup-warning" id="setupWarning">瀏覽器只能提供部分硬體資訊，無法可靠讀取 GPU 型號與 VRAM。本站目前提供通用 Windows Setup；安裝程式必須在本機完成精確偵測後，才能選擇對應運算元件。</p>
     <div class="setup-dialog-actions">
       <button class="btn secondary" type="button" id="setupCancel">取消</button>
@@ -589,8 +627,11 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     if (isLatest && installerMetadata) {
       const links = node("div", "release-links");
       const a = node("a", "", releaseText(6));
-      a.href = downloadUrl;
-      a.setAttribute("download", "Kaptia-Setup.exe");
+      a.href = "#";
+      a.addEventListener("click", event => {
+        event.preventDefault();
+        if (window.kaptiaOpenSetupDialog) window.kaptiaOpenSetupDialog();
+      });
       links.appendChild(a);
       card.appendChild(links);
 
@@ -688,6 +729,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
   const hardware = document.getElementById("setupHardware");
   const warning = document.getElementById("setupWarning");
   const confirm = document.getElementById("setupConfirm");
+  const eulaAgree = document.getElementById("eulaAgree");
   const languageTag = document.getElementById("languageTag");
   let installerReady = false;
   window.addEventListener("kaptia-installer-readiness", event => {
@@ -899,24 +941,27 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
       + row(L[4],"安裝時由 Windows 本機確認")
       + row(L[5],profile);
     const supportedPlatform = installerReady && isWindows && (architecture === "x86" || architecture === "x86_64" || architecture === "amd64" || architecture === "未知");
-    confirm.disabled = !supportedPlatform;
+    confirm.disabled = !(supportedPlatform && eulaAgree && eulaAgree.checked);
     warning.textContent = !installerReady ? "尚未通過版本驗證，暫停下載。" : (supportedPlatform ? L[6] : L[7]);
     warning.dataset.supported = String(supportedPlatform);
   }
   applyLanguage();
   languageTag.value=language.value;
   function openDialog(){
+    if (eulaAgree) eulaAgree.checked = false;
     inspect();
     if (typeof dialog.showModal === "function") dialog.showModal();
     else alert("請使用支援 HTML Dialog 的新版瀏覽器。");
   }
   document.querySelectorAll("[data-setup-open]").forEach(el=>el.addEventListener("click",openDialog));
+  if (eulaAgree) eulaAgree.addEventListener("change",inspect);
+  window.kaptiaOpenSetupDialog = openDialog;
   document.getElementById("setupCancel").addEventListener("click",()=>dialog.close());
   language.addEventListener("change",()=>{ applyLanguage(); inspect(); });
   languageTag.addEventListener("change",()=>{ language.value=languageTag.value; applyLanguage(); inspect(); });
   applyLanguage();
   confirm.addEventListener("click",()=>{
-    if(confirm.disabled) return;
+    if(confirm.disabled || !(eulaAgree && eulaAgree.checked)) return;
     const lang = language.value;
     applyLanguage();
     const url = new URL("./downloads/Kaptia-Setup.exe",location.href);
