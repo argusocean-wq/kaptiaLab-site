@@ -171,6 +171,8 @@ class Bridge:
             try:self.workspace.set_root(saved_workspace)
             except (OSError,ValueError):pass
         self.status="就緒"
+        self._window=None
+        self._window_maximized=False
         self.generator=None
         self.history=None
         self.chat_lock=threading.RLock()
@@ -1459,6 +1461,47 @@ class Bridge:
         except Exception as exc:
             return {"ok":False,"active":False,"error":f"{type(exc).__name__}: {exc}"}
 
+
+    # --- Frameless window chrome (Hermes-style shell) ---
+    def _win(self):
+        return getattr(self,"_window",None)
+
+    def window_minimize(self):
+        window=self._win()
+        if window is None:return {"ok":False,"error":"視窗尚未就緒"}
+        try:window.minimize()
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+        return {"ok":True}
+
+    def window_toggle_maximize(self):
+        window=self._win()
+        if window is None:return {"ok":False,"error":"視窗尚未就緒"}
+        try:
+            if self._window_maximized:
+                window.restore();self._window_maximized=False
+            else:
+                window.maximize();self._window_maximized=True
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+        return {"ok":True,"maximized":self._window_maximized}
+
+    def window_close(self):
+        window=self._win()
+        if window is None:return {"ok":False,"error":"視窗尚未就緒"}
+        try:window.destroy()
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+        return {"ok":True}
+
+    def window_set_bounds(self,x,y,width,height):
+        """Edge-resize from the custom handles; clamps to the min size."""
+        window=self._win()
+        if window is None:return {"ok":False,"error":"視窗尚未就緒"}
+        if self._window_maximized:return {"ok":False,"error":"最大化時不可縮放"}
+        try:
+            width=max(1050,int(width));height=max(680,int(height))
+            window.move(int(x),int(y));window.resize(width,height)
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+        return {"ok":True,"width":width,"height":height}
+
     def get_update_settings(self):
         settings=_read_settings()
         return {"auto_updates":settings.get("auto_updates",True) is not False}
@@ -1591,7 +1634,8 @@ def main():
             raise
     api=Bridge()
     ui_path=APP_DIR/"ui"/"web"/"index.html"
-    window=webview.create_window("Local AI Agent · Personal Assistant",str(ui_path),js_api=api,width=1440,height=900,min_size=(1050,680),background_color="#1b1d1e")
+    window=webview.create_window("Local AI Agent · Personal Assistant",str(ui_path),js_api=api,width=1440,height=900,min_size=(1050,680),background_color="#f6f6f5",frameless=True,easy_drag=False)
+    api._window=window
     if os.name == "nt":
         try:
             from kaptia_windows_icon import apply_windows_window_icon

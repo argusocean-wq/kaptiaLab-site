@@ -259,7 +259,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn('id="pvTokenRate"', preview)
         self.assertIn("token/s", preview)
         sw = (self.root / "sw.js").read_text()
-        self.assertIn("kaptia-pages-v34", sw)
+        self.assertIn("kaptia-pages-v35", sw)
 
     def test_numpy_is_runtime_dependency(self):
         req = (self.root / "app/requirements.txt").read_text()

@@ -232,10 +232,40 @@ body{background:var(--bg);}
 @keyframes local-ai-agent-thinking{0%,100%{opacity:.4;transform:translateY(1px)}50%{opacity:1;transform:translateY(0)}}
 #composer-state.is-complete::before{display:inline-block;opacity:1;transform:translateY(0);transition:opacity 300ms ease-out}
 @media(prefers-reduced-motion:reduce){#composer-state.is-thinking::before{animation:none;opacity:.85;transform:none}#composer-state.is-complete::before{transition:none}}
+
+/* Hermes-style shell + frameless window chrome.
+   80px icon rail, workspace card inset 6px with 15px radius, 40px custom
+   titlebar doubling as the pywebview drag region, 48px chat bar.
+   Existing IDs, classes and handlers are preserved. */
+.app{grid-template-columns:80px 240px minmax(0,1fr);gap:6px;padding:6px;background:var(--side)}
+.rail{display:flex;background:transparent;border-right:0;padding:10px 0;align-items:center}
+.rail-btn{width:44px;height:44px;border-radius:12px;color:var(--muted)}
+.rail-btn:hover,.rail-btn.active{background:var(--panel2);color:var(--text)}
+.sidebar{border:1px solid var(--line);border-radius:15px;background:var(--bg);overflow:hidden}
+.main{border:1px solid var(--line);border-radius:15px;background:var(--bg);overflow:hidden;box-shadow:var(--shadow-soft)}
+.topbar{height:40px;flex-basis:40px;padding:0 8px 0 18px;background:var(--bg);-webkit-app-region:drag;user-select:none}
+.topbar button,.topbar select,.topbar a{-webkit-app-region:no-drag}
+.window-controls{display:inline-flex;align-items:center;gap:2px;margin-left:6px}
+.window-btn{width:42px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.window-btn:hover{background:var(--panel2);color:var(--text)}
+.window-btn.window-close:hover{background:#c42b1c;color:#fff}
+.composer{min-height:48px}
+.resize-handle{position:fixed;z-index:60;background:transparent}
+.resize-handle[data-edge="n"]{top:0;left:10px;right:10px;height:6px;cursor:ns-resize}
+.resize-handle[data-edge="s"]{bottom:0;left:10px;right:10px;height:6px;cursor:ns-resize}
+.resize-handle[data-edge="w"]{left:0;top:10px;bottom:10px;width:6px;cursor:ew-resize}
+.resize-handle[data-edge="e"]{right:0;top:10px;bottom:10px;width:6px;cursor:ew-resize}
+.resize-handle[data-edge="nw"]{top:0;left:0;width:12px;height:12px;cursor:nwse-resize}
+.resize-handle[data-edge="se"]{bottom:0;right:0;width:12px;height:12px;cursor:nwse-resize}
+.resize-handle[data-edge="ne"]{top:0;right:0;width:12px;height:12px;cursor:nesw-resize}
+.resize-handle[data-edge="sw"]{bottom:0;left:0;width:12px;height:12px;cursor:nesw-resize}
+@media(max-width:850px){.app{grid-template-columns:80px 200px minmax(0,1fr)}}
+@media(max-width:640px){.app{grid-template-columns:64px minmax(0,1fr);gap:4px;padding:4px}.sidebar{display:none}.rail{display:flex}}
 </style>
 </head>
 <body>
 <div class="app">
+<div class="resize-handle" data-edge="n" aria-hidden="true"></div><div class="resize-handle" data-edge="s" aria-hidden="true"></div><div class="resize-handle" data-edge="w" aria-hidden="true"></div><div class="resize-handle" data-edge="e" aria-hidden="true"></div><div class="resize-handle" data-edge="nw" aria-hidden="true"></div><div class="resize-handle" data-edge="ne" aria-hidden="true"></div><div class="resize-handle" data-edge="sw" aria-hidden="true"></div><div class="resize-handle" data-edge="se" aria-hidden="true"></div>
 <aside class="rail">
  <div class="logo"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#000"/><path d="M176 128v256h160v-64H240V128z" fill="#fff"/><circle cx="352" cy="176" r="32" fill="#fff"/></svg></div>
  <button class="rail-btn active" title="對話" data-page="chat">◫</button>
@@ -257,7 +287,7 @@ body{background:var(--bg);}
  <div class="side-bottom">LOCAL SESSION<br><span id="local-status">尚未載入模型</span></div>
 </aside>
 <main class="main">
- <header class="topbar"><div class="crumb"><span class="dot" id="state-dot"></span><strong id="top-title">新對話</strong><span style="color:#737b7d">/</span><span id="model-label">Local AI Agent Assistant</span></div><div class="top-actions"><span class="update-pill" id="update-pill"><span id="update-pill-text"></span><button type="button" class="update-go" id="update-go">更新</button><button type="button" class="update-close" id="update-close" aria-label="關閉">×</button></span><button class="gear-btn" data-page="settings" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button></div></header>
+ <header class="topbar pywebview-drag-region" id="titlebar"><div class="crumb"><span class="dot" id="state-dot"></span><strong id="top-title">新對話</strong><span style="color:#737b7d">/</span><span id="model-label">Local AI Agent Assistant</span></div><div class="top-actions"><span class="update-pill" id="update-pill"><span id="update-pill-text"></span><button type="button" class="update-go" id="update-go">更新</button><button type="button" class="update-close" id="update-close" aria-label="關閉">×</button></span><button class="gear-btn" data-page="settings" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button><span class="window-controls"><button type="button" class="window-btn" id="window-minimize" aria-label="最小化" title="最小化">─</button><button type="button" class="window-btn" id="window-maximize" aria-label="最大化／還原" title="最大化／還原">▢</button><button type="button" class="window-btn window-close" id="window-close" aria-label="關閉" title="關閉">✕</button></span></div></header>
  <section class="workspace-body" id="chat-layout">
   <div class="chat-area">
    <div class="messages" id="messages">
@@ -828,5 +858,31 @@ async function loadLocalModels(){const d=await call('get_local_models');const se
 $('local-model').onchange=async e=>{const v=e.target.value;if(!v)return;const r=await call('select_local_model',v);if(!r?.ok)return toast(r?.error||'切換失敗');toast('正在準備模型，完成後可直接聊天');await refresh()};
 $('save-model').onclick=async()=>{const m=selectedCatalogModel();const id=m?m.id:$('model-id').value.trim(),q=$('quantization').value;if(!id)return toast('模型識別碼不可空白');$('node-status').textContent='正在準備模型…';const r=await call('save_model_settings',id,q);if(!r?.ok){$('node-status').textContent='';return toast(r?.error||'儲存失敗')}toast('正在下載模型，完成後可直接聊天');const poll=setInterval(async()=>{const d=await call('get_status');const prep=d?.model_prepare||{};if(prep.detail)$('node-status').textContent=prep.detail;if(prep.status==='ready'){clearInterval(poll);$('node-status').textContent='模型已下載，可直接聊天';toast('模型已就緒')}else if(prep.status==='fallback'){clearInterval(poll);$('node-status').textContent='將使用備援方式運行模型';toast('模型已套用')}},1500)};
 window.addEventListener('pywebviewready',()=>{refresh();loadEvents();loadCloudCompute();refreshGitHubPluginStatus();switchPage('chat');setInterval(()=>call('poll_reminders'),60000)});
+
+/* Frameless window chrome: custom controls + edge resize via the bridge.
+   Dragging uses pywebview's .pywebview-drag-region on the titlebar. */
+$('window-minimize').onclick=()=>call('window_minimize');
+$('window-maximize').onclick=()=>call('window_toggle_maximize');
+$('window-close').onclick=()=>call('window_close');
+$('titlebar').addEventListener('dblclick',e=>{if(!e.target.closest('button,select,a,input'))call('window_toggle_maximize')});
+document.querySelectorAll('.resize-handle').forEach(handle=>{
+ handle.addEventListener('mousedown',e=>{
+  e.preventDefault();
+  const edge=handle.dataset.edge,startX=e.screenX,startY=e.screenY;
+  const startW=window.innerWidth,startH=window.innerHeight;
+  const startLeft=window.screenX,startTop=window.screenY;
+  const move=ev=>{
+   const dx=ev.screenX-startX,dy=ev.screenY-startY;
+   let x=startLeft,y=startTop,w=startW,h=startH;
+   if(edge.includes('e'))w=startW+dx;
+   if(edge.includes('s'))h=startH+dy;
+   if(edge.includes('w')){w=startW-dx;x=startLeft+dx}
+   if(edge.includes('n')){h=startH-dy;y=startTop+dy}
+   call('window_set_bounds',Math.round(x),Math.round(y),Math.round(w),Math.round(h));
+  };
+  const up=()=>{window.removeEventListener('mousemove',move);window.removeEventListener('mouseup',up)};
+  window.addEventListener('mousemove',move);window.addEventListener('mouseup',up);
+ });
+});
 </script>
 </body></html>
