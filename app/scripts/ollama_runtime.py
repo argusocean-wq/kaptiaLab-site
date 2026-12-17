@@ -236,23 +236,87 @@ def prepare_model(model_id: str, quantization: str = "4bit",
             "reason": f"模型下載失敗：{last_error}"}
 
 
+def ollama_options(params: dict | None, max_new_tokens: int,
+                   temperature: float | None) -> dict[str, Any]:
+    """Map panel parameters to Ollama options (supported ones only).
+
+    Chat-template override and disk-bound mode are LAA-engine features;
+    Ollama manages its own template and memory, so they are not faked
+    here -- the UI labels them as such.
+    """
+    panel = params if isinstance(params, dict) else {}
+    if temperature is None:
+        temperature = panel.get("temperature")
+        temperature = 0.35 if temperature is None else temperature
+    options: dict[str, Any] = {
+        "num_predict": max(1, min(int(max_new_tokens), 32768)),
+        "num_ctx": int(panel.get("context_length") or 4096),
+        "temperature": max(0.0, min(float(temperature), 2.0)),
+        "top_p": float(panel.get("top_p", 0.95)),
+        "top_k": int(panel.get("top_k", 40)),
+        "repeat_penalty": float(panel.get("repeat_penalty", 1.1)),
+    }
+    if panel.get("threads"):
+        options["num_thread"] = int(panel["threads"])
+    if panel.get("seed") is not None:
+        options["seed"] = int(panel["seed"])
+    return options
+
+
+def load_ollama_model(ollama_name: str, params: dict | None = None, *,
+                      opener: Callable | None = None) -> dict[str, Any]:
+    """Ask Ollama to load the model into memory (empty generate)."""
+    payload = {"model": ollama_name, "keep_alive": "30m",
+               "options": ollama_options(params, 1, 0.0)}
+    try:
+        with _request("/api/generate", payload, timeout=1800,
+                      opener=opener) as response:
+            json.loads(response.read().decode("utf-8", "replace") or "{}")
+        return {"ok": True, "status": "loaded", "backend": "ollama"}
+    except Exception as exc:
+        return {"ok": False, "status": "failed",
+                "reason": f"Ollama 載入失敗：{exc}"}
+
+
+def unload_ollama_model(ollama_name: str, *,
+                        opener: Callable | None = None) -> dict[str, Any]:
+    """Ask Ollama to unload the model (keep_alive=0)."""
+    payload = {"model": ollama_name, "keep_alive": 0}
+    try:
+        with _request("/api/generate", payload, timeout=120,
+                      opener=opener) as response:
+            response.read()
+        return {"ok": True, "status": "unloaded", "backend": "ollama"}
+    except Exception as exc:
+        return {"ok": False, "status": "failed",
+                "reason": f"Ollama 卸載失敗：{exc}"}
+
+
 def build_ollama_generator(ollama_name: str, *,
-                           opener: Callable | None = None) -> Callable:
+                           opener: Callable | None = None,
+                           params: Any = None) -> Callable:
     """Return generate(messages, max_new_tokens, temperature) via /api/chat.
 
-    Tool loops keep working through the same text protocol as before;
-    models without native tool support simply answer in text, which the
-    agent loop already handles honestly.
+    ``params`` is a normalized parameter dict or a callable returning
+    one, read fresh per generation.  Explicit call arguments win.
     """
-    def generate(messages, max_new_tokens=512, temperature=0.35, on_stats=None,
-                 on_token=None):
-        prepared = [{"role": "system", "content": SYSTEM_PROMPT}]
+    def _params() -> dict:
+        value = params() if callable(params) else params
+        return value if isinstance(value, dict) else {}
+
+    def generate(messages, max_new_tokens=512, temperature=None, on_stats=None,
+                 on_token=None, seed=None):
+        panel = _params()
+        if seed is not None:
+            panel = {**panel, "seed": seed}
+        system = panel.get("system_prompt") or SYSTEM_PROMPT
+        prepared = [{"role": "system", "content": system}]
         prepared.extend(
             {"role": str(message.get("role", "user")),
              "content": str(message.get("content", ""))}
             for message in list(messages)[-8:]
             if isinstance(message, dict)
-            and message.get("role") in {"user", "assistant", "system"})
+            and message.get("role") in {"user", "assistant"})
         payload = {
             "model": ollama_name,
             "messages": prepared,
@@ -260,12 +324,7 @@ def build_ollama_generator(ollama_name: str, *,
             # Keep the model resident so follow-up turns do not pay the
             # reload cost again; fast replies stay short by token budget.
             "keep_alive": "30m",
-            "options": {
-                "num_predict": max(1, min(int(max_new_tokens), 2048)),
-                "num_ctx": 4096,
-                "temperature": max(0.0, min(float(temperature), 1.2)),
-                "repeat_penalty": 1.1,
-            },
+            "options": ollama_options(panel, max_new_tokens, temperature),
         }
         parts: list[str] = []
         token_count = 0

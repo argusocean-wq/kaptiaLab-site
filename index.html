@@ -253,6 +253,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 .pv-badge.unofficial{border-color:#c9a45c;color:#9a7422}
 .pv-badge.uncensored{border-color:#c47b5c;color:#a0522d}
 .pv-hf-search{display:flex;gap:8px;margin:0 0 6px}.pv-hf-search input{flex:1;background:var(--pv-bg);color:var(--pv-text);border:1px solid var(--pv-line);border-radius:6px;padding:8px 9px;font:inherit;font-size:12px;outline:0}.pv-hf-progress{height:6px;background:var(--pv-panel2);border-radius:99px;overflow:hidden;margin:8px 0}.pv-hf-progress>div{height:100%;width:42%;background:var(--pv-accent)}
+.pv-param-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px 14px}.pv-param-grid label{display:grid;gap:5px;font-size:11px;color:var(--pv-muted)}.pv-param-grid input,.pv-param-grid select{background:var(--pv-bg);color:var(--pv-text);border:1px solid var(--pv-line);border-radius:6px;padding:8px 9px;font:inherit;font-size:12px;outline:0;width:100%}.pv-load-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
 .pv-card{border:1px solid var(--pv-line);background:var(--pv-panel);border-radius:8px;padding:18px;margin:12px 0}
 .pv-card h4{font-size:12px;font-weight:600;margin:0 0 12px;color:var(--pv-text)}
 .pv-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--pv-line);font-size:12px;color:var(--pv-text)}
@@ -432,6 +433,26 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
           </div>
           <div class="pv-row"><span data-pv-i18n="estVram">預估 VRAM</span><strong id="pvVram">約 4.5 GB</strong></div>
           <div style="margin-top:14px"><button type="button" class="pv-primary" id="pvApply" data-pv-i18n="apply">套用模型</button><span class="pv-status" id="pvApplyStatus"></span></div>
+        </div>
+        <div class="pv-card" id="pvLoadParams">
+          <h4>載入與參數 <span class="pv-badge">示範資料</span></h4>
+          <div class="pv-load-row"><span class="pv-status" style="margin:0" id="pvLoadStatus">尚未載入</span><button type="button" class="pv-primary" id="pvLoadNow">載入</button><button type="button" class="pv-chip" id="pvUnloadNow">卸載</button></div>
+          <div class="pv-param-grid">
+            <label>Context length<input id="pvParamContext" type="number" placeholder="模型預設"></label>
+            <label>執行緒<input id="pvParamThreads" type="number" placeholder="自動"></label>
+            <label>硬碟硬跑<select id="pvParamDisk"><option value="auto">自動</option><option value="force">強制硬碟</option><option value="off">關閉</option></select></label>
+            <label>權重快取 MB<input id="pvParamCache" type="number" value="512"></label>
+            <label>KV cache<select id="pvParamKv"><option value="ram">記憶體</option><option value="disk">硬碟</option></select></label>
+            <label>GPU 加速<input readonly value="LAA 引擎未支援（CPU）"></label>
+            <label>Temperature<input id="pvParamTemp" type="number" step="0.05" placeholder="自動"></label>
+            <label>Top-p<input type="number" step="0.01" value="0.95"></label>
+            <label>Top-k<input type="number" value="40"></label>
+            <label>Repeat penalty<input type="number" step="0.05" value="1.1"></label>
+            <label>Max tokens<input type="number" placeholder="依模式"></label>
+            <label>Seed<input type="number" placeholder="隨機"></label>
+          </div>
+          <div class="pv-row"><span>System prompt<small>留空用預設</small></span></div>
+          <div class="pv-row"><span>Chat template<small>可檢視模型內建 template 並覆寫</small></span></div>
         </div>
         <div class="pv-card">
           <div class="pv-row"><span data-pv-i18n="theme">主題</span><select class="pv-select" id="pvThemeSettings" aria-label="主題"><option value="light" data-pv-i18n="themeLight">淺色</option><option value="dark" data-pv-i18n="themeDark">深色</option><option value="system" data-pv-i18n="themeSystem">系統</option></select></div>
@@ -1034,6 +1055,15 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     $("pvVram").textContent = copy.about + " " + gb + " GB";
     $("pvApplyStatus").textContent = "";
   }
+  $("pvLoadNow").addEventListener("click", () => {
+    const disk = $("pvParamDisk").value === "force";
+    $("pvLoadStatus").textContent = disk
+      ? "硬碟硬跑（示範）：逐層從硬碟讀取，SSD 較快、傳統硬碟會非常慢"
+      : "模型已就緒 · 記憶體模式（示範）";
+  });
+  $("pvUnloadNow").addEventListener("click", () => {
+    $("pvLoadStatus").textContent = "尚未載入";
+  });
   $("pvHfSearch").addEventListener("click", () => { $("pvHfResults").style.display = ""; });
   shell.querySelectorAll("[data-pv-hf-files]").forEach(b =>
     b.addEventListener("click", () => { $("pvHfFiles").style.display = ""; }));
