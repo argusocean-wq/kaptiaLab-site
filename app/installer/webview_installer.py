@@ -13,6 +13,7 @@ from scripts.kaptia_locale import get_language, set_language
 from scripts.no_window import no_window_kwargs
 from installer.windows_dependencies import ensure_github_cli, ensure_vcredist, ensure_webview2_runtime, get_webview2_runtime_version, probe_github_cli, probe_missing_python_distributions
 from scripts.environment_preflight import format_preflight_lines, run_preflight
+from scripts.gpu_driver import ensure_gpu_drivers
 from scripts.kaptia_runtime_config import clear_legacy_model_default
 try:
  from installer.build_info import BUILD_NUMBER, BUILD_TAG, SOURCE_COMMIT, SOURCE_SHA256
@@ -303,6 +304,20 @@ class InstallerAPI:
     self._update("正在補齊 VC++ Redistributable…",phase="PREFLIGHT",progress=4)
     result=ensure_vcredist(_winget_path(),output_callback=lambda line:self._js({"log":line}))
     self._js({"log":"VC++ Redistributable 已補齊並複查通過："+result["version"]})
+   # Forced GPU driver: a detected GPU with a missing/broken/outdated
+   # driver gets the vendor's official driver now (UAC prompt is the
+   # system's); no physical GPU skips as CPU mode.  Failure warns with the
+   # official page and never silently fails the LAA install.
+   self._update("正在檢查顯卡驅動…",phase="GPU_DRIVER",progress=5)
+   try:
+    gpu_driver=ensure_gpu_drivers(_winget_path(),output_callback=lambda line:self._js({"log":line}),download_dir=ROOT/"dependencies"/"gpu-drivers")
+    self.gpu_driver=gpu_driver
+    try:(ROOT/"gpu-driver-report.json").write_text(json.dumps(gpu_driver,ensure_ascii=False,indent=2,default=str),encoding="utf-8")
+    except Exception:pass
+    for r in gpu_driver.get("results",[]):
+     if not r.get("ok"):self._js({"log":"警告："+r["vendor"]+" 驅動未完成，LAA 繼續安裝；可重新執行 Setup 重試。"+r.get("reason","")})
+   except Exception as gpu_error:
+    self._js({"log":"警告：顯卡驅動檢查未完成，LAA 繼續安裝："+str(gpu_error)})
    self._update("正在驗證核心套件…",phase="VERIFY",progress=5)
    source,core_manifest=_extract_embedded_core(ROOT)
    app=ROOT/"app";shutil.rmtree(app,ignore_errors=True);source.rename(app)

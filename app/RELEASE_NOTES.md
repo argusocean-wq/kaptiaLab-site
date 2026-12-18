@@ -2,6 +2,12 @@
 
 每版發布前，請把新版說明加到本檔最上方（最新在前），並同步 `docs/release-notes/<版本>.md` 與 `release-notes.json`（官網顯示）。GitHub release 說明由 workflow 以本檔為 body 產生。
 
+## v2.45（2026-12-18）安裝時強制安裝 GPU 官方驅動
+- Setup 偵測顯卡（NVIDIA／AMD／Intel 型號與驅動版本／日期）：有顯卡但驅動缺失、損壞或過舊時，自動下載該廠商官方驅動並安裝、安裝後複查；驅動已正常不重裝；沒偵測到實體顯卡才跳過並標示 CPU 模式。
+- 官方來源驗證：只允許廠商官方網域（NVIDIA 目錄解析 WHQL 驅動包並驗簽章；Intel 經 winget 官方套件；AMD 的 winget 套件 ID 經實查不存在，本版 AMD 路徑會失敗並回報官方下載連結，修復排入後續版本），UAC 管理員確認由系統跳出、不繞過。
+- 驅動安裝失敗明確回報原因與官方下載連結，LAA 繼續安裝不無聲失敗，重新執行 Setup 可重試。
+- 限制：Intel 無穩定最新驅動直連，經官方 Driver & Support Assistant 更新，複查未完成會明示待完成；筆電／AIO 可能需 OEM 驅動；GPU 加速仍未支援（CPU 推論），驅動實際安裝與 UAC 待 Windows 實機驗證。
+
 ## v2.41（2026-12-18）Hermes 風格 UI、無邊框視窗與 EULA 把關
 - 桌面介面改為 Hermes 風格：80px 左側 icon rail、圓角 workspace card、48px chat bar，官網預覽同步。
 - 主視窗無邊框：隱藏預設標題列，頂部 40px 拖曳區（雙擊最大化/還原）、自訂最小化/最大化/關閉、8 向邊緣縮放。

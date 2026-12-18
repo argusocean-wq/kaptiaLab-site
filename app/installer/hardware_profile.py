@@ -15,6 +15,7 @@ import sys
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from scripts.gpu_driver import classify_vendor
 from scripts.no_window import no_window_kwargs
 
 
@@ -98,7 +99,8 @@ def _windows_display_adapters() -> list[dict[str, Any]]:
     if os.name != "nt":
         return []
     script = ("Get-CimInstance Win32_VideoController | "
-              "Select-Object Name,AdapterRAM,DriverVersion | ConvertTo-Json -Compress")
+              "Select-Object Name,AdapterRAM,DriverVersion,PNPDeviceID,"
+              "ConfigManagerErrorCode | ConvertTo-Json -Compress")
     output = _run(["powershell.exe", "-NoProfile", "-NonInteractive",
                    "-ExecutionPolicy", "Bypass", "-Command", script], timeout=15)
     if not output:
@@ -114,9 +116,13 @@ def _windows_display_adapters() -> list[dict[str, Any]]:
                 adapter_ram = int(item.get("AdapterRAM") or 0)
             except (ValueError, TypeError):
                 adapter_ram = 0
-            result.append({"name": name, "vendor": "Unknown",
+            pnp = str(item.get("PNPDeviceID") or "")
+            result.append({"name": name,
+                           "vendor": classify_vendor(name, pnp) or "Unknown",
                            "vram_mb": round(adapter_ram / (1024 ** 2)) if adapter_ram > 0 else None,
                            "driver_version": str(item.get("DriverVersion") or ""),
+                           "pnp_device_id": pnp,
+                           "error_code": item.get("ConfigManagerErrorCode"),
                            "source": "Windows CIM (VRAM may be capped or inaccurate)"})
         return result
     except (json.JSONDecodeError, TypeError, ValueError):

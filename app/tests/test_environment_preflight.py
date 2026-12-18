@@ -24,6 +24,7 @@ def _probes(**overrides):
         "nvidia": lambda: {"driver_version": "566.36",
                            "cuda_supported": (12, 7),
                            "gpus": [{"name": "RTX 4070", "vram_mb": 12282}]},
+        "display_adapters": lambda: [],
         "vcredist": lambda: "v14.40.33810.00",
         "optional_tools": lambda: {"roblox_studio": True, "blender": False},
     }
@@ -58,7 +59,7 @@ class TorchVariantTests(unittest.TestCase):
     def test_driver_too_old_has_no_variant_and_gives_guidance(self):
         plan = preflight.choose_torch_variant(True, (11, 7))
         self.assertIsNone(plan["variant"])
-        self.assertIn("nvidia.com", plan["reason"])
+        self.assertIn("官方驅動", plan["reason"])
 
     def test_no_gpu_is_cpu_mode_not_failure(self):
         plan = preflight.choose_torch_variant(False, None)
@@ -96,21 +97,44 @@ class PreflightClassificationTests(unittest.TestCase):
 
     def test_no_gpu_warns_cpu_mode_and_installs_cpu_torch(self):
         report = _run(_probes(nvidia=lambda: {"driver_version": None,
-                                              "cuda_supported": None, "gpus": []}))
+                                              "cuda_supported": None, "gpus": []},
+                              display_adapters=lambda: []))
         self.assertTrue(report["ok_to_install"])
         self.assertEqual(report["torch_variant"], "cpu")
+        self.assertTrue(report["gpu_cpu_mode"])
         gpu = next(c for c in report["checks"] if c["id"] == "gpu")
         self.assertEqual((gpu["status"], gpu["action"]), ("warn", "optional"))
+        self.assertIn("CPU 模式", gpu["detail"])
 
-    def test_old_driver_warns_but_does_not_block_install(self):
+    def test_old_driver_is_auto_fix_not_blocking(self):
+        # Forced driver install: outdated driver is auto-fixed during Setup,
+        # never a manual block and never silently ignored.
         report = _run(_probes(nvidia=lambda: {
             "driver_version": "450.00", "cuda_supported": (11, 0),
-            "gpus": [{"name": "GTX 1060", "vram_mb": 6144}]}))
+            "gpus": [{"name": "GTX 1060", "vram_mb": 6144}]},
+            display_adapters=lambda: []))
         self.assertTrue(report["ok_to_install"])
         self.assertEqual(report["blocking"], [])
-        gpu = next(c for c in report["checks"] if c["id"] == "gpu")
-        self.assertEqual((gpu["status"], gpu["action"]), ("warn", "optional"))
+        gpu = next(c for c in report["checks"] if c["id"] == "gpu_driver")
+        self.assertEqual((gpu["status"], gpu["action"]), ("fail", "auto"))
+        self.assertIn("nvidia.com", gpu["detail"])
+        self.assertEqual(report["gpu_driver_needs_install"][0]["state"],
+                         "outdated")
         self.assertIsNone(report["torch_variant"])
+
+    def test_missing_amd_driver_is_auto_fix(self):
+        report = _run(_probes(
+            nvidia=lambda: {"driver_version": None, "cuda_supported": None,
+                            "gpus": []},
+            display_adapters=lambda: [{
+                "name": "Microsoft Basic Display Adapter", "vendor": "AMD",
+                "pnp_device_id": r"PCI\VEN_1002&DEV_747E",
+                "driver_version": "10.0.0.0", "driver_date": None,
+                "status": "Error", "error_code": 28}]))
+        self.assertTrue(report["ok_to_install"])
+        gpu = next(c for c in report["checks"] if c["id"] == "gpu_driver")
+        self.assertEqual((gpu["status"], gpu["action"]), ("fail", "auto"))
+        self.assertIn("amd.com", gpu["detail"])
 
     def test_missing_auto_fixable_items_are_listed_not_blocking(self):
         report = _run(_probes(vcredist=lambda: None),
@@ -146,7 +170,7 @@ class PreflightClassificationTests(unittest.TestCase):
     def test_status_lines_are_concise_marks(self):
         lines = preflight.format_preflight_lines(_run())
         self.assertTrue(all(line[0] in "✓!✗" for line in lines))
-        self.assertTrue(any("GPU / CUDA" in line for line in lines))
+        self.assertTrue(any("GPU 驅動" in line for line in lines))
 
 
 class VcredistEnsureTests(unittest.TestCase):
