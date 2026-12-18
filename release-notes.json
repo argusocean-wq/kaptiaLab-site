@@ -100,5 +100,81 @@
     "th": "ประเภทรีลีส: อัปเดตตัวติดตั้ง Windows พร้อมเครื่องมือเสริม GitHub CLI\nพฤติกรรมของ Setup: ตัวติดตั้งจะตรวจสอบ gh.exe ก่อน หากยังไม่มีและมี WinGet จะติดตั้งแพ็กเกจทางการ GitHub.cli และตรวจสอบด้วย gh --version หากไม่มี WinGet หรือการติดตั้งเสริมล้มเหลว จะบันทึกผลและดำเนินการติดตั้ง Local AI Agent ต่อ\nสิทธิ์และบัญชี: WinGet จะดาวน์โหลด GitHub CLI ระหว่างการทำงานของ Setup โดยไม่ได้ฝังไว้ในไฟล์ Local AI Agent Setup แพ็กเกจ Windows อาจขอการอนุมัติจากผู้ดูแลระบบ Setup จะไม่เรียก gh auth login ไม่สร้าง GitHub Token และไม่อ่านหรือเปลี่ยนข้อมูลรับรองเดิม\nความเข้ากันได้: การเชื่อมต่อ GitHub ในตัวของ Local AI Agent ยังคงใช้ GitHub REST API และคลังข้อมูลรับรองของระบบปฏิบัติการ ส่วนตัวอัปเดต Local AI Agent จะเรียก Public Release API โดยตรง ทั้งสองอย่างไม่ต้องพึ่ง GitHub CLI\nการตรวจสอบ: Windows CI ผ่านการคอมไพล์ Python การทดสอบตรวจจับ/ติดตั้ง GitHub CLI ผ่าน WinGet การแพ็กเกจตัวติดตั้ง การตรวจ PE และไฟล์เก็บถาวรที่ฝังไว้ และการสร้าง SHA-256",
     "vi": "Loại phát hành: cập nhật bộ cài Windows với tiện ích GitHub CLI tùy chọn.\nCách Setup hoạt động: trình cài đặt kiểm tra gh.exe trước. Nếu chưa có và WinGet khả dụng, Setup cài gói chính thức GitHub.cli và xác minh bằng gh --version. Nếu không có WinGet hoặc bước cài tùy chọn thất bại, Setup ghi nhật ký rồi tiếp tục cài Local AI Agent.\nQuyền và tài khoản: GitHub CLI được WinGet tải xuống khi chạy Setup, không được nhúng trong tệp Local AI Agent Setup. Gói Windows có thể yêu cầu quản trị viên phê duyệt. Setup không chạy gh auth login, không tạo GitHub Token và không đọc hoặc thay đổi thông tin xác thực hiện có.\nTương thích: tích hợp GitHub tích hợp sẵn của Local AI Agent tiếp tục dùng GitHub REST API và kho thông tin xác thực của hệ điều hành. Trình cập nhật Local AI Agent truy cập trực tiếp Public Release API. Cả hai tính năng đều không phụ thuộc GitHub CLI.\nXác thực: Windows CI đã vượt qua biên dịch Python, kiểm thử phát hiện/cài đặt GitHub CLI qua WinGet, đóng gói bộ cài, kiểm tra PE và kho lưu trữ nhúng, cùng tạo SHA-256.",
     "id": "Jenis rilis: pembaruan installer Windows dengan utilitas GitHub CLI opsional.\nPerilaku Setup: installer memeriksa gh.exe terlebih dahulu. Jika belum ada dan WinGet tersedia, Setup memasang paket resmi GitHub.cli lalu memverifikasinya dengan gh --version. Jika WinGet tidak tersedia atau pemasangan opsional gagal, Setup mencatat hasilnya dan tetap melanjutkan pemasangan Local AI Agent.\nIzin dan akun: GitHub CLI diunduh melalui WinGet saat Setup dijalankan; aplikasi ini tidak dibundel di dalam executable Local AI Agent Setup. Paket Windows mungkin meminta persetujuan administrator. Setup tidak menjalankan gh auth login, tidak membuat GitHub Token, dan tidak membaca atau mengubah kredensial yang sudah ada.\nKompatibilitas: integrasi GitHub bawaan Local AI Agent tetap memakai GitHub REST API dan brankas kredensial sistem operasi. Pembaru Local AI Agent mengakses Public Release API secara langsung. Keduanya tidak bergantung pada GitHub CLI.\nValidasi: Windows CI lulus kompilasi Python, tes deteksi/pemasangan GitHub CLI melalui WinGet, pengemasan installer, pemeriksaan PE dan arsip tertanam, serta pembuatan SHA-256."
+  },
+  "v2.41": {
+    "zh-TW": "Hermes 風格 UI、無邊框視窗與 EULA 把關。\n桌面介面改為 Hermes 風格：80px 左側 icon rail、圓角 workspace card、48px chat bar，官網預覽同步。\n主視窗無邊框：隱藏預設標題列，頂部 40px 拖曳區（雙擊最大化/還原）、自訂最小化/最大化/關閉、8 向邊緣縮放。\nEULA 授權把關：官網下載前須勾選同意，安裝器未同意不能安裝；同意版本會記錄，更新同版本不重複詢問。\n限制：EULA 為草稿版本（2026-12-17-draft），未經法律審閱；無邊框下 Windows 11 原生圓角/陰影不保證保留，實際外觀待 Windows 實機驗證。",
+    "en": "Hermes-style UI, frameless window and EULA gate.\nHermes-style desktop UI: 80px icon rail, rounded workspace card, 48px chat bar; website preview synced.\nFrameless window with 40px drag titlebar, custom window controls and 8-way edge resize.\nEULA gate: consent required before website download and during Setup; accepted version is remembered."
+  },
+  "v2.39": {
+    "zh-TW": "多對話管理與硬體監控（LM Studio 同等階段 D）。\n多對話：新增/切換/刪除（需確認）/搜尋/匯出 Markdown・JSON，舊單對話自動遷移不遺失。\n硬體監控：RAM/CPU 即時占用、LAA 程序記憶體、模型記憶體估算，取不到標示不可用、無假數據。\nTTFT 首 token 時間與 token/s 統計顯示。\n限制：GPU 加速與 vision 附件尚未支援；監控數值待 Windows 實機驗證。",
+    "en": "Multi-chat and hardware monitoring (LM Studio parity Stage D).\nMultiple conversations with search and Markdown/JSON export; legacy chat migrates automatically.\nLive RAM/CPU usage and model memory estimate; unavailable values are labelled, never faked.\nTTFT and token/s statistics."
+  },
+  "v2.37": {
+    "zh-TW": "OpenAI 相容本地伺服器（階段 C）。\n本地伺服器：GET /v1/models、POST /v1/chat/completions（含 SSE 串流）、/v1/completions。\n預設僅綁 127.0.0.1:1234，對外開放需明確開啟並警告；可選 API key。\n設定頁伺服器卡：啟停、port、curl 範例、請求日誌（不記錄內容）。\n限制：prompt_tokens 為估算；不支援 n>1、tools、圖片與 CORS；待 Windows 實機驗證。",
+    "en": "OpenAI-compatible local server (Stage C).\nLocal server with /v1/models, /v1/chat/completions (SSE streaming) and /v1/completions.\nBinds 127.0.0.1:1234 by default; external exposure is explicit opt-in; optional API key.\nServer card with start/stop, port, curl examples and request log."
+  },
+  "v2.35": {
+    "zh-TW": "載入控制、參數面板與硬碟硬跑（階段 B）。\n模型載入/卸載/狀態、context 長度與執行緒設定，設定會保存。\n參數面板：temperature/top-p/top-k/repeat penalty/max tokens/seed/system prompt 與 chat template 檢視/覆寫，參數實際傳入引擎。\n硬碟綁定硬跑：顯卡/記憶體不足時以 mmap 逐層串流權重、KV cache 落盤，自動/強制/關閉可選，附 SSD/HDD 速度提示。\n限制：GPU 加速尚未支援（CPU 推論）；硬碟模式速度明顯較慢，傳統硬碟大模型可能低於 1 token/s；待 Windows 實機驗證。",
+    "en": "Load control, parameters and disk-bound hard-run (Stage B).\nModel load/unload/status, context length and thread settings, persisted.\nParameter panel (temperature/top-p/top-k/repeat penalty/max tokens/seed/system prompt, chat template) actually applied to the engine.\nDisk-bound hard-run: mmap layer streaming and on-disk KV cache when RAM/GPU is insufficient."
+  },
+  "v2.33": {
+    "zh-TW": "Hugging Face 模型探索與下載管理（階段 A）。\nHF GGUF 關鍵字搜尋、量化檔案清單（大小/標籤/SHA）、架構支援提示，官方/非官方/去限制標示分開。\n任意模型下載：進度/取消/斷點續傳/大小與 SHA 驗證/磁碟空間檢查。\n本地模型管理：清單、大小、來源、刪除確認、總用量、開啟資料夾。\n限制：Gemma/Phi 等架構自研引擎不支援，會明示並可改用 Ollama；待 Windows 實機驗證。",
+    "en": "Hugging Face model exploration and download management (Stage A).\nHF GGUF search with quant file lists and architecture support hints; official/community labels kept separate.\nDownloads with progress, cancel, resume and size/SHA verification.\nLocal model management with delete confirmation and disk usage."
+  },
+  "v2.31": {
+    "zh-TW": "自研推論引擎與 token/s，移除 llama.cpp。\n自研 GGUF 推論引擎（llama/qwen2/qwen3 架構），llama.cpp 完全移除，Setup 不再下載外部引擎。\n聊天即時顯示 token/s 與最終平均速度。\n不支援的模型（Gemma/Phi/MoE 等）以白話說明原因，Ollama 為標示來源的選用後端。\n限制：CPU 推論，速度不及原生引擎，大模型較慢；GPU 加速未支援；待 Windows 實機驗證。",
+    "en": "In-house inference engine and token/s; llama.cpp removed.\nIn-house GGUF engine (llama/qwen2/qwen3); llama.cpp fully removed, Setup downloads no external engine.\nLive token/s display with final average.\nUnsupported models are explained plainly; Ollama remains a labelled optional backend."
+  },
+  "v2.29": {
+    "zh-TW": "內建引擎與思考卡死修復。\n內建 llama.cpp 引擎由 Setup 下載，下載、打開、選模型即可用（此路線已於 v2.31 由自研引擎取代）。\n思考卡死修復：串流輸出、reasoning 上限、停止按鈕、不外漏系統提示。\n主題/設定控制合併為單一入口（頂欄齒輪）。",
+    "en": "Built-in engine and thinking-hang fixes.\nBuilt-in llama.cpp engine fetched by Setup (superseded by the in-house engine in v2.31).\nThinking-hang fixes: streaming, reasoning cap, stop button, no system-prompt leak.\nSingle theme/settings entry point."
+  },
+  "v2.26": {
+    "zh-TW": "聊天品質修復與更新提示。\n快速模式不再套用固定回覆模板，普通聊天不進工具迴圈，Markdown 正確渲染。\n每日檢查新版本並顯示更新提示，可略過該版本（v2.26 以前版本需先手動更新一次）。",
+    "en": "Chat quality fixes and update prompt.\nQuick mode no longer wraps replies in fixed templates; ordinary chat skips tool loops.\nDaily update check with dismissible prompt (pre-v2.26 builds need one manual update)."
+  },
+  "v2.24": {
+    "zh-TW": "本地模型選擇器。\n「快速」旁新增本地模型下拉，列出本機已下載模型並可即時切換，未下載者明示標籤。",
+    "en": "Local model selector.\nLocal-model dropdown beside Quick mode listing downloaded models with instant switching."
+  },
+  "v2.22": {
+    "zh-TW": "Ollama 優先運行（後由自研引擎取代）。\n自動連接本機 Ollama，下載、打開、選模型即可用；舊驅動/CUDA 只警告不阻擋（此路線已於 v2.31 取代）。",
+    "en": "Ollama-first runtime (later superseded).\nAuto-connects to local Ollama; old drivers warn instead of blocking (superseded in v2.31)."
+  },
+  "v2.20": {
+    "zh-TW": "對話泡泡與控制模式。\n使用者訊息改為右側泡泡，AI 回覆在左側。\n控制模式：AI 可操作電腦，Esc 緊急停止，預設無管理員權限、不繞過 UAC。\n限制：控制模式截圖模型尚不能直接檢視；待 Windows 實機驗證。",
+    "en": "Chat bubbles and control mode.\nUser messages as right-side bubbles.\nControl mode with Esc emergency stop and no administrator elevation by default."
+  },
+  "v2.18": {
+    "zh-TW": "輸入區樣式。\n圓形送出按鈕、「快速」膠囊圓角、輸入框大圓角、深色模式下拉選單、純齒輪設定按鈕，官網預覽同步。",
+    "en": "Composer styling.\nCircular send button, capsule Quick toggle, larger input radius, theme dropdown, gear-only settings."
+  },
+  "v2.16": {
+    "zh-TW": "Forma/Blender 建模路由。\n簡易建模自動用 Forma，打光/渲染等複雜工作用 Blender，可手動指定，fallback 會說明原因。\n限制：Forma 僅支援 cube/cylinder 規格轉換。",
+    "en": "Forma/Blender modeling routing.\nSimple modeling routes to Forma; lighting/rendering to Blender, with explicit override and fallback reasons."
+  },
+  "v2.14": {
+    "zh-TW": "卡片式模型選擇。\n模型卡片與篩選（會中文/思考能力強/推薦/官方/非官方），顯示開發者、上傳者與 HF 下載數（即時/快取/離線明示）。\n套用模型時自動安裝 Node.js（缺失時）。",
+    "en": "Card-style model selection.\nModel cards with filters, developer/uploader/download counts with live/cached/offline labelling.\nNode.js auto-installed when applying a model if missing."
+  },
+  "v2.12": {
+    "zh-TW": "安裝前環境檢查。\nSetup 先檢查系統/磁碟/網路/Python/GPU 驅動/VC++/WebView2 等，缺失項目自動補齊並複查，驅動不靜默安裝。",
+    "en": "Installer environment preflight.\nSetup checks the environment first and auto-remediates missing dependencies; GPU drivers are never silently installed."
+  },
+  "v2.10": {
+    "zh-TW": "插件系統、Roblox 與 Blender。\n插件系統與設定開關；Roblox Studio bridge（本機 token 驗證、白名單）；Blender headless 建模與渲染。\n限制：Roblox 本地模型檔需使用者手動 Import 3D，插件不會假裝匯入成功。",
+    "en": "Plugins, Roblox bridge and Blender.\nPlugin system, Roblox Studio bridge (local, token-authenticated, whitelisted), Blender headless modeling/rendering."
+  },
+  "v2.08": {
+    "zh-TW": "Setup 終端閃窗修復。\n所有子程序以無視窗方式執行，Setup 不再閃出終端視窗，附回歸測試。",
+    "en": "Setup console-flashing fix.\nAll subprocesses run without console windows; regression test added."
+  },
+  "v2.06": {
+    "zh-TW": "簡潔介面與新圖標。\n介面文案精簡（只留任務必需資訊）；L+圓點圖標改為建置時程式產生。",
+    "en": "Minimalist UI and new icon.\nMinimalist UI copy; L+dot icon generated at build time."
+  },
+  "v2.00": {
+    "zh-TW": "Local AI Agent 品牌與模型目錄。\n使用者可見品牌改為 Local AI Agent（內部識別保留相容性，更新路徑不中斷）。\n更新器支援 vMAJOR.MINOR 與舊標籤；模型目錄上線，官方/非官方分開標示。",
+    "en": "Local AI Agent branding and model catalog.\nUser-facing brand becomes Local AI Agent with internal identifiers kept for compatibility.\nUpdater accepts vMAJOR.MINOR and legacy tags; model catalog with official/community separation."
   }
 }
