@@ -7,14 +7,19 @@ is handled:
 - ``auto``     -- Setup can fix it during this install (pip packages,
   VC++ Redistributable / GitHub CLI / WebView2 via winget or the official
   bootstrapper) and re-verifies afterwards.
-- ``manual``   -- cannot be fixed silently (GPU driver too old, disk full,
-  no network, unsupported OS/architecture).  Setup stops and reports
-  exactly what is missing instead of installing over a broken base.
+- ``manual``   -- cannot be fixed silently (disk full, no network,
+  unsupported OS/architecture).  Setup stops and reports exactly what is
+  missing instead of installing over a broken base.
 - ``optional`` -- plugin companions (Roblox Studio, Blender) and CPU-only
   mode; reported, never blocking.
 
-GPU drivers are never installed silently: that needs user consent and a
-reboot.  An old driver is reported with the official download page.
+GPU drivers are forced (user decision 2026-12-18): a detected physical GPU
+with a missing, broken or outdated driver is classified ``auto`` so Setup
+installs the vendor's official driver during this install (see
+``gpu_driver.py``); Windows still shows its UAC prompt.  Only a machine with
+no physical GPU skips the driver step and is labelled CPU mode.  A failed
+driver install warns with the official download page and never silently
+fails the whole install.
 """
 from __future__ import annotations
 
@@ -29,10 +34,14 @@ from typing import Any, Callable
 
 try:
     from no_window import no_window_kwargs
+    from gpu_driver import VENDORS as GPU_VENDORS
+    from gpu_driver import assess_adapters, probe_display_adapters
 except ImportError:  # package import (scripts.environment_preflight)
     from scripts.no_window import no_window_kwargs
+    from scripts.gpu_driver import VENDORS as GPU_VENDORS
+    from scripts.gpu_driver import assess_adapters, probe_display_adapters
 
-NVIDIA_DRIVER_URL = "https://www.nvidia.com/Download/index.aspx"
+NVIDIA_DRIVER_URL = "https://www.nvidia.com/en-us/drivers/"
 PYTORCH_INDEX_BASE = "https://download.pytorch.org/whl"
 NETWORK_PROBE_URLS = (
     "https://pypi.org/simple/",
@@ -94,8 +103,8 @@ def choose_torch_variant(has_nvidia_gpu: bool,
                     "reason": f"驅動支援 CUDA {driver_cuda[0]}.{driver_cuda[1]}，選用 {variant} 版 PyTorch。"}
     return {"variant": None, "index_url": None,
             "reason": (f"驅動僅支援 CUDA {driver_cuda[0]}.{driver_cuda[1]}，低於最低需求 "
-                       f"{MIN_SUPPORTED_CUDA[0]}.{MIN_SUPPORTED_CUDA[1]}；請先更新 NVIDIA 驅動程式："
-                       f"{NVIDIA_DRIVER_URL}")}
+                       f"{MIN_SUPPORTED_CUDA[0]}.{MIN_SUPPORTED_CUDA[1]}；"
+                       "Setup 將安裝 NVIDIA 官方驅動。")}
 
 
 def parse_nvidia_smi(text: str) -> dict[str, Any]:
@@ -279,23 +288,25 @@ def run_preflight(
     if isinstance(driver_cuda, str):
         driver_cuda = parse_cuda_version(driver_cuda)
     torch_plan = choose_torch_variant(bool(gpus), driver_cuda)
-    if not gpus:
-        _check(checks, "gpu", "GPU / CUDA", "warn",
-               "未偵測到 NVIDIA GPU；以 CPU 模式安裝，模型推論會較慢。", "optional")
+    adapters = (probes.get("display_adapters") or probe_display_adapters)()
+    gpu_assessment = assess_adapters(adapters, nvidia)
+    if gpu_assessment["cpu_mode"]:
+        _check(checks, "gpu", "GPU 驅動", "warn",
+               "未偵測到實體顯卡，跳過驅動安裝；以 CPU 模式安裝，模型推論會較慢。",
+               "optional")
+    elif gpu_assessment["needs_install"]:
+        details = "；".join(
+            f"{a['name']}：{a['reason']}，Setup 將安裝 {a['vendor']} 官方驅動"
+            f"（{GPU_VENDORS[a['vendor']]['official_url']}）"
+            for a in gpu_assessment["needs_install"])
+        _check(checks, "gpu_driver", "GPU 驅動", "fail", details, "auto")
     else:
         names = "、".join(
-            f"{gpu.get('name')}" + (f"（{gpu['vram_mb']} MB）" if gpu.get("vram_mb") else "")
-            for gpu in gpus)
-        driver = nvidia.get("driver_version") or "未知"
-        if torch_plan["variant"] is None:
-            # Ollama runs the model (GPU when its own stack supports it,
-            # CPU otherwise); an old driver must not block installation.
-            _check(checks, "gpu", "GPU / CUDA", "warn",
-                   f"{names}；驅動 {driver} 較舊，模型將由 Ollama 自動使用 "
-                   "GPU 或 CPU 運行，不影響安裝。", "optional")
-        else:
-            _check(checks, "gpu", "GPU / CUDA", "pass",
-                   f"{names}；驅動 {driver}。{torch_plan['reason']}")
+            f"{a['name']}" + (f"（驅動 {a['driver_version']}）"
+                              if a.get("driver_version") else "")
+            for a in gpu_assessment["adapters"])
+        _check(checks, "gpu", "GPU 驅動", "pass",
+               f"{names}；驅動已就緒，不重裝。")
 
     if system == "Windows" and include_vcredist:
         vcredist = (probes.get("vcredist") or probe_vcredist)()
@@ -354,6 +365,12 @@ def run_preflight(
         "torch_index_url": torch_plan["index_url"],
         "torch_reason": torch_plan["reason"],
         "gpu": gpus[0].get("name") if gpus else None,
+        "gpu_adapters": gpu_assessment["adapters"],
+        "gpu_cpu_mode": gpu_assessment["cpu_mode"],
+        "gpu_driver_needs_install": [
+            {"vendor": a["vendor"], "name": a["name"], "state": a["state"],
+             "reason": a["reason"]}
+            for a in gpu_assessment["needs_install"]],
         "driver_version": nvidia.get("driver_version"),
         "cuda_supported": (f"{driver_cuda[0]}.{driver_cuda[1]}"
                            if driver_cuda else None),

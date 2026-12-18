@@ -85,7 +85,7 @@ class PagesFrontendTests(unittest.TestCase):
     def test_installer_release_uses_detailed_release_notes(self) -> None:
         self.assertIn("body_path: app/RELEASE_NOTES.md", self.installer_workflow)
         self.assertIn("## Installer and validation", self.release_notes)
-        for version in ("v2.41", "v2.39", "v2.37", "v2.35", "v2.33", "v2.31"):
+        for version in ("v2.45", "v2.41", "v2.39", "v2.37", "v2.35", "v2.33", "v2.31"):
             self.assertIn(f"## {version}", self.release_notes)
             self.assertIn("zh-TW", self.localized_release_notes[version])
 
@@ -171,7 +171,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("new AbortController()", self.sw)
         self.assertIn("if (response.status >= 500)", self.sw)
         self.assertIn("A storage/quota failure must not discard a good network response", self.sw)
-        self.assertIn("const CACHE = \"kaptia-pages-v35\"", self.sw)
+        self.assertIn("const CACHE = \"kaptia-pages-v36\"", self.sw)
 
     def test_interface_preview_is_clickable_but_composer_is_inert(self) -> None:
         self.assertIn("interface-preview", self.parser.ids)
