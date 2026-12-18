@@ -1,30 +1,91 @@
-# Local AI Agent Windows Installer — Release Notes
+# Local AI Agent — 更新說明（各版本）
 
-## Release type
-Maintenance rebuild. The desktop application runtime is unchanged in this release; no new inference backend or modality is claimed.
+每版發布前，請把新版說明加到本檔最上方（最新在前），並同步 `docs/release-notes/<版本>.md` 與 `release-notes.json`（官網顯示）。GitHub release 說明由 workflow 以本檔為 body 產生。
 
-## Versioning
-- Installer release labels now use the `vM.mm` format derived from the installer workflow build number.
-- The website normalizes legacy build-number release labels for display while preserving the original release tag as the download source.
+## v2.41（2026-12-18）Hermes 風格 UI、無邊框視窗與 EULA 把關
+- 桌面介面改為 Hermes 風格：80px 左側 icon rail、圓角 workspace card、48px chat bar，官網預覽同步。
+- 主視窗無邊框：隱藏預設標題列，頂部 40px 拖曳區（雙擊最大化/還原）、自訂最小化/最大化/關閉、8 向邊緣縮放。
+- EULA 授權把關：官網下載前須勾選同意，安裝器未同意不能安裝；同意版本會記錄，更新同版本不重複詢問。
+- 限制：EULA 為草稿版本（2026-12-17-draft），未經法律審閱；無邊框下 Windows 11 原生圓角/陰影不保證保留，實際外觀待 Windows 實機驗證。
 
-## Website changes included in this release announcement
-- The homepage “Explore the multimodal ecosystem” action now opens a dedicated supported-model catalog page.
-- The catalog documents the currently integrated Transformers text-generation path, model source options, accepted weight/tokenizer artifacts, and quantization choices.
-- Compatibility caveats are explicit: accepting a model repository or artifact format does not guarantee that every model architecture will run on every device.
-- The website release announcement now displays the detailed release notes supplied with each installer release, instead of only a generic build message.
+## v2.39（2026-12-17）多對話管理與硬體監控（LM Studio 同等階段 D）
+- 多對話：新增/切換/刪除（需確認）/搜尋/匯出 Markdown・JSON，舊單對話自動遷移不遺失。
+- 硬體監控：RAM/CPU 即時占用、LAA 程序記憶體、模型記憶體估算，取不到標示不可用、無假數據。
+- TTFT 首 token 時間與 token/s 統計顯示。
+- 限制：GPU 加速與 vision 附件尚未支援；監控數值待 Windows 實機驗證。
+
+## v2.37（2026-12-17）OpenAI 相容本地伺服器（階段 C）
+- 本地伺服器：GET /v1/models、POST /v1/chat/completions（含 SSE 串流）、/v1/completions。
+- 預設僅綁 127.0.0.1:1234，對外開放需明確開啟並警告；可選 API key。
+- 設定頁伺服器卡：啟停、port、curl 範例、請求日誌（不記錄內容）。
+- 限制：prompt_tokens 為估算；不支援 n>1、tools、圖片與 CORS；待 Windows 實機驗證。
+
+## v2.35（2026-12-17）載入控制、參數面板與硬碟硬跑（階段 B）
+- 模型載入/卸載/狀態、context 長度與執行緒設定，設定會保存。
+- 參數面板：temperature/top-p/top-k/repeat penalty/max tokens/seed/system prompt 與 chat template 檢視/覆寫，參數實際傳入引擎。
+- 硬碟綁定硬跑：顯卡/記憶體不足時以 mmap 逐層串流權重、KV cache 落盤，自動/強制/關閉可選，附 SSD/HDD 速度提示。
+- 限制：GPU 加速尚未支援（CPU 推論）；硬碟模式速度明顯較慢，傳統硬碟大模型可能低於 1 token/s；待 Windows 實機驗證。
+
+## v2.33（2026-12-16）Hugging Face 模型探索與下載管理（階段 A）
+- HF GGUF 關鍵字搜尋、量化檔案清單（大小/標籤/SHA）、架構支援提示，官方/非官方/去限制標示分開。
+- 任意模型下載：進度/取消/斷點續傳/大小與 SHA 驗證/磁碟空間檢查。
+- 本地模型管理：清單、大小、來源、刪除確認、總用量、開啟資料夾。
+- 限制：Gemma/Phi 等架構自研引擎不支援，會明示並可改用 Ollama；待 Windows 實機驗證。
+
+## v2.31（2026-12-16）自研推論引擎與 token/s，移除 llama.cpp
+- 自研 GGUF 推論引擎（llama/qwen2/qwen3 架構），llama.cpp 完全移除，Setup 不再下載外部引擎。
+- 聊天即時顯示 token/s 與最終平均速度。
+- 不支援的模型（Gemma/Phi/MoE 等）以白話說明原因，Ollama 為標示來源的選用後端。
+- 限制：CPU 推論，速度不及原生引擎，大模型較慢；GPU 加速未支援；待 Windows 實機驗證。
+
+## v2.29（2026-12-13）內建引擎與思考卡死修復
+- 內建 llama.cpp 引擎由 Setup 下載，下載、打開、選模型即可用（此路線已於 v2.31 由自研引擎取代）。
+- 思考卡死修復：串流輸出、reasoning 上限、停止按鈕、不外漏系統提示。
+- 主題/設定控制合併為單一入口（頂欄齒輪）。
+
+## v2.26（2026-12-13）聊天品質修復與更新提示
+- 快速模式不再套用固定回覆模板，普通聊天不進工具迴圈，Markdown 正確渲染。
+- 每日檢查新版本並顯示更新提示，可略過該版本（v2.26 以前版本需先手動更新一次）。
+
+## v2.24（2026-12-13）本地模型選擇器
+- 「快速」旁新增本地模型下拉，列出本機已下載模型並可即時切換，未下載者明示標籤。
+
+## v2.22（2026-12-13）Ollama 優先運行（後由自研引擎取代）
+- 自動連接本機 Ollama，下載、打開、選模型即可用；舊驅動/CUDA 只警告不阻擋（此路線已於 v2.31 取代）。
+
+## v2.20（2026-12-13）對話泡泡與控制模式
+- 使用者訊息改為右側泡泡，AI 回覆在左側。
+- 控制模式：AI 可操作電腦，Esc 緊急停止，預設無管理員權限、不繞過 UAC。
+- 限制：控制模式截圖模型尚不能直接檢視；待 Windows 實機驗證。
+
+## v2.18（2026-12-12）輸入區樣式
+- 圓形送出按鈕、「快速」膠囊圓角、輸入框大圓角、深色模式下拉選單、純齒輪設定按鈕，官網預覽同步。
+
+## v2.16（2026-12-12）Forma/Blender 建模路由
+- 簡易建模自動用 Forma，打光/渲染等複雜工作用 Blender，可手動指定，fallback 會說明原因。
+- 限制：Forma 僅支援 cube/cylinder 規格轉換。
+
+## v2.14（2026-12-12）卡片式模型選擇
+- 模型卡片與篩選（會中文/思考能力強/推薦/官方/非官方），顯示開發者、上傳者與 HF 下載數（即時/快取/離線明示）。
+- 套用模型時自動安裝 Node.js（缺失時）。
+
+## v2.12（2026-12-12）安裝前環境檢查
+- Setup 先檢查系統/磁碟/網路/Python/GPU 驅動/VC++/WebView2 等，缺失項目自動補齊並複查，驅動不靜默安裝。
+
+## v2.10（2026-12-12）插件系統、Roblox 與 Blender
+- 插件系統與設定開關；Roblox Studio bridge（本機 token 驗證、白名單）；Blender headless 建模與渲染。
+- 限制：Roblox 本地模型檔需使用者手動 Import 3D，插件不會假裝匯入成功。
+
+## v2.08（2026-12-12）Setup 終端閃窗修復
+- 所有子程序以無視窗方式執行，Setup 不再閃出終端視窗，附回歸測試。
+
+## v2.06（2026-12-12）簡潔介面與新圖標
+- 介面文案精簡（只留任務必需資訊）；L+圓點圖標改為建置時程式產生。
+
+## v2.00（2026-12-12）Local AI Agent 品牌與模型目錄
+- 使用者可見品牌改為 Local AI Agent（內部識別保留相容性，更新路徑不中斷）。
+- 更新器支援 vMAJOR.MINOR 與舊標籤；模型目錄上線，官方/非官方分開標示。
 
 ## Installer and validation
-- Windows Setup is rebuilt from the current application source snapshot.
-- Existing Windows CI gates remain required: compilation, regression tests, embedded application archive checks, PE validation, SHA-256 generation, and frozen-installer import smoke test.
-- This maintenance rebuild does not add image generation, audio, video, or other multimodal inference backends to the desktop runtime.
-
-## Scope
-The supported-model catalog is a website information page. It does not automatically download models, change model defaults, or claim that unintegrated inference backends are available.
-
-
-## Windows GitHub CLI companion
-
-- Local AI Agent Setup now detects an existing GitHub CLI installation and skips duplicate downloads.
-- If GitHub CLI is missing and WinGet is available, Setup installs the official `GitHub.cli` package and verifies it with `gh --version`.
-- This is an optional companion: missing WinGet or a failed CLI installation does not block Local AI Agent.
-- Setup does not sign in to GitHub or create credentials. The built-in REST integration and Local AI Agent application updater remain independent of the CLI.
+- Windows Setup is rebuilt from the current application source; CI gates cover compilation, regression tests, embedded archive checks, PE validation and SHA-256 generation.
+- 下載檔案：`Kaptia-Setup.exe` 與 `Kaptia-Setup.exe.sha256`。
