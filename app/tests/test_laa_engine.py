@@ -149,11 +149,11 @@ class EngineTests(unittest.TestCase):
     def test_support_check_and_unsupported(self):
         self.assertEqual(eng.check_supported(self.path)["arch"], "llama")
         bad = str(Path(self.tmp.name) / "gemma.gguf")
-        write_synth_gguf(bad, arch="gemma3")
+        write_synth_gguf(bad, arch="deepseek2")
         with self.assertRaises(eng.EngineUnavailable):
             eng.check_supported(bad)
         bad2 = str(Path(self.tmp.name) / "spm.gguf")
-        write_synth_gguf(bad2, tokenizer="llama")
+        write_synth_gguf(bad2, tokenizer="bert")
         with self.assertRaises(eng.EngineUnavailable):
             eng.check_supported(bad2)
 
@@ -259,7 +259,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertIn('id="pvTokenRate"', preview)
         self.assertIn("token/s", preview)
         sw = (self.root / "sw.js").read_text()
-        self.assertIn("kaptia-pages-v35", sw)
+        self.assertIn("kaptia-pages-v37", sw)
 
     def test_numpy_is_runtime_dependency(self):
         req = (self.root / "app/requirements.txt").read_text()

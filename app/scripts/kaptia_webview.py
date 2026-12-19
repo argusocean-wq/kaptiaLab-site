@@ -35,6 +35,7 @@ try:
     from local_server import LocalApiServer, normalize_server_settings, EXTERNAL_WARNING as _SERVER_EXTERNAL_WARNING
     from conversations import list_conversations, create_conversation, switch_conversation, delete_conversation, search_conversations, export_conversation, active_messages, append_exchange_to_active
     from system_monitor import monitor_snapshot, estimate_model_memory
+    from gpu_usage import normalize_gpu_usage_percent, offload_layers, SCOPE_LABEL as _GPU_SCOPE_LABEL
     from kaptia_memory_store import MemoryStore, default_memory_db_path
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -57,6 +58,7 @@ except ImportError:
     from scripts.local_server import LocalApiServer, normalize_server_settings, EXTERNAL_WARNING as _SERVER_EXTERNAL_WARNING
     from scripts.conversations import list_conversations, create_conversation, switch_conversation, delete_conversation, search_conversations, export_conversation, active_messages, append_exchange_to_active
     from scripts.system_monitor import monitor_snapshot, estimate_model_memory
+    from scripts.gpu_usage import normalize_gpu_usage_percent, offload_layers, SCOPE_LABEL as _GPU_SCOPE_LABEL
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
@@ -78,6 +80,9 @@ def _write_settings(data):
 
 def _generation_params():
     return normalize_params(_read_settings().get("generation_params"))
+
+def _gpu_usage_percent():
+    return normalize_gpu_usage_percent(_read_settings().get("gpu_usage_percent"))
 
 def _server_settings():
     return normalize_server_settings(_read_settings().get("local_server"))
@@ -322,6 +327,18 @@ class Bridge:
     def reset_generation_params(self):
         return self.save_generation_params(dict(DEFAULT_PARAMS))
 
+    def get_gpu_usage(self):
+        percent=_gpu_usage_percent()
+        return {"ok":True,"gpu_usage_percent":percent,
+                "offload_fraction":percent/100,
+                "scope_label":_GPU_SCOPE_LABEL}
+    def save_gpu_usage(self,percent):
+        value=normalize_gpu_usage_percent(percent)
+        data=_read_settings();data["gpu_usage_percent"]=value
+        _write_settings(data)
+        return {"ok":True,"gpu_usage_percent":value,
+                "offload_fraction":value/100,
+                "scope_label":_GPU_SCOPE_LABEL}
     def model_load_status(self):
         return {"ok":True,"load":dict(self.loaded_info),
                 "params":_generation_params()}
@@ -617,7 +634,8 @@ class Bridge:
         except Exception:
             estimate=estimate_model_memory()
         return monitor_snapshot(model_estimate=estimate,
-                                last_stats=dict(self.last_generation_stats))
+                                last_stats=dict(self.last_generation_stats),
+                                gpu_usage_percent=_gpu_usage_percent())
 
     def list_memory_facts(self):
         try:
@@ -1634,7 +1652,8 @@ def main():
             raise
     api=Bridge()
     ui_path=APP_DIR/"ui"/"web"/"index.html"
-    window=webview.create_window("Local AI Agent · Personal Assistant",str(ui_path),js_api=api,width=1440,height=900,min_size=(1050,680),background_color="#f6f6f5",frameless=True,easy_drag=False)
+    frameless=os.environ.get("LAA_FRAMELESS","1" if os.name=="nt" else "0")=="1"
+    window=webview.create_window("Local AI Agent · Personal Assistant",str(ui_path),js_api=api,width=1440,height=900,min_size=(1050,680),background_color="#f6f6f5",frameless=frameless,easy_drag=False)
     api._window=window
     if os.name == "nt":
         try:
@@ -1651,7 +1670,8 @@ def main():
             api.stop_local_server()
     else:
         try:
-            webview.start(debug=False)
+            gui=os.environ.get("LAA_GUI","").strip() or None
+            webview.start(debug=False,gui=gui)
         finally:
             api.stop_local_server()
 

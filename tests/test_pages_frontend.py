@@ -85,7 +85,7 @@ class PagesFrontendTests(unittest.TestCase):
     def test_installer_release_uses_detailed_release_notes(self) -> None:
         self.assertIn("body_path: app/RELEASE_NOTES.md", self.installer_workflow)
         self.assertIn("## Installer and validation", self.release_notes)
-        for version in ("v2.45", "v2.41", "v2.39", "v2.37", "v2.35", "v2.33", "v2.31"):
+        for version in ("v2.47", "v2.45", "v2.41", "v2.39", "v2.37", "v2.35", "v2.33", "v2.31"):
             self.assertIn(f"## {version}", self.release_notes)
             self.assertIn("zh-TW", self.localized_release_notes[version])
 
@@ -120,9 +120,12 @@ class PagesFrontendTests(unittest.TestCase):
     def test_releases_and_installer_stay_on_same_origin(self) -> None:
         self.assertIn('const releasesUrl = "./releases.json"', self.html)
         self.assertIn('const downloadUrl = "./downloads/Kaptia-Setup.exe"', self.html)
-        self.assertIn('const url = new URL("./downloads/Kaptia-Setup.exe",location.href)', self.html)
+        self.assertIn('"./downloads/Kaptia-Setup.exe"', self.html)
+        self.assertIn('"./downloads/LocalAI-Agent-linux-x86_64.tar.gz"', self.html)
         self.assertIn('installer.file_name === "Kaptia-Setup.exe"', self.html)
-        self.assertIn('a.download = "Kaptia-Setup.exe"', self.html)
+        self.assertIn('"Kaptia-Setup.exe"', self.html)
+        self.assertIn("data-linux-open", self.html)
+        self.assertIn("LocalAI-Agent-linux-x86_64.tar.gz", self.html)
         self.assertNotIn("LAA-Setup.exe", self.html)
         self.assertIn('downloadReady === true', self.html)
         self.assertNotIn("github.com", self.html.lower())
@@ -171,7 +174,7 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertIn("new AbortController()", self.sw)
         self.assertIn("if (response.status >= 500)", self.sw)
         self.assertIn("A storage/quota failure must not discard a good network response", self.sw)
-        self.assertIn("const CACHE = \"kaptia-pages-v36\"", self.sw)
+        self.assertIn("const CACHE = \"kaptia-pages-v37\"", self.sw)
 
     def test_interface_preview_is_clickable_but_composer_is_inert(self) -> None:
         self.assertIn("interface-preview", self.parser.ids)

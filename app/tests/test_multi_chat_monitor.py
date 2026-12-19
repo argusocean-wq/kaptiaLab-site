@@ -123,9 +123,11 @@ class MonitorTests(unittest.TestCase):
         self.assertIsNone(unknown["total_bytes"])
 
     def test_snapshot_labels_gpu_unsupported(self):
-        snap = monitor_snapshot()
-        self.assertFalse(snap["gpu"]["supported"])
-        self.assertIn("未支援 GPU", snap["gpu"]["label"])
+        snap = monitor_snapshot(gpu_probe=lambda: None)
+        self.assertFalse(snap["gpu"]["inference_supported"])
+        self.assertEqual(snap["gpu"]["target_percent"], 30)
+        self.assertIsNone(snap["gpu"]["actual_percent"])
+        self.assertIn("尚未實際控制 GPU", snap["gpu"]["label"])
         self.assertIn("ttft_ms", snap["last_generation"])
 
 
@@ -149,7 +151,7 @@ class UiAssertionTests(unittest.TestCase):
         self.assertIn("pvMultiChatMonitor", preview)
         self.assertIn("多對話與系統監控", preview)
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("kaptia-pages-v35", sw)
+        self.assertIn("kaptia-pages-v37", sw)
 
 
 if __name__ == "__main__":

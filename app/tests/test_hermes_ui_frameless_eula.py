@@ -32,7 +32,7 @@ class HermesShellTests(unittest.TestCase):
         self.assertIn("grid-template-columns:80px 224px minmax(0,1fr)", SITE)
         self.assertIn('class="pv-rail"', SITE)
         self.assertIn("pv-window-controls", SITE)
-        self.assertIn("kaptia-pages-v35", SW)
+        self.assertIn("kaptia-pages-v37", SW)
 
 
 class FramelessTests(unittest.TestCase):
@@ -48,7 +48,8 @@ class FramelessTests(unittest.TestCase):
         self.assertIn("dblclick", DESKTOP)
 
     def test_create_window_frameless(self):
-        self.assertIn("frameless=True", WEBVIEW)
+        self.assertIn("frameless=frameless", WEBVIEW)
+        self.assertIn('"1" if os.name=="nt" else "0"', WEBVIEW)
         self.assertIn("easy_drag=False", WEBVIEW)
         self.assertIn("api._window=window", WEBVIEW)
 

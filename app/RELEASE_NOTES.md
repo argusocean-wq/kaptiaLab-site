@@ -2,6 +2,13 @@
 
 每版發布前，請把新版說明加到本檔最上方（最新在前），並同步 `docs/release-notes/<版本>.md` 與 `release-notes.json`（官網顯示）。GitHub release 說明由 workflow 以本檔為 body 產生。
 
+## v2.47（2026-12-19）引擎相容性擴充、GPU 佔用率與模型卡、Linux 版
+- 自研引擎相容性擴充：新增 gemma/gemma2/gemma3、phi3、qwen2moe/qwen3moe 與 llama MoE、starcoder2、stablelm、olmo/olmo2、granite、internlm2、minicpm 架構，SentencePiece tokenizer，Q2_K/Q3_K/IQ4_NL/IQ4_XS 量化；高速路徑自動探測（einsum/BLAS）與融合運算，附 benchmark 工具與相容性文件。8 個真實小模型實測正確；覆蓋率量測（HF 前 200 名下載量加權下界 68.0%、可分類內 90.4%）誠實標示，尚未宣稱達 90%，GLM/gpt-oss/Hunyuan 等仍不支援並以白話說明。
+- GPU 佔用率設定：設定頁滑桿預設 30%、可調 10–100% 並保存；系統監控顯示目標與實際佔用（NVIDIA 經 nvidia-smi，取不到標示不可用）。
+- 模型卡升級仿 LM Studio：圖標、下載量、收藏量、參數量、量化與檔案大小、Context、架構、授權、發布者與原版廠商分開顯示；HF 即時 metadata（快取／離線標示），官方／非官方／去限制分開標示；官網預覽同步。
+- Linux 版：pywebview GTK/WebKitGTK（Qt 備援）啟動器，資料存於 ~/.local/share/Kaptia；引擎聊天、HF 模型下載、多對話、本地伺服器、硬碟硬跑在 Linux 可用；本地建置腳本產出 LocalAI-Agent-linux-x86_64.tar.gz + SHA-256（有 appimagetool 時另產 AppImage，沒有會明示未建置）；官網下載區新增 Linux 版，同樣須勾選同意 EULA 才可下載。
+- 限制：GPU 推論路徑未完成（CPU 推論），佔用率目前僅保存設定供 GPU 路徑換算 layer offload，尚未實際控制 GPU，推論速度尚未達 LM Studio 90%（需自研 CUDA 路徑）；AMD／Intel 實際佔用不可用；Linux 使用原生視窗邊框，控制模式與 GPU 驅動強制安裝為 Windows 專屬，尚無 Linux CI 建置 workflow、Linux asset 需本地建置上傳，GUI 需發行版 GTK/WebKitGTK 套件；待 Windows 與 Linux 桌面實機驗證。
+
 ## v2.45（2026-12-18）安裝時強制安裝 GPU 官方驅動
 - Setup 偵測顯卡（NVIDIA／AMD／Intel 型號與驅動版本／日期）：有顯卡但驅動缺失、損壞或過舊時，自動下載該廠商官方驅動並安裝、安裝後複查；驅動已正常不重裝；沒偵測到實體顯卡才跳過並標示 CPU 模式。
 - 官方來源驗證：只允許廠商官方網域（NVIDIA 目錄解析 WHQL 驅動包並驗簽章；Intel 經 winget 官方套件；AMD 的 winget 套件 ID 經實查不存在，本版 AMD 路徑會失敗並回報官方下載連結，修復排入後續版本），UAC 管理員確認由系統跳出、不繞過。

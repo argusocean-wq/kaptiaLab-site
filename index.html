@@ -249,6 +249,13 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 .pv-model-card .pv-mc-name{font-size:12px;font-weight:600}
 .pv-model-card .pv-mc-rec{font-weight:650}
 .pv-model-card .pv-mc-meta{color:var(--pv-muted);margin:4px 0}
+.pv-mc-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.pv-mc-icon{flex:0 0 34px;width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px}
+.pv-mc-sub{color:var(--pv-muted);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-mc-stats{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0}
+.pv-mc-specs{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;color:var(--pv-muted);margin:6px 0}
+.pv-gpu-row{display:flex;align-items:center;gap:12px}
+.pv-gpu-row input[type=range]{flex:1;accent-color:var(--pv-accent)}
 .pv-badge{display:inline-block;border:1px solid var(--pv-line2);border-radius:99px;padding:1px 8px;margin:0 4px 4px 0;font-size:10px;color:var(--pv-muted)}
 .pv-badge.unofficial{border-color:#c9a45c;color:#9a7422}
 .pv-badge.uncensored{border-color:#c47b5c;color:#a0522d}
@@ -312,7 +319,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 <div class="wrap">
 <header class="top"><div class="brand notranslate" translate="no" aria-label="Local AI Agent"><span class="brand-mark">✦</span><span>Local AI Agent</span></div><nav class="nav" aria-label="主要導覽"><a href="#overview">產品功能</a><a href="#get-started">開始使用</a><a href="#requirements">隱私與控制</a><a href="#release-announcements">版本資訊</a></nav><div class="top-actions"><button class="btn" style="min-height:38px;padding:0 17px;font-size:13px" type="button" data-setup-open id="topDownload">下載安裝程式</button><select class="tag" id="languageTag" aria-label="Website language"><option value="zh-TW">繁體中文</option><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option><option value="pt-BR">Português (Brasil)</option><option value="it">Italiano</option><option value="ru">Русский</option><option value="ar">العربية</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option></select></div></header>
 <main>
-<section class="hero" style="border:0"><div class="hero-brand"><span class="hero-mark" aria-hidden="true">LAA</span><span>Local AI Agent · Local Multimodal AI Ecosystem</span></div><h1>你的本地 AI，<br>你的多模態生態系。</h1><p class="lead">Local AI Agent 是以本機運算為核心、模型無關且可擴充的 AI 生態系統。整合不同模型、推論引擎、工具與工作流程，逐步連結文字、視覺、音訊、影片、文件與程式開發能力。模型與資料由使用者掌控；各項能力依實際發布版本提供。</p><div class="actions"><button class="btn" type="button" data-setup-open id="download">下載 Windows 安裝程式</button><a class="btn secondary" href="./models.html">探索 AI 生態系</a></div><p class="note" id="downloadNote">Windows 10/11 · 本網站提供產品介紹與 Windows 安裝程式；實際功能以已發布版本為準。</p></section>
+<section class="hero" style="border:0"><div class="hero-brand"><span class="hero-mark" aria-hidden="true">LAA</span><span>Local AI Agent · Local Multimodal AI Ecosystem</span></div><h1>你的本地 AI，<br>你的多模態生態系。</h1><p class="lead">Local AI Agent 是以本機運算為核心、模型無關且可擴充的 AI 生態系統。整合不同模型、推論引擎、工具與工作流程，逐步連結文字、視覺、音訊、影片、文件與程式開發能力。模型與資料由使用者掌控；各項能力依實際發布版本提供。</p><div class="actions"><button class="btn" type="button" data-setup-open id="download">下載 Windows 安裝程式</button><button class="btn secondary" type="button" data-linux-open id="downloadLinux">下載 Linux 版</button><a class="btn secondary" href="./models.html">探索 AI 生態系</a></div><p class="note" id="downloadNote">Windows 10/11 · Linux x86_64（tar.gz，Python 3.10+ 與 GTK/WebKitGTK）· 實際功能以已發布版本為準。</p></section>
 <section id="release-announcements" aria-labelledby="release-title">
 <div class="eyebrow">RELEASE NOTES</div><h2 id="release-title">版本發布公告</h2>
 <p class="copy"></p>
@@ -410,9 +417,9 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
           <h4>探索 Hugging Face GGUF <span class="pv-badge">示範資料</span></h4>
           <div class="pv-hf-search"><input id="pvHfQuery" placeholder="搜尋模型" aria-label="搜尋 Hugging Face GGUF 模型（示範）"><button type="button" class="pv-primary" id="pvHfSearch">搜尋</button></div>
           <div id="pvHfResults">
-            <div class="pv-row"><span>Qwen/Qwen3-8B-GGUF<small>官方 · Qwen · 下載 1.2M · apache-2.0 · LAA 引擎支援（qwen3）</small></span><button type="button" class="pv-chip" data-pv-hf-files>查看檔案</button></div>
-            <div class="pv-row"><span>bartowski/Dolphin3.0-Llama3.1-8B-GGUF<small>非官方·去限制 · bartowski · 下載 84K · llama3.1 · LAA 引擎支援（llama）</small></span><button type="button" class="pv-chip" data-pv-hf-files>查看檔案</button></div>
-            <div class="pv-row"><span>bartowski/google_gemma-3-4b-it-GGUF<small>非官方 · bartowski · 下載 210K · gemma · 引擎未支援（gemma），可改用 Ollama</small></span><button type="button" class="pv-chip" data-pv-hf-files>查看檔案</button></div>
+            <div class="pv-row"><span>Qwen/Qwen3-8B-GGUF<small>官方 · 原版廠商 阿里巴巴（Alibaba） · 發布者 Qwen · 下載 1.2M · 收藏 3.4K · 參數 8.2B · Context 32K · apache-2.0 · LAA 引擎支援（qwen3）</small></span><button type="button" class="pv-chip" data-pv-hf-files>查看檔案</button></div>
+            <div class="pv-row"><span>bartowski/Dolphin3.0-Llama3.1-8B-GGUF<small>非官方·去限制 · 原版廠商 Meta · 發布者 bartowski · 下載 84K · 收藏 210 · 參數 8.0B · Context 128K · llama3.1 · LAA 引擎支援（llama）</small></span><button type="button" class="pv-chip" data-pv-hf-files>查看檔案</button></div>
+            <div class="pv-row"><span>bartowski/google_gemma-3-4b-it-GGUF<small>非官方 · 原版廠商 Google · 發布者 bartowski · 下載 210K · 收藏 980 · 參數 4.3B · Context 128K · gemma · 引擎未支援（gemma），可改用 Ollama</small></span><button type="button" class="pv-chip" data-pv-hf-files>查看檔案</button></div>
           </div>
           <div id="pvHfFiles" style="display:none">
             <div class="pv-row"><span>Qwen3-8B-Q4_K_M.gguf<small>Q4_K_M · 5.0 GB</small></span><button type="button" class="pv-chip" data-pv-hf-download>下載</button></div>
@@ -466,7 +473,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
             <label>硬碟硬跑<select id="pvParamDisk"><option value="auto">自動</option><option value="force">強制硬碟</option><option value="off">關閉</option></select></label>
             <label>權重快取 MB<input id="pvParamCache" type="number" value="512"></label>
             <label>KV cache<select id="pvParamKv"><option value="ram">記憶體</option><option value="disk">硬碟</option></select></label>
-            <label>GPU 加速<input readonly value="LAA 引擎未支援（CPU）"></label>
+            <label>GPU 佔用率<span class="pv-gpu-row"><input id="pvGpuUsage" type="range" min="10" max="100" step="5" value="30" aria-label="GPU 佔用率（示範）"><strong id="pvGpuUsageValue">30%</strong></span></label>
             <label>Temperature<input id="pvParamTemp" type="number" step="0.05" placeholder="自動"></label>
             <label>Top-p<input type="number" step="0.01" value="0.95"></label>
             <label>Top-k<input type="number" value="40"></label>
@@ -492,6 +499,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
           <div class="pv-row"><span>對話清單<small>新增／切換／搜尋／刪除，匯出 Markdown 或 JSON</small></span></div>
           <div class="pv-row"><span>RAM / CPU 即時占用<small>取不到的數據標示不可用，不顯示假數據</small></span></div>
           <div class="pv-row"><span>模型記憶體估算 · TTFT · token/s<small>LAA 引擎未支援 GPU 加速（CPU 推論）</small></span></div>
+          <div class="pv-row"><span>GPU 佔用率<small id="pvGpuMonitor">目標 30% · 實際不可用 · GPU 推論路徑未完成，目前僅保存設定</small></span></div>
         </div>
         <div class="pv-card">
           <div class="pv-row"><span data-pv-i18n="theme">主題</span><select class="pv-select" id="pvThemeSettings" aria-label="主題"><option value="light" data-pv-i18n="themeLight">淺色</option><option value="dark" data-pv-i18n="themeDark">深色</option><option value="system" data-pv-i18n="themeSystem">系統</option></select></div>
@@ -732,6 +740,8 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
   const eulaAgree = document.getElementById("eulaAgree");
   const languageTag = document.getElementById("languageTag");
   let installerReady = false;
+  let downloadTarget = "windows";
+  const linuxDownloadUrl = "./downloads/LocalAI-Agent-linux-x86_64.tar.gz";
   window.addEventListener("kaptia-installer-readiness", event => {
     installerReady = Boolean(event.detail && event.detail.ready);
     inspect();
@@ -917,6 +927,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     const ua = navigator.userAgent || "";
     const platform = navigator.userAgentData?.platform || navigator.platform || "";
     const isWindows = /Windows/i.test(platform) || /Windows NT/i.test(ua);
+    const isLinux = /Linux/i.test(platform) || /Linux/i.test(ua);
     let architecture = "未知";
     let bitness = "";
     try {
@@ -935,25 +946,29 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     else if (ramGB >= 12 && cpuCores >= 4) profile = "標準候選（仍需本機 GPU 驗證）";
     else if (ramGB > 0 || cpuCores > 0) profile = "低資源候選（建議輕量配置）";
     const memoryText = ramGB ? "約 "+ramGB+" GB（瀏覽器估計）" : "無法由瀏覽器取得";
-    hardware.innerHTML = row(L[1],isWindows?"Windows":"非 Windows / 未確認")
+    hardware.innerHTML = row(L[1],downloadTarget==="linux"?(isLinux?"Linux":"非 Linux / 未確認"):(isWindows?"Windows":"非 Windows / 未確認"))
       + row(L[2],archText+(cpuCores?" · "+cpuCores+" logical cores":""))
       + row(L[3],memoryText)
       + row(L[4],"安裝時由 Windows 本機確認")
       + row(L[5],profile);
-    const supportedPlatform = installerReady && isWindows && (architecture === "x86" || architecture === "x86_64" || architecture === "amd64" || architecture === "未知");
+    const archOk = architecture === "x86" || architecture === "x86_64" || architecture === "amd64" || architecture === "未知";
+    const supportedPlatform = downloadTarget==="linux" ? (isLinux && archOk) : (installerReady && isWindows && archOk);
     confirm.disabled = !(supportedPlatform && eulaAgree && eulaAgree.checked);
-    warning.textContent = !installerReady ? "尚未通過版本驗證，暫停下載。" : (supportedPlatform ? L[6] : L[7]);
+    warning.textContent = downloadTarget==="linux" ? (supportedPlatform ? "Linux 版為 tar.gz：解壓後執行 ./install.sh（建立 venv 安裝 numpy/pywebview），GUI 需 GTK/WebKitGTK；控制模式與 GPU 驅動強制安裝為 Windows 專屬，Linux 使用原生視窗邊框。" : "此裝置不是支援的 Linux x86_64 環境，暫停下載。") : (!installerReady ? "尚未通過版本驗證，暫停下載。" : (supportedPlatform ? L[6] : L[7]));
     warning.dataset.supported = String(supportedPlatform);
   }
   applyLanguage();
   languageTag.value=language.value;
-  function openDialog(){
+  function openDialog(target){
+    downloadTarget = target === "linux" ? "linux" : "windows";
+    confirm.textContent = downloadTarget === "linux" ? "確認並下載 Linux 版" : (uiCopy[language.value] || uiCopy["zh-TW"]).confirm;
     if (eulaAgree) eulaAgree.checked = false;
     inspect();
     if (typeof dialog.showModal === "function") dialog.showModal();
     else alert("請使用支援 HTML Dialog 的新版瀏覽器。");
   }
-  document.querySelectorAll("[data-setup-open]").forEach(el=>el.addEventListener("click",openDialog));
+  document.querySelectorAll("[data-setup-open]").forEach(el=>el.addEventListener("click",()=>openDialog("windows")));
+  document.querySelectorAll("[data-linux-open]").forEach(el=>el.addEventListener("click",()=>openDialog("linux")));
   if (eulaAgree) eulaAgree.addEventListener("change",inspect);
   window.kaptiaOpenSetupDialog = openDialog;
   document.getElementById("setupCancel").addEventListener("click",()=>dialog.close());
@@ -964,7 +979,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     if(confirm.disabled || !(eulaAgree && eulaAgree.checked)) return;
     const lang = language.value;
     applyLanguage();
-    const url = new URL("./downloads/Kaptia-Setup.exe",location.href);
+    const url = new URL(downloadTarget === "linux" ? linuxDownloadUrl : "./downloads/Kaptia-Setup.exe",location.href);
     url.searchParams.set("lang",lang);
     url.searchParams.set("profile","hardware-auto");
     dialog.close();
@@ -972,7 +987,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     // the current universal executable may ignore them until its launcher supports this contract.
     const a = document.createElement("a");
     a.href = url.href;
-    a.download = "Kaptia-Setup.exe";
+    a.download = downloadTarget === "linux" ? "LocalAI-Agent-linux-x86_64.tar.gz" : "Kaptia-Setup.exe";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -988,16 +1003,16 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
   // Static demo snapshot (download counts captured 2026-12-12); the preview
   // never connects to a backend or fetches live data.
   const MODELS = [
-    {name:"Qwen3 4B Instruct",dev:"阿里巴巴（Alibaba）",author:"Qwen",downloads:"17M",params:4.0,license:"Apache-2.0",tags:["official","chinese"],rec:""},
-    {name:"Qwen3 8B",dev:"阿里巴巴（Alibaba）",author:"Qwen",downloads:"5.3M",params:8.2,license:"Apache-2.0",tags:["official","chinese","reasoning"],rec:"official"},
-    {name:"Qwen3 14B",dev:"阿里巴巴（Alibaba）",author:"Qwen",downloads:"12.8M",params:14.8,license:"Apache-2.0",tags:["official","chinese","reasoning"],rec:""},
-    {name:"Llama 3.1 8B Instruct",dev:"Meta",author:"meta-llama",downloads:"3.5M",params:8.0,license:"Llama 3.1 Community",tags:["official","gated"],rec:""},
-    {name:"Mistral 7B Instruct v0.3",dev:"Mistral AI",author:"mistralai",downloads:"1.5M",params:7.2,license:"Apache-2.0",tags:["official"],rec:""},
-    {name:"Phi-4 14B",dev:"Microsoft",author:"microsoft",downloads:"219K",params:14.7,license:"MIT",tags:["official","reasoning"],rec:""},
-    {name:"DeepSeek R1 Distill Qwen 14B",dev:"DeepSeek（深度求索）",author:"deepseek-ai",downloads:"55K",params:14.8,license:"MIT",tags:["official","chinese","reasoning"],rec:""},
-    {name:"Dolphin 3.0 Llama 3.1 8B",dev:"Dolphin（社群）",author:"dphn",downloads:"4.1K",params:8.0,license:"Llama 3.1 Community（繼承）",tags:["unofficial","uncensored"],rec:""},
-    {name:"Hermes 4 14B",dev:"Nous Research（社群）",author:"NousResearch",downloads:"4.5K",params:14.8,license:"Apache-2.0",tags:["unofficial","reasoning"],rec:"overall"},
-    {name:"Qwen3 14B Abliterated",dev:"huihui-ai（社群）",author:"huihui-ai",downloads:"403",params:14.8,license:"Apache-2.0（繼承）",tags:["unofficial","uncensored","gated","chinese"],rec:""}
+    {name:"Qwen3 4B Instruct",dev:"阿里巴巴（Alibaba）",author:"Qwen",downloads:"17M",params:4.0,license:"Apache-2.0",tags:["official","chinese"],rec:"",likes:"2.1K",arch:"qwen3",context:"256K",vendor:"阿里巴巴（Alibaba）",icon:["阿","#6c4bd8"]},
+    {name:"Qwen3 8B",dev:"阿里巴巴（Alibaba）",author:"Qwen",downloads:"5.3M",params:8.2,license:"Apache-2.0",tags:["official","chinese","reasoning"],rec:"official",likes:"3.4K",arch:"qwen3",context:"32K",vendor:"阿里巴巴（Alibaba）",icon:["阿","#6c4bd8"]},
+    {name:"Qwen3 14B",dev:"阿里巴巴（Alibaba）",author:"Qwen",downloads:"12.8M",params:14.8,license:"Apache-2.0",tags:["official","chinese","reasoning"],rec:"",likes:"2.8K",arch:"qwen3",context:"32K",vendor:"阿里巴巴（Alibaba）",icon:["阿","#6c4bd8"]},
+    {name:"Llama 3.1 8B Instruct",dev:"Meta",author:"meta-llama",downloads:"3.5M",params:8.0,license:"Llama 3.1 Community",tags:["official","gated"],rec:"",likes:"5.2K",arch:"llama",context:"128K",vendor:"Meta",icon:["M","#2f6fed"]},
+    {name:"Mistral 7B Instruct v0.3",dev:"Mistral AI",author:"mistralai",downloads:"1.5M",params:7.2,license:"Apache-2.0",tags:["official"],rec:"",likes:"1.9K",arch:"llama",context:"32K",vendor:"Mistral AI",icon:["M","#e07b39"]},
+    {name:"Phi-4 14B",dev:"Microsoft",author:"microsoft",downloads:"219K",params:14.7,license:"MIT",tags:["official","reasoning"],rec:"",likes:"640",arch:"phi3",context:"16K",vendor:"Microsoft",icon:["M","#2b7cd3"]},
+    {name:"DeepSeek R1 Distill Qwen 14B",dev:"DeepSeek（深度求索）",author:"deepseek-ai",downloads:"55K",params:14.8,license:"MIT",tags:["official","chinese","reasoning"],rec:"",likes:"890",arch:"qwen2",context:"128K",vendor:"DeepSeek（深度求索）",icon:["D","#4b5cc4"]},
+    {name:"Dolphin 3.0 Llama 3.1 8B",dev:"Dolphin（社群）",author:"dphn",downloads:"4.1K",params:8.0,license:"Llama 3.1 Community（繼承）",tags:["unofficial","uncensored"],rec:"",likes:"210",arch:"llama",context:"128K",vendor:"Meta",icon:["D","#8c6c2b"]},
+    {name:"Hermes 4 14B",dev:"Nous Research（社群）",author:"NousResearch",downloads:"4.5K",params:14.8,license:"Apache-2.0",tags:["unofficial","reasoning"],rec:"overall",likes:"320",arch:"qwen3",context:"32K",vendor:"阿里巴巴（Alibaba）",icon:["N","#5c6c2b"]},
+    {name:"Qwen3 14B Abliterated",dev:"huihui-ai（社群）",author:"huihui-ai",downloads:"403",params:14.8,license:"Apache-2.0（繼承）",tags:["unofficial","uncensored","gated","chinese"],rec:"",likes:"150",arch:"qwen3",context:"32K",vendor:"阿里巴巴（Alibaba）",icon:["H","#b84b6c"]}
   ];
   const FILTERS = ["all","chinese","reasoning","recommended","official","unofficial"];
   const BYTES_PER_PARAM = {"4bit":0.55,"8bit":1.05,"none":2.1};
@@ -1082,21 +1097,41 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
       const card = document.createElement("button");
       card.type = "button";
       card.className = "pv-model-card" + (m === selected ? " selected" : "");
+      const head = document.createElement("div"); head.className = "pv-mc-head";
+      const icon = document.createElement("span"); icon.className = "pv-mc-icon";
+      icon.textContent = (m.icon && m.icon[0]) || "?";
+      icon.style.background = (m.icon && m.icon[1]) || "#666";
+      icon.setAttribute("aria-hidden", "true");
+      const title = document.createElement("div");
       const name = document.createElement("div");
-      name.className = "pv-mc-name";
-      name.textContent = m.name;
-      card.appendChild(name);
+      name.className = "pv-mc-name"; name.textContent = m.name;
+      const sub = document.createElement("div"); sub.className = "pv-mc-sub";
+      sub.textContent = (m.vendor || m.dev) + " · 發布者 " + m.author;
+      title.append(name, sub); head.append(icon, title); card.appendChild(head);
       if (m.rec) {
         const rec = document.createElement("div");
         rec.className = "pv-mc-rec";
         rec.textContent = m.rec === "official" ? copy.recOfficial : copy.recOverall;
         card.appendChild(rec);
       }
-      const meta = document.createElement("div");
-      meta.className = "pv-mc-meta";
-      meta.textContent = m.dev + " · " + m.author + " · " + copy.downloads + " " + m.downloads
-        + " · " + m.params + "B · " + m.license;
-      card.appendChild(meta);
+      const stats = document.createElement("div"); stats.className = "pv-mc-stats";
+      [["下載", m.downloads], ["收藏", m.likes || "—"], ["參數", m.params + "B"]]
+        .forEach(([label, value]) => {
+          const span = document.createElement("span");
+          const b = document.createElement("b"); b.textContent = value;
+          span.append(b, " " + label); stats.appendChild(span);
+        });
+      card.appendChild(stats);
+      const specs = document.createElement("div"); specs.className = "pv-mc-specs";
+      const quant = { "4bit": "Q4_K_M", "8bit": "Q8_0", "none": "F16" }[$("pvQuant").value] || "Q4_K_M";
+      const gb = (m.params * BYTES_PER_PARAM[$("pvQuant").value]).toFixed(1);
+      [["量化", quant + " · 約 " + gb + " GB"], ["Context", m.context || "—"],
+       ["架構", m.arch || "—"], ["授權", m.license]]
+        .forEach(([label, value]) => {
+          const span = document.createElement("span");
+          span.textContent = label + " " + value; specs.appendChild(span);
+        });
+      card.appendChild(specs);
       const badges = document.createElement("div");
       m.tags.forEach(tag => {
         const badge = document.createElement("span");
@@ -1121,6 +1156,10 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     $("pvLoadStatus").textContent = disk
       ? "硬碟硬跑（示範）：逐層從硬碟讀取，SSD 較快、傳統硬碟會非常慢"
       : "模型已就緒 · 記憶體模式（示範）";
+  });
+  $("pvGpuUsage").addEventListener("input", () => {
+    $("pvGpuUsageValue").textContent = $("pvGpuUsage").value + "%";
+    $("pvGpuMonitor").textContent = "目標 " + $("pvGpuUsage").value + "% · 實際不可用 · GPU 推論路徑未完成，目前僅保存設定";
   });
   $("pvUnloadNow").addEventListener("click", () => {
     $("pvLoadStatus").textContent = "尚未載入";
@@ -1152,7 +1191,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     $("pvModelLabel").textContent = event.target.value;
     $("pvLocalStatus").textContent = event.target.value;
   });
-  $("pvQuant").addEventListener("change", syncSettings);
+  $("pvQuant").addEventListener("change", () => { syncSettings(); renderModels(); });
   $("pvApply").addEventListener("click", () => {
     $("pvModelLabel").textContent = selected.name;
     $("pvLocalStatus").textContent = selected.name;
