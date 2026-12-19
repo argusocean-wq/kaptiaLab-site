@@ -1,4 +1,4 @@
-const CACHE = "kaptia-pages-v42";
+const CACHE = "kaptia-pages-v43";
 const APP_SHELL = ["./", "./index.html", "./models.html"];
 const OPTIONAL_FILES = ["./manifest.webmanifest", "./assets/favicon.svg"];
 const NAVIGATION_TIMEOUT_MS = 8000;

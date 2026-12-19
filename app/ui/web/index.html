@@ -297,6 +297,27 @@ body{background:var(--bg);}
 .page h2{font-weight:450;letter-spacing:-.03em;font-size:26px}
 #toast{border-radius:999px;padding:10px 18px}
 @media(max-width:640px){.app{gap:6px;padding:6px}.sidebar,.main{border-radius:18px}.welcome h1{font-size:27px}}
+
+/* file chips + viewer + refined icons */
+.file-chip{display:inline-flex;align-items:center;gap:6px;vertical-align:-4px;margin:1px 2px;padding:2px 10px 2px 6px;border:1px solid var(--line,#e8e8e6);border-radius:999px;background:var(--panel,#fff);color:var(--text,#1b1b1a);font-size:12.5px;line-height:1.5;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+.file-chip:hover{border-color:var(--line-strong,#c9c9c7);box-shadow:0 2px 8px rgba(0,0,0,.07);transform:translateY(-1px)}
+.file-chip svg{width:16px;height:16px;flex:none}
+.file-chip .fc-name{font-weight:550;white-space:nowrap}
+.file-viewer{position:fixed;top:0;right:0;height:100%;width:min(560px,92vw);background:var(--panel,#fff);border-left:1px solid var(--line,#e8e8e6);box-shadow:-16px 0 40px rgba(0,0,0,.10);z-index:60;display:flex;flex-direction:column;transform:translateX(102%);transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+.file-viewer.open{transform:none}
+.fv-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line,#e8e8e6)}
+.fv-head svg{width:22px;height:22px;flex:none}
+.fv-title{min-width:0;flex:1}.fv-title b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fv-title small{color:var(--muted,#767672);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.fv-btn{border:1px solid var(--line,#e8e8e6);background:var(--panel,#fff);color:var(--text,#1b1b1a);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.fv-btn:hover{border-color:var(--line-strong,#c9c9c7)}
+.fv-btn svg{width:14px;height:14px}
+.fv-body{flex:1;overflow:auto;padding:16px}
+.fv-body pre{margin:0;font:12.5px/1.65 Consolas,"Cascadia Code",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.fv-body img{max-width:100%;border-radius:12px}
+.fv-note{color:var(--muted,#767672);font-size:12.5px}
+.rail-btn svg,.side-action svg{width:19px;height:19px;vertical-align:-4px}
+.side-action svg{margin-right:2px;flex:none}
 </style>
 </head>
 <body>
@@ -304,11 +325,11 @@ body{background:var(--bg);}
 <div class="resize-handle" data-edge="n" aria-hidden="true"></div><div class="resize-handle" data-edge="s" aria-hidden="true"></div><div class="resize-handle" data-edge="w" aria-hidden="true"></div><div class="resize-handle" data-edge="e" aria-hidden="true"></div><div class="resize-handle" data-edge="nw" aria-hidden="true"></div><div class="resize-handle" data-edge="ne" aria-hidden="true"></div><div class="resize-handle" data-edge="sw" aria-hidden="true"></div><div class="resize-handle" data-edge="se" aria-hidden="true"></div>
 <aside class="rail">
  <div class="logo"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#000"/><path d="M176 128v256h160v-64H240V128z" fill="#fff"/><circle cx="352" cy="176" r="32" fill="#fff"/></svg></div>
- <button class="rail-btn active" title="對話" data-page="chat">◫</button>
- <button class="rail-btn" title="行事曆" data-page="calendar">▦</button>
- <button class="rail-btn" title="記憶" data-page="memory">◇</button>
+ <button class="rail-btn active" title="對話" data-page="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/></svg></button>
+ <button class="rail-btn" title="行事曆" data-page="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
+ <button class="rail-btn" title="記憶" data-page="memory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3l2.2 5.3L20 10l-5.8 1.7L12 17l-2.2-5.3L4 10l5.8-1.7z"/><path d="M18.5 15.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg></button>
  <!-- GitHub、Attach 與 Cloud Compute 由對話情境提示進入，不常駐佔用導覽列。 -->
- <button class="rail-btn" title="設定" data-page="settings">⚙</button>
+ <button class="rail-btn" title="設定" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button>
  <div class="rail-spacer"></div><button class="rail-btn" title="關於 Local AI Agent" data-page="about">i</button>
 </aside>
 <aside class="sidebar">
@@ -512,10 +533,96 @@ $('attach-install-vision').addEventListener('click',async()=>{if(!window.confirm
 async function scanAttachApps(){const root=$('attach-app-list');root.textContent='掃描中…';const r=await call('attach_scan');if(!r?.ok){$('attach-scan-status').textContent=r?.error||'掃描失敗';root.textContent='無法取得應用程式清單。';return}$('attach-scan-status').textContent='找到 '+r.count+' 個可見視窗。';root.textContent='';r.windows.forEach(app=>{const row=document.createElement('div');row.className='event-row';const label=document.createElement('span');label.textContent=app.process+' · '+app.title+' · PID '+app.pid;const btn=document.createElement('button');btn.textContent='Attach';btn.onclick=async()=>{if(!window.confirm('允許 Local AI Agent 附加並檢視此視窗的介面元素？\n\n'+app.process+'\n'+app.title+'\n\n後續點擊或輸入仍須逐次確認。'))return;btn.disabled=true;const connected=await call('attach_connect',app.window_id,true);if(!connected?.ok){toast(connected?.error||'附加失敗');btn.disabled=false;return}attachSessions.set(connected.session_id,{process:app.process,title:app.title,window_id:app.window_id});renderAttachSessions();const detail=$('attach-control-details');detail.textContent='已附加 '+app.process+'。正在檢查 UI Automation…';const inspected=await call('attach_inspect',connected.session_id);if(inspected?.ok){detail.textContent='可存取 '+inspected.controls.length+' 個介面控制項。AI 可使用這些資訊規劃操作；實際點擊與輸入仍需逐次確認。'}else{detail.textContent='已附加視窗，但無法讀取 UI Automation：'+(inspected?.error||'未知錯誤')+'。此軟體可能需要其他控制介面。'}};row.append(label,btn);root.append(row)});if(!r.windows.length)root.textContent='目前沒有可附加的可見應用程式視窗。'}
 $('attach-scan').addEventListener('click',scanAttachApps);
 function escapeHtml(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+/* ===== file chips: clickable file references with refined SVG icons ===== */
+const FILE_ICON_DEFS={
+ py:['#3776ab','<path d="M12 3c-2.4 0-4 1.2-4 3v3h8v1H6.5C4.6 10 3 11.9 3 14.5S4.6 19 6.5 19H8v-3c0-1.7 1.3-3 3-3h4c1.7 0 3-1.3 3-3V6c0-1.8-1.6-3-4-3z"/><circle cx="9.5" cy="6" r="1" fill="#fff"/><path d="M16 21c2.4 0 4-1.2 4-3v-3h-8v-1h9.5c1.9 0 3.5-1.9 3.5-4.5S23.4 5 21.5 5H20v3c0 1.7-1.3 3-3 3h-4c-1.7 0-3 1.3-3 3v4c0 1.8 1.6 3 4 3z" opacity=".55" transform="scale(.86) translate(2 2)"/>'],
+ js:['#e8c832','<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9.5 15.5c.3 1 1.1 1.5 2.2 1.5 1.2 0 2-.6 2-1.7V9h-2v6.2c0 .6-.3.9-.9.9-.6 0-1-.3-1.3-1.1zM16.8 17c1.7 0 2.9-.9 2.9-2.4 0-1.3-.7-1.9-2-2.3l-.8-.3c-.6-.2-.8-.4-.8-.8 0-.5.4-.7 1-.7.6 0 1.1.3 1.5.8l1.4-1c-.6-.9-1.6-1.4-2.9-1.4-1.7 0-2.8.9-2.8 2.3 0 1.3.8 1.9 2 2.3l.9.3c.6.2.9.4.9.9 0 .5-.5.8-1.2.8-.8 0-1.4-.4-1.8-1.1l-1.5.9c.6 1.1 1.8 1.7 3.2 1.7z" fill="#1b1b1a"/>'],
+ json:['#8a8f98','<path d="M8 3c-1.7 0-3 1.3-3 3v3c0 1.4-.8 2.6-2 3 1.2.4 2 1.6 2 3v3c0 1.7 1.3 3 3 3h1v-2H8c-.6 0-1-.4-1-1v-3c0-1.8-1-3.4-2.4-4C6 10.4 7 8.8 7 7V6c0-.6.4-1 1-1h1zM16 3h-1v2h1c.6 0 1 .4 1 1v1c0 1.8 1 3.4 2.4 4C18 11.6 17 13.2 17 15v3c0 .6-.4 1-1 1h-1v2h1c1.7 0 3-1.3 3-3v-3c0-1.4.8-2.6 2-3-1.2-.4-2-1.6-2-3V6c0-1.7-1.3-3-3-3z"/>'],
+ md:['#4a6fa5','<rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="none" stroke-width="1.8" stroke="currentColor"/><path d="M5.5 15.5v-7l3 3.4 3-3.4v7h-2.2v-3.9L8.5 13l-1.8-1.4v3.9zM14 12.6l2.4 3 2.4-3h-1.5V8.5h-1.8v4.1z"/>'],
+ html:['#e34f26','<path d="M4 3h16l-1.5 16.5L12 21l-6.5-1.5z"/><path d="M7.5 7h9l-.2 2H9.6l.2 2.2h7.2l-.5 5.2-4.5 1.2-4.5-1.2-.3-3h2.1l.2 1.6 2.5.6 2.5-.6.2-2.2H7.9z" fill="#fff"/>'],
+ css:['#2965f1','<path d="M4 3h16l-1.5 16.5L12 21l-6.5-1.5z"/><path d="M7.5 7h9l-.2 2H9.6l.2 2.2h7.2l-.5 5.2-4.5 1.2-4.5-1.2-.3-3h2.1l.2 1.6 2.5.6 2.5-.6.2-2.2H7.9z" fill="#fff"/>'],
+ image:['#7c5cbf','<rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke-width="1.8" stroke="currentColor"/><circle cx="8.6" cy="10" r="1.7"/><path d="M4.5 17.5l4.6-4.6 3 3 3.4-3.4 4 4v1H4.5z"/>'],
+ doc:['#2b579a','<path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm6 1.8V9h4.2z"/><path d="M9 13h6v1.8H9zm0 3.4h6v1.8H9z" fill="#fff"/>'],
+ pdf:['#d2453a','<path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm6 1.8V9h4.2z"/><path d="M8.2 17.6c1.9-2.6 4.6-4.3 7.6-5-.9 2.9-2.9 5.2-5.6 6.6-.5.3-1.2-.1-1.3-.7l-.1-.9zM7 19.5c.2-1.7 1-3.3 2.3-4.6.3.5.4 1.1.3 1.7-.6.8-1.4 1.5-2.4 2z" fill="#fff"/>'],
+ sheet:['#217346','<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M4 9h16M4 14.5h16M10 9v11.5M15.5 9v11.5" stroke="#fff" stroke-width="1.6"/>'],
+ archive:['#b07d2b','<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"/><path d="M10 4h4v3h-4zm0 4.5h4V11h-4zm1 3.5h2v4h-2z" fill="#fff"/>'],
+ exec:['#3f4750','<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 9l3.5 3L7 15M12.5 15.5H17" stroke="#7ee2a8" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'],
+ audio:['#c24d8f','<path d="M9 18.5V6l10-2v11.5"/><circle cx="6.5" cy="18.5" r="2.8"/><circle cx="16.5" cy="15.5" r="2.8"/>'],
+ video:['#d96c33','<rect x="3" y="5.5" width="13" height="13" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/>'],
+ folder:['#e0a83c','<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2.5h8A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/>'],
+ file:['#8a8f98','<path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm6 1.8V9h4.2z"/>']
+};
+const FILE_EXT_ICON={py:'py',js:'js',mjs:'js',ts:'js',tsx:'js',jsx:'js',json:'json',md:'md',markdown:'md',html:'html',htm:'html',css:'css',png:'image',jpg:'image',jpeg:'image',gif:'image',webp:'image',bmp:'image',svg:'image',ico:'image',avif:'image',pdf:'pdf',doc:'doc',docx:'doc',txt:'doc',rtf:'doc',odt:'doc',xls:'sheet',xlsx:'sheet',csv:'sheet',zip:'archive','7z':'archive',rar:'archive',tar:'archive',gz:'archive',xz:'archive',bz2:'archive',exe:'exec',bat:'exec',cmd:'exec',ps1:'exec',sh:'exec',msi:'exec',apk:'exec',ipa:'exec',appimage:'exec',mp3:'audio',wav:'audio',ogg:'audio',flac:'audio',m4a:'audio',mp4:'video',mkv:'video',mov:'video',webm:'video',avi:'video'};
+const FILE_EXTS=Object.keys(FILE_EXT_ICON).concat(['xml','yml','yaml','toml','ini','cfg','log','c','cpp','h','hpp','cs','java','go','rs','rb','php','sql','gguf','ppt','pptx']);
+function fileIconSvg(name){
+ const ext=String(name||'').split('.').pop().toLowerCase();
+ const def=FILE_ICON_DEFS[FILE_EXT_ICON[ext]||'file'];
+ return '<svg viewBox="0 0 24 24" fill="'+def[0]+'" color="'+def[0]+'" aria-hidden="true">'+def[1]+'</svg>';
+}
+function fileChipHtml(ref){
+ const name=String(ref).split(/[\\/]/).pop();
+ return '<button type="button" class="file-chip" data-file-ref="'+ref+'" title="'+ref+'">'+fileIconSvg(name)+'<span class="fc-name">'+name+'</span></button>';
+}
+function linkifyFileRefs(html){
+ const extAlt=FILE_EXTS.join('|');
+ const re=new RegExp('([A-Za-z]:\\\\[^\\s<>"\']+?\\.('+extAlt+')|~\\/[^\\s<>"\']+?\\.('+extAlt+')|(?:[\\w.\\-]+\\/)+[\\w.\\-]+\\.('+extAlt+')|[\\w][\\w.\\-]*\\.('+extAlt+'))(?![\\w])','gi');
+ return html.replace(re,(m,...args)=>{const ref=m;const str=args[args.length-1];const offset=args[args.length-2];
+  const before=str.slice(Math.max(0,offset-12),offset);
+  if(/(href="|src="|data-file-ref=")$/.test(before)||/https?:\/\/\S*$/.test(str.slice(Math.max(0,offset-40),offset)))return m;
+  return fileChipHtml(ref);
+ });
+}
+let fileViewerEl=null,fileViewerRef=null,fileViewerMeta=null;
+function ensureFileViewer(){
+ if(fileViewerEl)return fileViewerEl;
+ fileViewerEl=document.createElement('div');fileViewerEl.className='file-viewer';fileViewerEl.id='file-viewer';
+ fileViewerEl.innerHTML='<div class="fv-head"><span id="fv-icon"></span><div class="fv-title"><b id="fv-name"></b><small id="fv-path"></small></div>'
+  +'<button type="button" class="fv-btn" id="fv-open-system">以系統程式開啟</button>'
+  +'<button type="button" class="fv-btn" id="fv-open-folder">開啟資料夾</button>'
+  +'<button type="button" class="fv-btn" id="fv-close" aria-label="關閉">✕</button></div>'
+  +'<div class="fv-body" id="fv-body"></div>';
+ document.body.appendChild(fileViewerEl);
+ fileViewerEl.querySelector('#fv-close').onclick=()=>fileViewerEl.classList.remove('open');
+ fileViewerEl.querySelector('#fv-open-folder').onclick=async()=>{
+  if(typeof call!=='function'){toast('預覽模式無法開啟資料夾');return}
+  const r=await call('open_file_folder',fileViewerRef);if(!r?.ok)toast(r?.error||'無法開啟資料夾');};
+ fileViewerEl.querySelector('#fv-open-system').onclick=async()=>{
+  if(typeof call!=='function'){toast('預覽模式無法開啟檔案');return}
+  let r=await call('open_file_system',fileViewerRef,false);
+  if(r?.needs_confirm&&window.confirm('這是可執行檔案，確定要開啟嗎？\n\n'+fileViewerRef))r=await call('open_file_system',fileViewerRef,true);
+  if(r&&!r.ok&&!r.needs_confirm)toast(r.error||'無法開啟檔案');};
+ return fileViewerEl;
+}
+async function openFileViewer(ref){
+ const el=ensureFileViewer();fileViewerRef=ref;
+ const name=String(ref).split(/[\\/]/).pop();
+ el.querySelector('#fv-icon').innerHTML=fileIconSvg(name);
+ el.querySelector('#fv-name').textContent=name;
+ el.querySelector('#fv-path').textContent=ref;
+ const body=el.querySelector('#fv-body');body.innerHTML='<div class="fv-note">讀取中…</div>';
+ el.classList.add('open');
+ if(typeof call!=='function'){body.innerHTML='<div class="fv-note">官網預覽示範：桌面版點擊後會在這裡預覽檔案內容。</div>';return}
+ const r=await call('preview_file',ref);
+ if(!r?.ok){body.innerHTML='';const d=document.createElement('div');d.className='fv-note';d.textContent=r?.error||'無法預覽這個檔案。';body.appendChild(d);return}
+ fileViewerMeta=r;fileViewerRef=r.path;
+ el.querySelector('#fv-path').textContent=r.path;
+ body.innerHTML='';
+ if(r.kind==='image'&&r.data_uri){const img=document.createElement('img');img.src=r.data_uri;img.alt=r.name;body.appendChild(img)}
+ else if(r.kind==='text'&&r.text!==undefined){const pre=document.createElement('pre');pre.textContent=r.text;body.appendChild(pre);
+  if(r.truncated){const n=document.createElement('div');n.className='fv-note';n.textContent='檔案較大，僅顯示開頭部分。';body.appendChild(n)}}
+ else{const d=document.createElement('div');d.className='fv-note';d.textContent=r.note||'此類型不支援內建預覽，請以系統程式開啟。';body.appendChild(d)}
+}
+document.addEventListener('click',e=>{
+ const chip=e.target.closest?e.target.closest('.file-chip'):null;
+ if(chip&&chip.dataset.fileRef)openFileViewer(chip.dataset.fileRef);
+});
+
 function renderMarkdown(src){
  const blocks=[];let text=String(src).replace(/```(\w*)\n?([\s\S]*?)```/g,(m,lang,code)=>{blocks.push('<pre><code>'+escapeHtml(code.replace(/\n$/,''))+'</code></pre>');return '\u0000'+(blocks.length-1)+'\u0000'});
  text=escapeHtml(text);
- text=text.replace(/`([^`\n]+)`/g,'<code>$1</code>');
+ text=text.replace(/`([^`\n]+)`/g,(m,inner)=>{const t=inner.trim();const ext=t.split('.').pop().toLowerCase();return (FILE_EXTS.includes(ext)&&/^[\w.~:\\/ -]+$/.test(t)&&!t.includes(' '))?fileChipHtml(t):'<code>'+inner+'</code>'});
+ text=linkifyFileRefs(text);
  text=text.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^\s*][^*\n]*?)\*/g,'$1<em>$2</em>');
  text=text.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
  const lines=text.split('\n');const out=[];let list=null;

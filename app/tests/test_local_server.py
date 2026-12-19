@@ -387,7 +387,7 @@ class UiStageCTests(unittest.TestCase):
                        "curl http://127.0.0.1:1234/v1/chat/completions"):
             self.assertIn(marker, html)
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("kaptia-pages-v42", sw)
+        self.assertIn("kaptia-pages-v43", sw)
 
 
 class BridgeBackendTests(unittest.TestCase):
