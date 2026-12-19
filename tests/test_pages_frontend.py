@@ -47,6 +47,9 @@ class PagesFrontendTests(unittest.TestCase):
         cls.html = HTML_PATH.read_text(encoding="utf-8")
         cls.catalog = (ROOT / "models.html").read_text(encoding="utf-8")
         cls.localized_release_notes = json.loads((ROOT / "release-notes.json").read_text(encoding="utf-8"))
+        cls.archived_release_notes = json.loads(
+            (ROOT / "docs/release-notes-archive-v1.json").read_text(encoding="utf-8")
+        )
         cls.pages_workflow = (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
         cls.installer_workflow = (ROOT / ".github/workflows/build-windows-installer.yml").read_text(encoding="utf-8")
         cls.release_notes = (ROOT / "app/RELEASE_NOTES.md").read_text(encoding="utf-8")
@@ -242,10 +245,15 @@ class PagesFrontendTests(unittest.TestCase):
 
     def test_v178_release_notes_are_localized_and_installer_checksum_is_verified(self) -> None:
         locales = ("zh-TW", "zh-CN", "en", "ja", "ko", "fr", "de", "es", "pt-BR", "it", "ru", "ar", "th", "vi", "id")
+        # v1.x notes live in the archive: pages.yml passes release-notes.json to
+        # jq via --argjson (argv), and Linux caps one argument at 128 KiB.
+        # The 15-locale v1.x entries alone were ~110 KB and broke deployment
+        # (stage exit 126, E2BIG) once the file crossed the limit.
         for version in ("v1.78", "v1.79", "v1.80", "v1.83", "v1.84", "v1.92"):
-            self.assertIn(version, self.localized_release_notes)
+            self.assertIn(version, self.archived_release_notes)
+            self.assertNotIn(version, self.localized_release_notes)
             for locale in locales:
-                self.assertTrue(self.localized_release_notes[version].get(locale), f"Missing {version} release note locale: {locale}")
+                self.assertTrue(self.archived_release_notes[version].get(locale), f"Missing {version} release note locale: {locale}")
         self.assertIn("release.notes_by_locale && release.notes_by_locale[currentLocale()]", self.html)
         self.assertIn("Kaptia-Setup.exe.sha256", self.pages_workflow)
         self.assertIn("sha256sum --check --strict", self.pages_workflow)
@@ -253,6 +261,13 @@ class PagesFrontendTests(unittest.TestCase):
         self.assertNotIn('--argjson releases "$published"', self.pages_workflow)
         self.assertIn('{releases: ., downloadReady: true', self.pages_workflow)
         self.assertIn('<<< "$published"', self.pages_workflow)
+
+    def test_release_notes_json_stays_under_argv_limit(self) -> None:
+        # pages.yml: jq --argjson translations "$(cat release-notes.json)".
+        # One argv entry is capped at 131072 bytes on Linux; keep a margin so
+        # new versions fail here in validate instead of breaking deployment.
+        size = (ROOT / "release-notes.json").stat().st_size
+        self.assertLess(size, 100_000, f"release-notes.json is {size} bytes; archive old versions")
         checker = (ROOT / "scripts/check_published_site.py").read_text(encoding="utf-8")
         self.assertIn("hashlib.sha256(installer_bytes).hexdigest()", checker)
         self.assertIn("expected_size", checker)
