@@ -271,6 +271,32 @@ body{background:var(--bg);}
 .resize-handle[data-edge="sw"]{bottom:0;left:0;width:12px;height:12px;cursor:nesw-resize}
 @media(max-width:850px){.app{grid-template-columns:80px 200px minmax(0,1fr)}}
 @media(max-width:640px){.app{grid-template-columns:64px minmax(0,1fr);gap:4px;padding:4px}.sidebar{display:none}.rail{display:flex}}
+
+/* Antigravity-style layout & texture, LAA original white palette kept.
+   Spacious floating panels, pill controls, large radii, hairlines,
+   whisper shadows, geometric-sans headings. Colours unchanged:
+   --bg #fcfcfb / --side #f6f6f5 / --panel #ffffff / --text #1b1b1a. */
+.app{gap:10px;padding:10px}
+.sidebar,.main{border-radius:22px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.rail-btn{border-radius:999px}
+.side-action,.history-item{border-radius:999px;padding-left:14px;padding-right:14px}
+.side-action{min-height:40px}
+.topbar{height:48px;flex-basis:48px}
+.welcome h1{font-family:var(--font-ui);font-size:34px;font-weight:450;letter-spacing:-.03em;line-height:1.25}
+.welcome p{font-family:var(--font-ui);line-height:1.7}
+.suggestions{gap:12px}
+.suggestion{border-radius:16px;padding:18px;background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.suggestion::before{display:none}
+.message.user .message-content{border-radius:22px 22px 6px 22px}
+.composer{border-radius:28px;border-color:var(--line);box-shadow:0 10px 28px -10px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.04)}
+.composer:focus-within{border-color:var(--line-strong)}
+.settings-card,.model-card,.context-tool-hint{border-radius:16px}
+.settings-card{padding:20px}
+.primary,.secondary,.outline-btn{border-radius:999px;padding:9px 18px}
+.field input,.field select,.field textarea,.hf-search input{border-radius:12px}
+.page h2{font-weight:450;letter-spacing:-.03em;font-size:26px}
+#toast{border-radius:999px;padding:10px 18px}
+@media(max-width:640px){.app{gap:6px;padding:6px}.sidebar,.main{border-radius:18px}.welcome h1{font-size:27px}}
 </style>
 </head>
 <body>
