@@ -2,6 +2,10 @@
 
 每版發布前，請把新版說明加到本檔最上方（最新在前），並同步 `docs/release-notes/<版本>.md` 與 `release-notes.json`（官網顯示）。GitHub release 說明由 workflow 以本檔為 body 產生。
 
+## v2.49（2026-12-19）AMD 驅動修復
+- AMD 驅動修復：移除不存在的 winget 套件 ID，改走 amd.com 官方 Auto-Detect 安裝程式，即時抓取、驗證 AMD 簽章才執行，失敗警告＋官方連結，不假裝成功。
+- 限制：實際驅動安裝與 UAC 待 Windows 實機驗證；GPU 加速仍未支援（CPU 推論）。
+
 ## v2.47（2026-12-19）引擎相容性擴充、GPU 佔用率與模型卡、Linux 版
 - 自研引擎相容性擴充：新增 gemma/gemma2/gemma3、phi3、qwen2moe/qwen3moe 與 llama MoE、starcoder2、stablelm、olmo/olmo2、granite、internlm2、minicpm 架構，SentencePiece tokenizer，Q2_K/Q3_K/IQ4_NL/IQ4_XS 量化；高速路徑自動探測（einsum/BLAS）與融合運算，附 benchmark 工具與相容性文件。8 個真實小模型實測正確；覆蓋率量測（HF 前 200 名下載量加權下界 68.0%、可分類內 90.4%）誠實標示，尚未宣稱達 90%，GLM/gpt-oss/Hunyuan 等仍不支援並以白話說明。
 - GPU 佔用率設定：設定頁滑桿預設 30%、可調 10–100% 並保存；系統監控顯示目標與實際佔用（NVIDIA 經 nvidia-smi，取不到標示不可用）。

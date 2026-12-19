@@ -85,7 +85,7 @@ class PagesFrontendTests(unittest.TestCase):
     def test_installer_release_uses_detailed_release_notes(self) -> None:
         self.assertIn("body_path: app/RELEASE_NOTES.md", self.installer_workflow)
         self.assertIn("## Installer and validation", self.release_notes)
-        for version in ("v2.47", "v2.45", "v2.41", "v2.39", "v2.37", "v2.35", "v2.33", "v2.31"):
+        for version in ("v2.49", "v2.47", "v2.45", "v2.41", "v2.39", "v2.37", "v2.35", "v2.33", "v2.31"):
             self.assertIn(f"## {version}", self.release_notes)
             self.assertIn("zh-TW", self.localized_release_notes[version])
 

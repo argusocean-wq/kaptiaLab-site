@@ -15,8 +15,17 @@ signature from that vendor before it is executed:
   installed with ``-s -noreboot`` (exit 0 = ok, 1 = ok, reboot required).
   NVIDIA publishes no winget driver package, and the NVIDIA App is not a
   driver, so neither is used as a substitute.
-- AMD: winget package ``AdvancedMicroDevices.AMDSoftwareAdrenalinEdition``
-  (AMD's Auto-Detect / minimal-setup web installer from drivers.amd.com).
+- AMD: the official Auto-Detect and Install tool (the minimal-setup web
+  installer on drivers.amd.com).  AMD publishes no winget driver package
+  (the previously used package id does not exist in winget-pkgs, so that
+  path could only fail), and the installer file name is versioned, so the
+  current download URL is resolved from AMD's official driver pages at
+  install time instead of being hard-coded.  drivers.amd.com rejects
+  downloads without an amd.com referrer, so the download sends one.  AMD
+  documents no universal silent switch for this installer, so it runs with
+  its own window (the user clicks Accept & Install there) and the driver
+  state is re-probed afterwards; if it is still inadequate the result says
+  so honestly instead of pretending the driver was installed.
 - Intel: winget package ``Intel.IntelDriverAndSupportAssistant`` (Intel's
   official updater from intel.com).  Intel offers no stable direct
   latest-driver URL, so the assistant is installed and the driver state is
@@ -69,7 +78,7 @@ VENDORS: dict[str, dict[str, Any]] = {
     },
     "AMD": {
         "official_url": "https://www.amd.com/en/support/download/drivers.html",
-        "winget_id": "AdvancedMicroDevices.AMDSoftwareAdrenalinEdition",
+        "winget_id": None,
         "signer": "Advanced Micro Devices",
         "download_hosts": ("amd.com",),
     },
@@ -305,8 +314,13 @@ def download_official_installer(vendor: str, url: str, destination: Path,
         raise RuntimeError(f"拒絕非 {vendor} 官方來源的下載網址：{url}")
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(destination.suffix + ".part")
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "LocalAI-Agent-Setup/1.0"})
+    # drivers.amd.com serves an Access Denied page unless the request
+    # carries an amd.com referrer; the vendor's official page is the honest
+    # referrer for every vendor download.
+    request = urllib.request.Request(url, headers={
+        "User-Agent": "LocalAI-Agent-Setup/1.0",
+        "Referer": VENDORS[vendor]["official_url"],
+    })
     open_url = opener or urllib.request.urlopen
     try:
         with open_url(request, timeout=120) as response:
@@ -345,11 +359,14 @@ NVIDIA_DRIVER_SERVICE_URL = (
     "AjaxDriverService.php")
 
 
-def _fetch_text(url: str, opener: Callable | None = None) -> str:
-    if not validate_official_url("NVIDIA", url):
-        raise RuntimeError(f"拒絕非 NVIDIA 官方來源的網址：{url}")
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "LocalAI-Agent-Setup/1.0"})
+def _fetch_text(url: str, opener: Callable | None = None,
+                vendor: str = "NVIDIA") -> str:
+    if not validate_official_url(vendor, url):
+        raise RuntimeError(f"拒絕非 {vendor} 官方來源的網址：{url}")
+    request = urllib.request.Request(url, headers={
+        "User-Agent": "LocalAI-Agent-Setup/1.0",
+        "Referer": VENDORS[vendor]["official_url"],
+    })
     open_url = opener or urllib.request.urlopen
     with open_url(request, timeout=30) as response:
         return response.read().decode("utf-8", "replace")
@@ -453,6 +470,72 @@ def resolve_nvidia_driver(gpu_name: str,
             "product": product["name"]}
 
 
+# --- AMD Auto-Detect resolution (official amd.com driver pages) ---
+#
+# Verified 2026-12-19 against amd.com: the official driver pages list
+# "Auto-Detect and Install" (46 MB, released 2026-12-16) for Radeon
+# discrete/mobile graphics and AMD processors with Radeon graphics.  The
+# tool itself is the versioned minimal-setup web installer on
+# drivers.amd.com (e.g. amd-software-adrenalin-edition-<version>-
+# minimalsetup-<date>_web.exe), so the current URL is read from the
+# official pages below rather than hard-coded.  The generic drivers page
+# is tried first; a current product page that lists the same tool is the
+# fallback if the generic page carries no direct link.
+AMD_AUTODETECT_PAGES = (
+    "https://www.amd.com/en/support/download/drivers.html",
+    "https://www.amd.com/en/support/downloads/drivers.html/graphics/"
+    "radeon-rx/radeon-rx-7000-series/amd-radeon-rx-7900-xt.html",
+)
+_AMD_MINIMALSETUP_RE = re.compile(
+    r"https://drivers\.amd\.com/[^\s\"'<>]+?minimalsetup[^\s\"'<>]*?\.exe",
+    re.IGNORECASE)
+
+
+def _amd_installer_version(url: str) -> tuple[int, ...]:
+    match = re.search(r"adrenalin-edition-(\d+(?:\.\d+)+)-minimalsetup",
+                      url, re.IGNORECASE)
+    if not match:
+        return ()
+    return tuple(int(part) for part in match.group(1).split("."))
+
+
+def parse_amd_autodetect_url(html: str) -> str | None:
+    """Newest official Auto-Detect (minimal-setup) URL in an AMD page."""
+    candidates = []
+    for url in _AMD_MINIMALSETUP_RE.findall((html or "").replace("\\/", "/")):
+        url = url.rstrip(").,;")
+        if validate_official_url("AMD", url):
+            candidates.append(url)
+    if not candidates:
+        return None
+    # Prefer WHQL builds, then the highest Adrenalin version.
+    return max(candidates,
+               key=lambda u: ("/whql/" in u.lower(), _amd_installer_version(u)))
+
+
+def resolve_amd_autodetect_installer(
+        opener: Callable | None = None) -> dict[str, str]:
+    """Resolve the current AMD Auto-Detect installer from amd.com.
+
+    Raises RuntimeError when no official page yields a download URL,
+    leaving the caller to report the official download page.
+    """
+    errors = []
+    for page in AMD_AUTODETECT_PAGES:
+        try:
+            url = parse_amd_autodetect_url(
+                _fetch_text(page, opener, vendor="AMD"))
+        except Exception as exc:  # offline / page moved: try the next page
+            errors.append(str(exc))
+            continue
+        if url:
+            version = ".".join(str(p) for p in _amd_installer_version(url))
+            return {"version": version, "url": url}
+    detail = f"（{errors[-1]}）" if errors else ""
+    raise RuntimeError(
+        f"AMD 官方頁面未提供 Auto-Detect 安裝程式下載連結{detail}。")
+
+
 def _default_nvidia_probe() -> dict[str, Any]:
     try:
         from environment_preflight import probe_nvidia
@@ -472,6 +555,7 @@ def ensure_gpu_drivers(
     downloader: Callable[..., Path] | None = None,
     verifier: Callable[..., str] | None = None,
     nvidia_resolver: Callable[[str], dict[str, str]] | None = None,
+    amd_resolver: Callable[[], dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Install official drivers for every GPU that needs one.
 
@@ -542,6 +626,39 @@ def ensure_gpu_drivers(
                         + ((completed.stderr or completed.stdout or "").strip()[-600:]))
                 reboot_required = completed.returncode == 1
                 result["driver_version"] = package.get("version") or None
+            elif vendor == "AMD":
+                resolver = amd_resolver or resolve_amd_autodetect_installer
+                package = resolver()
+                if not validate_official_url(vendor, package["url"]):
+                    raise RuntimeError(
+                        f"拒絕非 AMD 官方來源的下載網址：{package['url']}")
+                root = Path(download_dir) if download_dir else \
+                    Path(tempfile.gettempdir()) / "Kaptia" / "gpu-drivers"
+                filename = Path(urllib.parse.urlparse(package["url"]).path).name \
+                    or "amd-autodetect.exe"
+                download = downloader or download_official_installer
+                installer = download(vendor, package["url"], root / filename)
+                # Fail closed: never execute an installer whose Authenticode
+                # signature is not valid and issued to AMD.
+                verify = verifier or verify_authenticode_signature
+                verify(installer, VENDORS[vendor]["signer"])
+                # AMD documents no universal silent switch for the
+                # Auto-Detect installer, so it keeps its own window; the
+                # user confirms the install there.
+                log("AMD 官方 Auto-Detect 安裝程式即將開啟，"
+                    "請在 AMD 視窗中完成安裝（Accept & Install）。")
+                completed = run([str(installer)],
+                                capture_output=True, text=True, encoding="utf-8",
+                                errors="replace",
+                                timeout=DRIVER_INSTALL_TIMEOUT_SECONDS,
+                                check=False, **no_window_kwargs())
+                if completed.returncode not in (0, 3010):
+                    raise RuntimeError(
+                        f"AMD Auto-Detect 安裝程式失敗"
+                        f"（exit code {completed.returncode}）。"
+                        + ((completed.stderr or completed.stdout or "").strip()[-600:]))
+                reboot_required = completed.returncode == 3010
+                result["driver_version"] = package.get("version") or None
             else:
                 if not winget:
                     raise RuntimeError(
@@ -572,6 +689,13 @@ def ensure_gpu_drivers(
                               retryable=False,
                               reason="驅動已安裝，重新啟動 Windows 後生效；"
                                      "複查將在重開後確認。")
+            elif vendor == "AMD":
+                result.update(
+                    status="installer-ran-unverified",
+                    reason="AMD Auto-Detect 安裝程式已結束，但複查仍顯示"
+                           f"「{still[0]['reason']}」；若 AMD 視窗尚未完成安裝，"
+                           "請完成後重新啟動並重新執行 Setup，"
+                           f"或至官方頁面下載：{official_url}")
             elif vendor == "Intel":
                 result.update(
                     status="updater-installed-pending",
