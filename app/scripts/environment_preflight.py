@@ -1,25 +1,10 @@
-"""Shared environment preflight for the installer and desktop diagnostics.
+"""Environment self-check shared by the installer and diagnostics.
 
-One check list drives both surfaces so Setup and the desktop app never
-disagree about what is missing.  Every check is classified by how a failure
-is handled:
-
-- ``auto``     -- Setup can fix it during this install (pip packages,
-  VC++ Redistributable / GitHub CLI / WebView2 via winget or the official
-  bootstrapper) and re-verifies afterwards.
-- ``manual``   -- cannot be fixed silently (disk full, no network,
-  unsupported OS/architecture).  Setup stops and reports exactly what is
-  missing instead of installing over a broken base.
-- ``optional`` -- plugin companions (Roblox Studio, Blender) and CPU-only
-  mode; reported, never blocking.
-
-GPU drivers are forced (user decision 2026-12-18): a detected physical GPU
-with a missing, broken or outdated driver is classified ``auto`` so Setup
-installs the vendor's official driver during this install (see
-``gpu_driver.py``); Windows still shows its UAC prompt.  Only a machine with
-no physical GPU skips the driver step and is labelled CPU mode.  A failed
-driver install warns with the official download page and never silently
-fails the whole install.
+Each check is classified by how failure is handled: ``auto`` (Setup
+fixes it during install and re-verifies), ``manual`` (Setup stops and
+reports), ``optional`` (reported, never blocking). GPU drivers are
+forced (2026-12-18): a GPU needing a driver is ``auto``; only a
+machine with no physical GPU skips as CPU mode.
 """
 from __future__ import annotations
 
@@ -218,6 +203,24 @@ def _probe_optional_tools() -> dict[str, bool]:
             "forma": forma, "ollama": ollama}
 
 
+def probe_c_core() -> dict[str, Any]:
+    """C core library present? Compiler available to build it?
+
+    Either way install proceeds: without the library the engine uses
+    its Python path, just slower on uncached/disk-streamed weights.
+    """
+    here = Path(__file__).resolve().parent
+    names = ("laa_core.dll", "liblaa_core.so", "liblaa_core.dylib")
+    library = any((root / name).is_file()
+                  for root in (here.parent / "native" / "build",
+                               here.parent / "native", here)
+                  for name in names)
+    compiler = next((name for name in
+                     ("cl", "gcc", "clang", "x86_64-w64-mingw32-gcc", "cc")
+                     if shutil.which(name)), None)
+    return {"library": library, "compiler": compiler}
+
+
 def run_preflight(
     *,
     install_root: str | Path | None = None,
@@ -339,6 +342,19 @@ def run_preflight(
         else:
             _check(checks, "python_packages", "模型運行套件", "pass", "已齊全。")
 
+    c_core = (probes.get("c_core") or probe_c_core)()
+    if c_core.get("library"):
+        _check(checks, "c_core", "C 推論核心", "pass",
+               "已建置，推論熱點走 C 核心（CPU；CUDA 後端未實作）。")
+    elif c_core.get("compiler"):
+        _check(checks, "c_core", "C 推論核心", "warn",
+               f"尚未建置；Setup 會用 {c_core['compiler']} 建置，"
+               "失敗則退回 Python 路徑（不擋安裝）。", "optional")
+    else:
+        _check(checks, "c_core", "C 推論核心", "warn",
+               "找不到 C 編譯器（MSVC/MinGW/gcc），引擎將使用 Python "
+               "路徑（不擋安裝）。", "optional")
+
     tools = (probes.get("optional_tools") or _probe_optional_tools)()
     for tool_id, label in (("roblox_studio", "Roblox Studio（插件）"),
                            ("blender", "Blender（插件）"),
@@ -364,6 +380,7 @@ def run_preflight(
         "torch_variant": torch_plan["variant"],
         "torch_index_url": torch_plan["index_url"],
         "torch_reason": torch_plan["reason"],
+        "c_core": c_core,
         "gpu": gpus[0].get("name") if gpus else None,
         "gpu_adapters": gpu_assessment["adapters"],
         "gpu_cpu_mode": gpu_assessment["cpu_mode"],

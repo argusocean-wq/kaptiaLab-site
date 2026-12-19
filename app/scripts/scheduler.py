@@ -31,7 +31,7 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-# -- cron -----------------------------------------------------------------
+# cron
 
 def _parse_field(field: str, low: int, high: int) -> set[int]:
     values: set[int] = set()
@@ -92,7 +92,7 @@ def next_cron_run(expression: str, after: datetime) -> datetime:
     raise ValueError("一年內找不到下一次執行時間")
 
 
-# -- store ----------------------------------------------------------------
+# store
 
 class JobStore:
     def __init__(self, root=None):

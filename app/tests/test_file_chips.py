@@ -64,7 +64,7 @@ class UiWiringTests(unittest.TestCase):
         self.assertIn("pvFileChips", self.site)
         self.assertIn("file-chip", self.site)
         self.assertNotIn("file-viewer", self.site)
-        self.assertIn("kaptia-pages-v44", (ROOT / "sw.js").read_text(encoding="utf-8"))
+        self.assertIn("kaptia-pages-v45", (ROOT / "sw.js").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

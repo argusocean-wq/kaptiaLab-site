@@ -54,9 +54,7 @@ def is_windows() -> bool:
     return sys.platform.startswith("win")
 
 
-# --------------------------------------------------------------------------
 # Elevation checks (never request elevation; only detect and refuse)
-# --------------------------------------------------------------------------
 
 def process_is_elevated() -> bool | None:
     """True/False when detectable, None off Windows or on API failure."""
@@ -118,9 +116,7 @@ def foreground_is_elevated() -> bool | None:
         return None
 
 
-# --------------------------------------------------------------------------
 # Action log (typed text recorded by length only)
-# --------------------------------------------------------------------------
 
 def log_path() -> Path:
     override = os.environ.get("KAPTIA_CONTROL_LOG", "").strip()
@@ -145,9 +141,7 @@ def log_action(entry: dict[str, Any]) -> None:
         pass
 
 
-# --------------------------------------------------------------------------
 # Esc emergency-stop hook (WH_KEYBOARD_LL + message loop thread)
-# --------------------------------------------------------------------------
 
 class _EscHook:
     """Global Esc watcher.  Windows only; a no-op elsewhere."""
@@ -223,9 +217,7 @@ class _EscHook:
                 self._hook_handle = None
 
 
-# --------------------------------------------------------------------------
 # Win32 input backend (SendInput via ctypes; no extra dependency)
-# --------------------------------------------------------------------------
 
 _KEY_VK = {
     "esc": 0x1B, "escape": 0x1B, "enter": 0x0D, "return": 0x0D,
@@ -445,9 +437,7 @@ def _set_backend(backend: Any) -> None:
     _backend = backend
 
 
-# --------------------------------------------------------------------------
 # Session lifecycle
-# --------------------------------------------------------------------------
 
 def status() -> dict[str, Any]:
     with _lock:
@@ -553,9 +543,7 @@ def _point(name: str, x: Any, y: Any):
                              screen={"width": width, "height": height})
 
 
-# --------------------------------------------------------------------------
 # Agent tools
-# --------------------------------------------------------------------------
 
 def control_status() -> dict[str, Any]:
     return _result("control_status", True, **{

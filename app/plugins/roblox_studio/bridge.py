@@ -85,7 +85,7 @@ class RobloxBridge:
         self._thread: threading.Thread | None = None
         self.last_poll_at: float = 0.0
 
-    # -- lifecycle ---------------------------------------------------------
+    # lifecycle
     def start(self) -> dict[str, Any]:
         if self._server is not None:
             return {"ok": True, "running": True, "port": self.port}
@@ -160,7 +160,7 @@ class RobloxBridge:
     def studio_connected(self) -> bool:
         return self.last_poll_at > 0 and (time.monotonic() - self.last_poll_at) <= CONNECTED_WINDOW_SECONDS
 
-    # -- queue -------------------------------------------------------------
+    # queue
     def _next_command(self) -> dict[str, Any] | None:
         with self._lock:
             self.last_poll_at = time.monotonic()

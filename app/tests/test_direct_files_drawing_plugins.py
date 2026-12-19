@@ -162,7 +162,7 @@ def test_ui_and_release_notes_v263():
         assert token in desktop
     site = (ROOT / "index.html").read_text(encoding="utf-8")
     assert "pvPluginImport" in site and "繪圖" in site
-    assert "kaptia-pages-v44" in (ROOT / "sw.js").read_text(encoding="utf-8")
+    assert "kaptia-pages-v45" in (ROOT / "sw.js").read_text(encoding="utf-8")
     assert "v2.63" in (APP / "RELEASE_NOTES.md").read_text(encoding="utf-8")
     assert (ROOT / "docs/release-notes/v2.63.md").exists()
     data = json.loads((ROOT / "release-notes.json").read_text(encoding="utf-8"))

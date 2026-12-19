@@ -284,7 +284,7 @@ class Bridge:
         quant=_read_settings().get("quantization") or "4bit"
         return self.save_model_settings(str(value or "").strip(),quant)
 
-    # ---- LM Studio stage B: load control + generation parameters ----
+    # LM Studio stage B: load control + generation parameters
     def _current_model_file(self):
         """Local GGUF path for the selected model, if already downloaded."""
         settings=_read_settings()
@@ -397,7 +397,7 @@ class Bridge:
         self.model_prepare={"status":"idle","detail":""}
         return {"ok":True,"load":dict(self.loaded_info)}
 
-    # ---- LM Studio stage C: OpenAI-compatible local server ----
+    # LM Studio stage C: OpenAI-compatible local server
     def _local_server_status(self):
         settings=_server_settings()
         if self.local_server is not None and self.local_server.running:
@@ -651,7 +651,7 @@ class Bridge:
                                 last_stats=dict(self.last_generation_stats),
                                 gpu_usage_percent=_gpu_usage_percent())
 
-    # -- Skills (Hermes-style SKILL.md procedures) ----------------------
+    # Skills (Hermes-style SKILL.md procedures)
     def skills_list(self):
         try:return {"ok":True,"skills":self.skill_store.list_skills()}
         except Exception as exc:return {"ok":False,"error":str(exc)}
@@ -674,7 +674,7 @@ class Bridge:
         try:return self.skill_store.delete_skill(name,confirmed is True)
         except Exception as exc:return {"ok":False,"error":str(exc)}
 
-    # -- Scheduled jobs (app-resident cron) -----------------------------
+    # Scheduled jobs (app-resident cron)
     def scheduler_list(self):
         try:return {"ok":True,"jobs":self.job_store.list_jobs(),
                     "note":"排程僅在 LAA 開啟時執行，關閉期間不會補跑"}
@@ -738,7 +738,7 @@ class Bridge:
         finally:
             with self.chat_lock:self.chat_busy=False
 
-    # -- MCP client (external stdio servers) ----------------------------
+    # MCP client (external stdio servers)
     def _mcp_servers(self):
         servers=_read_settings().get("mcp_servers") or []
         return [normalize_server_config(s) for s in servers if isinstance(s,dict)]

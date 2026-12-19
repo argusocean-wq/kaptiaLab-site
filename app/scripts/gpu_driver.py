@@ -1,42 +1,18 @@
 """GPU detection and forced official-driver installation for Setup.
 
-Policy (user decision 2026-12-18): when Setup detects a physical GPU whose
-driver is missing, broken or too old, it downloads and installs the vendor's
-official driver during this install.  Only a machine with no physical GPU
-skips this step and is labelled CPU mode.  A driver that is already healthy
-and new enough is never reinstalled.
+Policy (user decision 2026-12-18): a detected GPU with a missing,
+broken or outdated driver gets the vendor's official driver during
+install; a healthy driver is never reinstalled; no physical GPU skips
+as CPU mode. Downloads are checked against the vendor allowlist and
+the installer must carry a valid vendor Authenticode signature.
 
-Official sources only -- every download URL is checked against the vendor
-allowlist below and the downloaded installer must carry a valid Authenticode
-signature from that vendor before it is executed:
-
-- NVIDIA: the driver catalogue endpoints on nvidia.com / geforce.com resolve
-  the detected model to the current WHQL package on download.nvidia.com;
-  installed with ``-s -noreboot`` (exit 0 = ok, 1 = ok, reboot required).
-  NVIDIA publishes no winget driver package, and the NVIDIA App is not a
-  driver, so neither is used as a substitute.
-- AMD: the official Auto-Detect and Install tool (the minimal-setup web
-  installer on drivers.amd.com).  AMD publishes no winget driver package
-  (the previously used package id does not exist in winget-pkgs, so that
-  path could only fail), and the installer file name is versioned, so the
-  current download URL is resolved from AMD's official driver pages at
-  install time instead of being hard-coded.  drivers.amd.com rejects
-  downloads without an amd.com referrer, so the download sends one.  AMD
-  documents no universal silent switch for this installer, so it runs with
-  its own window (the user clicks Accept & Install there) and the driver
-  state is re-probed afterwards; if it is still inadequate the result says
-  so honestly instead of pretending the driver was installed.
-- Intel: winget package ``Intel.IntelDriverAndSupportAssistant`` (Intel's
-  official updater from intel.com).  Intel offers no stable direct
-  latest-driver URL, so the assistant is installed and the driver state is
-  re-probed; if it is still inadequate the result says so honestly instead
-  of pretending the driver was installed.
-
-The vendor installers require administrator rights, so Windows shows its
-normal UAC prompt; nothing here bypasses or suppresses it.  A failed driver
-install never silently fails the whole LAA install: ``ensure_gpu_drivers``
-returns per-vendor results with the reason and the official download page,
-and Setup continues with a clear warning (re-running Setup retries).
+NVIDIA: WHQL package resolved from nvidia.com catalogue, ``-s
+-noreboot``. AMD: official Auto-Detect tool from drivers.amd.com
+(needs an amd.com referrer; no silent switch, runs with its window).
+Intel: winget ``Intel.IntelDriverAndSupportAssistant``. AMD/Intel
+state is re-probed afterwards and reported honestly if still bad.
+UAC is the system's, never bypassed. Failure warns with the official
+page and Setup continues; re-running Setup retries.
 """
 from __future__ import annotations
 
