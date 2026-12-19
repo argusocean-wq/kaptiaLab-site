@@ -1,25 +1,16 @@
-"""Local AI Agent's own inference engine -- its only local GGUF engine.
+"""LAA's own GGUF inference engine; the only local GGUF engine.
 
-A self-contained GGUF runtime written for LAA: GGUF parsing, quantized
-weight dequantization (F32/F16/BF16/Q8_0/Q4_0/Q4_1/Q5_0/Q5_1/Q4_K/Q5_K/Q6_K),
-byte-level BPE tokenizer from the GGUF metadata, and a NumPy-vectorized
-Transformer forward pass (RMSNorm, RoPE, GQA, SwiGLU, KV cache) with
-streaming, sampling, cancellation and token/s statistics.
+GGUF parsing, quantized dequantization, BPE/SentencePiece tokenizers
+and a Transformer forward pass (RMSNorm, RoPE, GQA, SwiGLU, KV cache).
+Hotspots run in LAA's C core (app/native/laa_core.c) when built, with
+automatic NumPy fallback; see docs/C_CORE.md. CPU only -- the C core's
+CUDA slot is a skeleton, GPU inference is not implemented.
 
-Supported architectures: ``llama`` (Llama 3.x, Mistral, Mixtral MoE,
-Dolphin, Hermes), ``qwen2``/``qwen3`` (+ ``qwen2moe``/``qwen3moe``
-sparse MoE), ``gemma``/``gemma2``/``gemma3`` (text), ``phi3`` (Phi-3/4,
-fused QKV + longrope), ``starcoder2``, ``stablelm``, ``olmo``/``olmo2``,
-``granite``, ``internlm2`` and ``minicpm``.  Tokenizers: byte-level BPE
-(``gpt2``) and SentencePiece unigram (``llama``).  Anything else raises
-:class:`EngineUnavailable` with a plain human-readable reason; there is
-no external-engine fallback for GGUF.  See
-``docs/engine-compat-benchmark.md`` for the measured compatibility
-matrix and which architectures are real-model tested vs NOT TESTED.
-
-Performance honesty: this is a CPU NumPy engine.  Correctness comes
-first; large models will be slower than native engines.  The UI shows
-the measured token/s so the real speed is always visible.
+Architectures: llama/qwen2/qwen3 (+MoE), gemma/gemma2/gemma3, phi3,
+starcoder2, stablelm, olmo/olmo2, granite, internlm2, minicpm.
+Anything else raises EngineUnavailable with a plain reason; there is
+no external-engine fallback for GGUF. Compatibility matrix:
+docs/engine-compat-benchmark.md.
 """
 from __future__ import annotations
 
@@ -40,6 +31,14 @@ try:
     import numpy as np
 except ImportError as exc:  # pragma: no cover - environment dependent
     raise ImportError("LAA engine requires numpy") from exc
+
+try:  # LAA's own C core; absence/failure means NumPy fallback
+    import laa_core as _core
+except ImportError:
+    try:
+        from scripts import laa_core as _core
+    except ImportError:
+        _core = None  # type: ignore[assignment]
 
 try:
     from kaptia_identity import SYSTEM_PROMPT
@@ -120,7 +119,7 @@ except ImportError:
             """User pressed stop; not an error."""
 
 
-# ---------------------------------------------------------------- GGUF --
+# GGUF
 
 _META_SCALARS = {
     0: ("<B", 1), 1: ("<b", 1), 2: ("<H", 2), 3: ("<h", 2),
@@ -250,7 +249,7 @@ class GGUFFile:
             self._fh.close()
 
 
-# -------------------------------------------------------- dequantization --
+# dequantization
 
 def _f16(raw: bytes) -> float:
     return float(np.frombuffer(raw, dtype="<f2")[0].astype(np.float32))
@@ -258,7 +257,22 @@ def _f16(raw: bytes) -> float:
 
 def dequantize(type_id: int, raw: bytes | memoryview,
                elements: int) -> np.ndarray:
-    """Dequantize a whole tensor (or row block) to float32."""
+    """Dequantize a whole tensor (or row block) to float32.
+
+    Uses LAA's C core for large tensors when available; the NumPy
+    implementation (_dequantize_python) is the reference and the
+    automatic fallback, so results are identical either way.
+    """
+    if _core is not None and elements >= 8192:
+        out = _core.dequantize(type_id, raw, elements)
+        if out is not None:
+            return out
+    return _dequantize_python(type_id, raw, elements)
+
+
+def _dequantize_python(type_id: int, raw: bytes | memoryview,
+                       elements: int) -> np.ndarray:
+    """NumPy reference dequantization (fallback + parity tests)."""
     name = _TENSOR_TYPES[type_id][0]
     buf = np.frombuffer(raw, dtype=np.uint8)
     if name == "F32":
@@ -450,7 +464,7 @@ def _dequant_iq4xs(buf: np.ndarray) -> np.ndarray:
     return out.ravel()
 
 
-# ------------------------------------------------------------- tokenizer --
+# tokenizer
 
 def _bytes_to_unicode() -> dict[int, str]:
     bs = (list(range(ord("!"), ord("~") + 1))
@@ -809,7 +823,7 @@ def make_tokenizer(metadata: dict[str, Any]):
         f"LAA 引擎尚未支援此 tokenizer（{model or '未知'}），目前不支援。")
 
 
-# ----------------------------------------------------------------- model --
+# model
 
 _fast_path: str | None = None
 _fast_path_lock = threading.Lock()
@@ -851,6 +865,18 @@ def fast_path() -> str:
         return _fast_path
 
 
+def _c_matvec() -> bool:
+    """Cached-weight matvec via C only when explicitly enabled.
+
+    Measured on the VM: back-to-back probes flatter the C matvec, but
+    in real decode (parked OpenMP threads, weights streamed from RAM)
+    NumPy einsum/BLAS wins at vocab-head sizes. The fused quantized
+    path is where C wins big. LAA_CORE_MATVEC=on forces C.
+    """
+    return (_core is not None and _core.available()
+            and os.environ.get("LAA_CORE_MATVEC", "").lower() == "on")
+
+
 def _matmul(x2: np.ndarray, weight: np.ndarray) -> np.ndarray:
     """x2 (tokens, in) @ weight.T where weight is (out, in) float32."""
     if fast_path() == "einsum":
@@ -889,6 +915,11 @@ class _Linear:
         x2 = x[None, :] if single else x
         if self._cache is not None and self._cache.dtype == np.float32:
             cache = self._cache
+            if (x2.shape[0] == 1 and cache.size >= 1048576
+                    and _c_matvec()):
+                out_c = _core.matmul_f32(cache, x2)
+                if out_c is not None:
+                    return out_c[0] if single else out_c
             if (self.executor is not None and self.threads > 1
                     and cache.shape[0] * cache.shape[1] >= 1_048_576
                     and x2.shape[0] <= 4):
@@ -908,6 +939,27 @@ class _Linear:
                 block = self._cache[start:start + count].astype(np.float32)
                 out[:, start:start + count] = _matmul(x2, block)
             return out[0] if single else out
+        if (_core is not None and x2.shape[0] >= 8
+                and self.in_features * self.out_features * 4
+                <= 256 * 1024 * 1024):
+            # Prefill: C-dequantize once, then NumPy GEMM (fused
+            # per-token dots lose to GEMM at many tokens; measured).
+            weight = dequantize(self.info.type_id,
+                                self.gguf.raw(self.info),
+                                self.out_features * self.in_features)
+            out = _matmul(x2, weight.reshape(self.out_features,
+                                             self.in_features))
+            return out[0] if single else out
+        if _core is not None and \
+                self.in_features * self.out_features >= 16384:
+            # Fused C path: dequantize inside the dot product straight
+            # from the mmap, no float32 weight copy.  Any failure
+            # returns None and the NumPy path below runs instead.
+            fused = _core.quant_matmul(
+                self.info.type_id, self.gguf.raw(self.info),
+                self.out_features, self.in_features, x2)
+            if fused is not None:
+                return fused[0] if single else fused
         out = np.empty((x2.shape[0], self.out_features), dtype=np.float32)
         # ~4M elements per block keeps dequant temporaries bounded.
         # Uncached (disk-streaming) blocks dequantize straight from the
@@ -951,6 +1003,10 @@ class _Linear:
 
 
 def _rms_norm(x: np.ndarray, weight: np.ndarray, eps: float) -> np.ndarray:
+    if _core is not None and x.size >= 2048:
+        out = _core.rms_norm(x, weight, eps)
+        if out is not None:
+            return out
     variance = np.mean(x * x, axis=-1, keepdims=True)
     return x / np.sqrt(variance + eps) * weight
 
@@ -1017,6 +1073,10 @@ _PARALLEL_ARCHS: set = set()
 
 
 def _layer_norm(x, weight, bias, eps):
+    if _core is not None and x.size >= 2048:
+        out = _core.layer_norm(x, weight, bias, eps)
+        if out is not None:
+            return out
     mean = np.mean(x, axis=-1, keepdims=True)
     var = np.mean((x - mean) ** 2, axis=-1, keepdims=True)
     out = (x - mean) / np.sqrt(var + eps)
@@ -1036,6 +1096,15 @@ def _activate(gate, kind):
     sigmoid = np.where(gate >= 0, 1.0 / (1.0 + exp_neg_abs),
                        exp_neg_abs / (1.0 + exp_neg_abs))
     return gate * sigmoid
+
+
+def _gated(gate, up, kind):
+    """act(gate) * up (SwiGLU/GELU-gated); C core when available."""
+    if _core is not None and gate.size >= 4096:
+        out = _core.gated(gate, up, kind)
+        if out is not None:
+            return out
+    return _activate(gate, kind) * up
 
 
 class _ExpertLinear:
@@ -1063,6 +1132,16 @@ class _ExpertLinear:
         self._cache_bytes = 0
 
     def __call__(self, x, expert):
+        if _core is not None and expert not in self._cache and \
+                self.in_features * self.out_features >= 16384:
+            raw = self.gguf.raw(self.info)
+            chunk = raw[expert * self.expert_bytes:
+                        (expert + 1) * self.expert_bytes]
+            fused = _core.quant_matmul(
+                self.info.type_id, chunk, self.out_features,
+                self.in_features, x[None, :])
+            if fused is not None:
+                return fused[0]
         weight = self._cache.get(expert)
         if weight is None:
             raw = self.gguf.raw(self.info)
@@ -1148,6 +1227,8 @@ class LAAModel:
             if context_length else self.native_context_length)
         self.threads = int(threads) if threads else max(
             1, min(8, os.cpu_count() or 1))
+        if _core is not None:
+            _core.set_threads(self.threads)
         self.disk_mode = bool(disk_mode)
         self.kv_on_disk = bool(kv_on_disk)
         self.cache_budget_mb = int(cache_budget_mb)
@@ -1377,7 +1458,12 @@ class LAAModel:
             "quant_types": sorted({t.type_name
                                    for t in self.gguf.tensors.values()}),
             "execution_path": fast_path()
-            + (f"+{self.threads}threads" if self.threads > 1 else ""),
+            + (f"+{self.threads}threads" if self.threads > 1 else "")
+            + ("+c-core" if _core is not None and _core.available()
+               else "+python"),
+            "c_core": _core.status() if _core is not None else {
+                "available": False, "backend": None, "cuda": False,
+                "reason": "C 核心橋接模組不存在，使用 Python 路徑。"},
             "experts": self.n_expert,
             "experts_used": self.n_expert_used,
             "mode": "disk" if self.disk_mode else "memory",
@@ -1390,10 +1476,10 @@ class LAAModel:
             "kv_mb": round(self.kv_bytes / 1048576, 1),
             "model_bytes": self.gguf.path.stat().st_size
             if self.gguf.path.is_file() else 0,
-            "gpu": "未支援（CPU 推論）",
+            "gpu": "未支援（CPU 推論；C 核心 CUDA 後端未實作）",
         }
 
-    # -- forward ---------------------------------------------------------
+    # forward
     def _norm(self, x, weight, bias=None):
         if weight is None:
             return x
@@ -1441,6 +1527,10 @@ class LAAModel:
             if len(self._rope_cache) < 4096:
                 self._rope_cache[key] = cached
         cos, sin = cached
+        if _core is not None and x.size >= 2048:
+            rotated = _core.rope(x, cos, sin, dims, self.rope_interleaved)
+            if rotated is not None:
+                return rotated
         rotated = x.copy()
         part = x[:, :, :dims]
         if self.rope_interleaved:
@@ -1480,7 +1570,7 @@ class LAAModel:
         if layer["gate_up"] is not None:  # phi3 fused gate+up
             both = layer["gate_up"](h)
             half = both.shape[1] // 2
-            hidden = _activate(both[:, :half], self.activation) * both[:, half:]
+            hidden = _gated(both[:, :half], both[:, half:], self.activation)
         elif layer["gate"] is not None:
             if layer["gate_up_fused"] is not None:
                 fused, sizes = layer["gate_up_fused"]
@@ -1488,7 +1578,7 @@ class LAAModel:
                 gate, up = both[:, :sizes[0]], both[:, sizes[0]:]
             else:
                 gate, up = layer["gate"](h), layer["up"](h)
-            hidden = _activate(gate, self.activation) * up
+            hidden = _gated(gate, up, self.activation)
         else:  # ungated (starcoder2)
             hidden = _activate(layer["up"](h), self.activation)
             if layer["up_bias"] is not None:
@@ -1516,12 +1606,12 @@ class LAAModel:
             for expert, weight in zip(experts, weights):
                 gate = layer["gate_exps"](h[t], int(expert))
                 up = layer["up_exps"](h[t], int(expert))
-                hidden = _activate(gate, self.activation) * up
+                hidden = _gated(gate, up, self.activation)
                 out[t] += weight * layer["down_exps"](hidden, int(expert))
             if layer["gate_shexp"] is not None:  # shared expert (qwen2moe)
                 gate = layer["gate_shexp"](h[t:t + 1])[0]
                 up = layer["up_shexp"](h[t:t + 1])[0]
-                hidden = _activate(gate, self.activation) * up
+                hidden = _gated(gate, up, self.activation)
                 shared = layer["down_shexp"](hidden[None, :])[0]
                 if layer["router_shexp"] is not None:
                     gate_value = 1.0 / (1.0 + math.exp(
@@ -1529,6 +1619,32 @@ class LAAModel:
                     shared = shared * gate_value
                 out[t] += shared
         return out
+
+    def _attention_numpy(self, q, k_all, v_all, tokens, positions,
+                         group, window):
+        """NumPy attention (prefill + C-core fallback)."""
+        q_g = q.reshape(tokens, self.n_head_kv, group, self.head_dim) \
+            .transpose(1, 2, 0, 3)                    # kv, group, T, dim
+        scores = np.matmul(
+            q_g, k_all.transpose(1, 2, 0)[:, None]) * self.attn_scale
+        if self.attn_softcap:
+            cap = float(self.attn_softcap)
+            scores = cap * np.tanh(scores / cap)
+        past = k_all.shape[0]
+        if tokens > 1 or (window and past > window):
+            query_pos = positions[:, None]
+            key_pos = np.arange(past)[None, :]
+            mask = key_pos > query_pos
+            if window:
+                mask = mask | (key_pos <= query_pos - window)
+            scores = np.where(mask[None, None], -np.inf, scores)
+        scores = scores - scores.max(axis=-1, keepdims=True)
+        weights = np.exp(scores)
+        weights /= weights.sum(axis=-1, keepdims=True)
+        attn = np.matmul(weights, v_all.transpose(1, 0, 2)[:, None])
+        attn = attn.transpose(2, 0, 1, 3).reshape(
+            tokens, self.n_head * self.v_dim)
+        return attn
 
     def forward(self, token_ids: list[int]) -> np.ndarray:
         """Run tokens through the model; return logits for the last one."""
@@ -1600,28 +1716,21 @@ class LAAModel:
                 k_all, v_all = self._disk_kv[index].append(k, v)
             else:
                 k_all, v_all = self.kv_cache[index].append(k, v)
-            q_g = q.reshape(tokens, self.n_head_kv, group, self.head_dim) \
-                .transpose(1, 2, 0, 3)                    # kv, group, T, dim
-            scores = np.matmul(
-                q_g, k_all.transpose(1, 2, 0)[:, None]) * self.attn_scale
-            if self.attn_softcap:
-                cap = float(self.attn_softcap)
-                scores = cap * np.tanh(scores / cap)
-            past = k_all.shape[0]
             window = self._layer_sliding_window(index)
-            if tokens > 1 or (window and past > window):
-                query_pos = positions[:, None]
-                key_pos = np.arange(past)[None, :]
-                mask = key_pos > query_pos
-                if window:
-                    mask = mask | (key_pos <= query_pos - window)
-                scores = np.where(mask[None, None], -np.inf, scores)
-            scores = scores - scores.max(axis=-1, keepdims=True)
-            weights = np.exp(scores)
-            weights /= weights.sum(axis=-1, keepdims=True)
-            attn = np.matmul(weights, v_all.transpose(1, 0, 2)[:, None])
-            attn = attn.transpose(2, 0, 1, 3).reshape(
-                tokens, self.n_head * self.v_dim)
+            attn = None
+            if tokens == 1 and _core is not None:
+                # Fused C decode attention (scores+softmax+V mix);
+                # None on any failure -> NumPy path below.
+                attn_c = _core.attention_decode(
+                    q[0], k_all, v_all, scale=self.attn_scale,
+                    softcap=float(self.attn_softcap or 0),
+                    window=int(window or 0),
+                    query_pos=int(positions[0]))
+                if attn_c is not None:
+                    attn = attn_c.reshape(1, self.n_head * self.v_dim)
+            if attn is None:
+                attn = self._attention_numpy(
+                    q, k_all, v_all, tokens, positions, group, window)
             attn_out = layer["o"](attn)
             if layer["o_bias"] is not None:
                 attn_out = attn_out + layer["o_bias"]
@@ -1717,7 +1826,7 @@ def sample_token(logits: np.ndarray, *, temperature: float = 0.35,
     return int(generator.choice(len(probs), p=probs))
 
 
-# ------------------------------------------------------------- generator --
+# generator
 
 class TokenRate:
     """token/s meter: live rate while streaming, average at the end."""

@@ -336,6 +336,15 @@ class InstallerAPI:
    self._js({"log":"LAA 自研推論引擎已內建，不需下載外部引擎。"})
    self._run([str(vp),"-m","pip","install","-r",str(app/"requirements.txt")],app,"DEPENDENCIES","安裝 AI 助手執行環境")
    self._ensure_python_dependencies(vp,app)
+   # LAA's own C inference core: build it here if a compiler exists.
+   # Failure never blocks install; the engine falls back to Python.
+   self._update("正在建置 C 推論核心…",phase="NATIVE_CORE",progress=52)
+   try:
+    core_build=subprocess.run([str(vp),str(app/"native"/"build_core.py"),"--soft"],cwd=app,capture_output=True,text=True,timeout=600,check=False,**no_window_kwargs())
+    for line in (core_build.stdout or "").splitlines():self._js({"log":line})
+    if core_build.returncode:self._js({"log":"C 核心建置未完成，引擎將使用 Python 路徑（不影響安裝）。"})
+   except Exception as core_error:
+    self._js({"log":"C 核心建置未完成，引擎將使用 Python 路徑（不影響安裝）："+str(core_error)})
    self._update("正在檢查 Microsoft Edge WebView2…",phase="WEBVIEW2",progress=50)
    webview_version=ensure_webview2_runtime(app/"installer"/"assets"/"MicrosoftEdgeWebview2Setup.exe")
    self._js({"log":"Microsoft Edge WebView2 Runtime 已就緒："+webview_version})

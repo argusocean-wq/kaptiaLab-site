@@ -147,7 +147,7 @@ def render_lua_plugin(token: str, port: int) -> str:
                 .replace('"__KAPTIA_PORT__"', str(port)))
 
 
-# -- tools -------------------------------------------------------------------
+# tools
 
 def roblox_status() -> dict[str, Any]:
     bridge = get_default_bridge()

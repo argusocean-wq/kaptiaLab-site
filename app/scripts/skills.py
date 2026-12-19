@@ -89,7 +89,7 @@ class SkillStore:
     def __init__(self, root=None):
         self.root = Path(root) if root else default_skills_root()
 
-    # -- state ---------------------------------------------------------
+    # state
     def _state(self) -> dict:
         path = self.root / "state.json"
         try:
@@ -105,7 +105,7 @@ class SkillStore:
             handle.write(json.dumps(state, ensure_ascii=False, indent=2) + "\n")
         os.replace(tmp, self.root / "state.json")
 
-    # -- CRUD ----------------------------------------------------------
+    # CRUD
     def _path(self, name: str) -> Path:
         if not NAME_RE.match(str(name or "")):
             raise ValueError("技能名稱格式不正確")
@@ -228,7 +228,7 @@ class SkillStore:
         skill["draft"] = True
         return skill
 
-    # -- invocation ----------------------------------------------------
+    # invocation
     def parse_slash(self, text: str):
         """Return (skill, args) when text is `/skill-name args`, else None."""
         match = SLASH_RE.match(str(text or "").strip())

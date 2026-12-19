@@ -307,7 +307,7 @@ def list_gguf_files(repo_id: str, opener: Callable | None = None) -> dict:
     return parse_model_files(_get_json(url, opener))
 
 
-# --- local model management -------------------------------------------------
+# local model management
 _META_NAME = ".laa-models.json"
 
 

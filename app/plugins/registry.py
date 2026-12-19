@@ -255,7 +255,7 @@ def plugin_tool_descriptions(settings: dict[str, Any] | None = None) -> dict[str
     return descriptions
 
 
-# --- user plugin import ---------------------------------------------------
+# user plugin import
 # The user may import their own plugin folder or .zip from Settings.
 # Import only copies files after the UI showed the manifest, declared
 # permissions and the risk note and the user confirmed; the plugin is

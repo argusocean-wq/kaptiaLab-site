@@ -2,6 +2,16 @@
 
 每版發布前，請把新版說明加到本檔最上方（最新在前），並同步 `docs/release-notes/<版本>.md` 與 `release-notes.json`（官網顯示）。GitHub release 說明由 workflow 以本檔為 body 產生。
 
+## v2.65（2026-12-19）C 推論核心第一階段＋程式風格重構第一批
+逐步把核心用 C 語言重寫，第一階段：新增 LAA 自研 C 推論核心（app/native/laa_core.c，不依賴 llama.cpp），涵蓋量化解碼（Q4_K/Q5_K/Q6_K/Q8_0/Q4_0/Q4_1/Q5_0/Q5_1/Q2_K/Q3_K/IQ4_NL/IQ4_XS/F16/BF16/F32）、融合量化矩陣乘法、RMSNorm/LayerNorm/RoPE/softmax/SwiGLU/GELU 與單 token 注意力。
+Python 引擎經 ctypes 自動載入 C 核心；找不到、建置失敗或執行出錯時自動退回 Python 路徑，聊天不中斷。安裝時會嘗試用本機編譯器（MSVC/MinGW/gcc/clang）建置，失敗只記錄不擋安裝。
+程式風格重構第一批：核心模組移除裝飾分隔線、精簡說明式 docstring/註解，行為不變；後續批次清單見 app/docs/CODE_STYLE_REFACTOR.md。
+限制：C 核心目前只有 CPU 後端，CUDA 僅有介面骨架、尚未實作，GPU 加速仍未支援；權重已快取的小模型速度與原版相近，未快取/硬碟串流權重較快；Windows 實機待驗證。版號 v2.65 為推估。
+Gradual C rewrite, phase 1: LAA's own C inference core (app/native/laa_core.c, no llama.cpp) covering quantized dequantization (Q4_K/Q5_K/Q6_K/Q8_0/Q4_0/Q4_1/Q5_0/Q5_1/Q2_K/Q3_K/IQ4_NL/IQ4_XS/F16/BF16/F32), fused quantized matmul, RMSNorm/LayerNorm/RoPE/softmax/SwiGLU/GELU and single-token attention.
+The Python engine loads it via ctypes automatically; if it is missing, fails to build or errors, inference falls back to the Python path and chat continues. Setup tries to build it with a local compiler (MSVC/MinGW/gcc/clang); failure is logged, never blocks install.
+Code-style refactor batch 1: decorative separator comments removed and explanatory docstrings/comments trimmed in core modules, behaviour unchanged; later batches are listed in app/docs/CODE_STYLE_REFACTOR.md.
+Limits: CPU backend only; CUDA is an interface skeleton, not implemented, so GPU acceleration is still unsupported. Small models with cached weights run at about the previous speed; uncached/disk-streamed weights are faster. Windows verification pending. Version v2.65 estimated.
+
 ## v2.63（2026-12-19）直接建立在你的電腦＋繪圖插件＋自定義匯入插件
 刪除「本地文件」分頁與檔案預覽抽屜：你下指令要求的東西直接建立在你的電腦裡（預設 文件/LAA 資料夾，或你指定的資料夾），完成時白話顯示建立位置，訊息中的檔案晶片點擊直接以系統程式開啟、右鍵開啟所在資料夾，可執行檔案開啟前仍需確認。
 新增繪圖插件：聊天中說「幫我畫一張…」即在本機程式化繪圖（場景/圖形/色塊，非 AI 生圖模型，無照片級細節）產生 PNG 直接建立在你的電腦，以圖片檔案晶片呈現。

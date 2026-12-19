@@ -1,36 +1,15 @@
 """OpenAI-compatible local API server (LM Studio stage C).
 
-Stdlib-only HTTP server exposing the locally downloaded models through
-the OpenAI API shape so existing clients (Open WebUI, Continue, the
-OpenAI SDKs, ...) can point at ``http://127.0.0.1:1234/v1``:
+Stdlib HTTP server: GET /v1/models, POST /v1/chat/completions and
+/v1/completions (optional SSE streaming) at http://127.0.0.1:1234/v1.
+Binds localhost by default; LAN binding is explicit opt-in with a
+warning, optional Bearer API key. Never starts on its own.
 
-- ``GET  /v1/models``            local model list (LAA engine + Ollama)
-- ``GET  /v1/models/{id}``       single model
-- ``POST /v1/chat/completions``  chat, optional SSE streaming
-- ``POST /v1/completions``       text completion, optional SSE streaming
-
-Safety defaults: binds ``127.0.0.1`` only.  Binding ``0.0.0.0`` (LAN
-access) requires the user to explicitly enable it in the UI, which
-shows a warning; an optional API key can then be required as
-``Authorization: Bearer <key>``.  The server never starts on its own --
-the desktop bridge starts/stops it from the settings card.
-
-Request logs keep time/path/model/token counts/duration only, never
-message content.  Generation is serialised with a lock because a
-single model is resident at a time.
-
-The backend is injected (see ``kaptia_webview`` for the real one wired
-to the LAA engine and Ollama); tests inject a fake.  Backend protocol:
-
-- ``list_models()`` -> list of dicts with at least ``id``; optional
-  ``owned_by``, ``source`` (display label, e.g. "LAA 引擎"/"Ollama")
-  and ``aliases`` (extra accepted model names).
-- ``generate(model_id, messages, options, on_token)`` -> reply text,
-  or a dict ``{text, prompt_tokens, completion_tokens, finish_reason}``.
-  ``messages`` is the validated chat list (system messages included);
-  ``options`` carries temperature/top_p/top_k/repeat_penalty/
-  max_tokens/seed/system_prompt/stop merged from the request over the
-  stage-B parameter panel.  ``on_token(chunk)`` streams visible text.
+Logs keep time/path/model/token counts only, never content.
+Generation is serialised (one resident model). The backend is
+injected: list_models() -> dicts with at least ``id``;
+generate(model_id, messages, options, on_token) -> text or a dict
+with text/prompt_tokens/completion_tokens/finish_reason.
 """
 from __future__ import annotations
 
@@ -277,7 +256,7 @@ class LocalApiServer:
         self._logs: deque[dict] = deque(maxlen=MAX_LOG_ENTRIES)
         self.request_count = 0
 
-    # -- lifecycle ---------------------------------------------------
+    # lifecycle
     @property
     def running(self) -> bool:
         return self._httpd is not None
@@ -341,7 +320,7 @@ class LocalApiServer:
             "recent_logs": list(self._logs)[-20:],
         }
 
-    # -- models ------------------------------------------------------
+    # models
     def models(self) -> list[dict[str, Any]]:
         entries, seen = [], set()
         for item in self.backend.list_models() or []:
@@ -378,7 +357,7 @@ class LocalApiServer:
                  "請先在 Local AI Agent 下載模型，或改用清單中的名稱。",
             param="model", code="model_not_found")
 
-    # -- generation --------------------------------------------------
+    # generation
     def generate(self, entry: dict, messages: list[dict], payload: dict,
                  on_token: Callable[[str], None] | None = None
                  ) -> dict[str, Any]:
@@ -470,7 +449,7 @@ def _make_handler(server: LocalApiServer):
         def log_message(self, fmt, *args):  # keep stdout clean
             pass
 
-        # -- plumbing ------------------------------------------------
+        # plumbing
         def _send_json(self, status: int, payload: dict) -> None:
             data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
@@ -526,7 +505,7 @@ def _make_handler(server: LocalApiServer):
                 "duration_ms": round((time.monotonic() - started) * 1000),
             })
 
-        # -- routes --------------------------------------------------
+        # routes
         def do_GET(self):
             started = time.monotonic()
             path = urlsplit(self.path).path.rstrip("/") or "/"
@@ -606,7 +585,7 @@ def _make_handler(server: LocalApiServer):
                 405, f"{self.command} 不支援此路徑。", code="method_not_allowed"))
             self._log(started, path, 405)
 
-        # -- completions ---------------------------------------------
+        # completions
         def _stream_headers(self) -> None:
             self._streaming = True
             self.send_response(200)

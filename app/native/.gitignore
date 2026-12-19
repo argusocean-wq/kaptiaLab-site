@@ -1,0 +1,9 @@
+# Built locally by build_core.py (installer or developer machine);
+# never commit a platform binary.
+build/
+*.dll
+*.so
+*.dylib
+*.obj
+*.lib
+*.exp

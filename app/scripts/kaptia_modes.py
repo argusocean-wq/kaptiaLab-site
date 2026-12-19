@@ -57,7 +57,7 @@ def fast_prompt(user_request: str) -> str:
     return user_request
 
 
-# --- Tool routing -----------------------------------------------------------
+# Tool routing
 # Ordinary chat must never enter a plugin tool loop: a bare keyword such as
 # "Blender" or "建模" in a question is not a request to operate anything.
 # A tool intent needs both a target and an explicit action/request verb.
