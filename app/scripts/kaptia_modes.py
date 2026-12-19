@@ -107,6 +107,19 @@ def tool_intent(user_text: str, *, control_active: bool = False) -> str | None:
         if any(term in text for term in _PLUGIN_ACTIONS):
             return "plugin"
         return None
+    # Direct creation: drawing a picture or writing a file the user asked
+    # for happens on their computer via tools, not as chat text only.
+    if any(term in text for term in (
+            "畫一張", "畫個", "畫一個", "幫我畫", "請畫", "繪圖", "畫圖",
+            "生成圖片", "產生圖片", "做一張圖", "draw ", "draw a", "draw an")) \
+            and not (is_question and "幫我" not in text and "請" not in text):
+        return "plugin"
+    if any(term in text for term in (
+            "建立檔案", "建立一個檔案", "寫成檔案", "存成檔案", "做成檔案",
+            "建立文件", "寫一份", "做一份", "create a file", "write a file")) \
+            and any(term in text for term in ("幫我", "請", "我要", "想要", "建立", "寫", "做", "存", "create", "write")) \
+            and not (is_question and "幫我" not in text and "請" not in text):
+        return "plugin"
     # Modeling verbs without a named engine still mean the modeling tools,
     # but only as an explicit request, not as a topic of conversation.
     if any(term in text for term in ("建模", "打光", "渲染", "做一個遊戲", "做個遊戲")):

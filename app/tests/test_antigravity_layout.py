@@ -40,7 +40,7 @@ class AntigravityLayoutTests(unittest.TestCase):
         self.assertIn("Antigravity-style layout", SITE)
         self.assertIn(".pv-composer{border-radius:28px", SITE)
         self.assertIn("--pv-bg:#fcfcfb", SITE)
-        self.assertIn("kaptia-pages-v43", SW)
+        self.assertIn("kaptia-pages-v44", SW)
 
     def test_release_notes_three_places(self):
         notes = (ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8")

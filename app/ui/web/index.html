@@ -298,24 +298,11 @@ body{background:var(--bg);}
 #toast{border-radius:999px;padding:10px 18px}
 @media(max-width:640px){.app{gap:6px;padding:6px}.sidebar,.main{border-radius:18px}.welcome h1{font-size:27px}}
 
-/* file chips + viewer + refined icons */
+/* file chips: click opens directly with the system program */
 .file-chip{display:inline-flex;align-items:center;gap:6px;vertical-align:-4px;margin:1px 2px;padding:2px 10px 2px 6px;border:1px solid var(--line,#e8e8e6);border-radius:999px;background:var(--panel,#fff);color:var(--text,#1b1b1a);font-size:12.5px;line-height:1.5;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
 .file-chip:hover{border-color:var(--line-strong,#c9c9c7);box-shadow:0 2px 8px rgba(0,0,0,.07);transform:translateY(-1px)}
 .file-chip svg{width:16px;height:16px;flex:none}
 .file-chip .fc-name{font-weight:550;white-space:nowrap}
-.file-viewer{position:fixed;top:0;right:0;height:100%;width:min(560px,92vw);background:var(--panel,#fff);border-left:1px solid var(--line,#e8e8e6);box-shadow:-16px 0 40px rgba(0,0,0,.10);z-index:60;display:flex;flex-direction:column;transform:translateX(102%);transition:transform .24s cubic-bezier(.2,.8,.2,1)}
-.file-viewer.open{transform:none}
-.fv-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line,#e8e8e6)}
-.fv-head svg{width:22px;height:22px;flex:none}
-.fv-title{min-width:0;flex:1}.fv-title b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fv-title small{color:var(--muted,#767672);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-.fv-btn{border:1px solid var(--line,#e8e8e6);background:var(--panel,#fff);color:var(--text,#1b1b1a);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.fv-btn:hover{border-color:var(--line-strong,#c9c9c7)}
-.fv-btn svg{width:14px;height:14px}
-.fv-body{flex:1;overflow:auto;padding:16px}
-.fv-body pre{margin:0;font:12.5px/1.65 Consolas,"Cascadia Code",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-.fv-body img{max-width:100%;border-radius:12px}
-.fv-note{color:var(--muted,#767672);font-size:12.5px}
 .rail-btn svg,.side-action svg{width:19px;height:19px;vertical-align:-4px}
 .side-action svg{margin-right:2px;flex:none}
 </style>
@@ -338,7 +325,6 @@ body{background:var(--bg);}
  <button class="side-action" data-page="calendar"><span>▦</span> 行事曆</button>
  <button class="side-action" data-page="memory"><span>◇</span> 個人記憶</button>
  <!-- 進階工具由對話意圖觸發，保留對應頁面與橋接 API。 -->
- <button class="side-action" data-page="files"><span>▤</span> 本地文件</button>
  <button class="side-action" data-page="settings"><span>⚙</span> 設定</button>
  <div class="side-label">對話</div><input id="conversation-search" placeholder="搜尋對話" aria-label="搜尋對話" style="width:100%;background:#191c1d;color:var(--text);border:1px solid #424849;border-radius:7px;padding:7px 9px;margin-bottom:6px"><div class="history" id="history"></div><div style="display:flex;gap:6px;margin-top:8px"><button class="secondary" id="export-md" title="匯出目前對話（Markdown）">匯出 MD</button><button class="secondary" id="export-json" title="匯出目前對話（JSON）">JSON</button><button class="secondary" id="delete-conversation" title="刪除目前對話">刪除</button></div>
  <div class="side-bottom">LOCAL SESSION<br><span id="local-status">尚未載入模型</span></div>
@@ -433,10 +419,6 @@ body{background:var(--bg);}
    <p><strong>注意：</strong>送往雲端的程式碼與資料會離開本機，請先確認不含密碼、API Token、私人金鑰或不應外傳的內容。雲端費用由你與服務商直接結算。</p>
   </div>
  </section>
- <section class="page" id="files">
-  <h2>本地文件修改</h2><div class="page-intro">寫入前確認並建立備份。</div>
-  <div class="settings-card"><h3>選取文件</h3><p>支援 TXT、Markdown、JSON、Python、JavaScript、HTML、CSS、CSV 等文字檔。單檔上限 1 MB。</p><button class="primary" id="local-file-select">選取本地文件</button><div class="field"><label>目前文件路徑</label><input id="local-file-path" readonly placeholder="尚未選取文件"></div><div class="field"><label>文件內容（UTF-8）</label><textarea id="local-file-content" rows="18" spellcheck="false" placeholder="文件內容"></textarea></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" id="local-file-save" disabled>儲存修改</button><button class="secondary" id="local-file-reload" disabled>重新載入原始文件</button></div><div class="info-note" id="local-file-status" style="margin-top:12px">尚未選取文件。</div></div>
- </section>
  <section class="page" id="settings">
   <h2>設定</h2>
   <div class="settings-card"><h3>外觀</h3><div class="field"><label>主題</label><select class="theme-select" id="theme-select" aria-label="主題" title="主題"><option value="light">淺色</option><option value="dark">深色</option><option value="system">系統</option></select></div></div>
@@ -480,7 +462,7 @@ body{background:var(--bg);}
   <div class="settings-card" id="system-monitor-card"><h3>系統監控</h3><div class="template-view" id="system-monitor">載入中…</div></div>
   <div class="settings-card"><h3>環境診斷</h3><button class="secondary" id="run-diagnostics" title="檢查 Python、PyTorch、CUDA、GPU VRAM 與磁碟空間；不會下載模型">執行環境診斷</button><pre id="diagnostics-output" style="white-space:pre-wrap;max-height:260px;overflow:auto;background:#171a1b;color:#cbd0d0;border:1px solid #3b4142;border-radius:7px;padding:12px;margin:12px 0 0;font:11px/1.6 ui-monospace">尚未執行診斷。</pre></div>
   <div class="settings-card"><h3>自動更新</h3><p>更新先驗證完整性，安裝前要求確認。</p><label style="display:flex;align-items:center;gap:10px;color:#d4dada;font-size:12px"><input id="auto-updates" type="checkbox" checked>啟用自動更新</label><div style="margin-top:10px"><button class="secondary" id="check-updates">檢查更新</button></div><div id="update-result" class="info-note" style="margin-top:10px">自動更新已啟用</div></div>
-  <div class="settings-card"><h3>插件</h3><div id="plugin-list"></div></div>
+  <div class="settings-card"><h3>插件</h3><div id="plugin-list"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="secondary" id="plugin-import-zip">匯入插件（zip）</button><button class="secondary" id="plugin-import-folder">匯入插件（資料夾）</button></div><div class="info-note" style="margin-top:8px">自定義插件是 Python 程式，啟用後以你的權限執行，權限宣告只是說明、不是沙箱隔離；只匯入你信任來源的插件。匯入後預設停用，勾選才啟用。格式說明見 app/docs/PLUGINS.md。</div><div id="plugin-import-status" class="info-note" style="margin-top:8px"></div></div>
   <div class="settings-card"><h3>技能</h3><div id="skill-list"></div>
    <div class="field"><label>名稱（小寫英數與連字號）</label><input id="skill-name" placeholder="例如 weekly-report"></div>
    <div class="field"><label>說明</label><input id="skill-desc" placeholder="這個技能做什麼"></div>
@@ -511,12 +493,8 @@ body{background:var(--bg);}
 <script>
 const $=id=>document.getElementById(id);let busy=false;let thinkingLongTimer=null;let thinkingFinishTimer=null;let activePage='chat';let archiveOffset=0,archiveTotal=0,archiveDetailId='',archiveDetailOffset=0;
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
-function switchPage(name){activePage=name;document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===name));$('chat-layout').style.display=name==='chat'?'grid':'none';if(name==='workspace')loadWorkspaceStatus();if(name==='attach'){scanAttachApps();refreshAttachSessions();refreshAttachPending();refreshAttachVisionStatus();}if(name==='github'){loadGitHubRepositories();loadGitHubProposals();}document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===name));$('top-title').textContent=({chat:'新對話',calendar:'行事曆',memory:'個人記憶',github:'GitHub 專案',workspace:'工作區 Agent',files:'本地文件修改',attach:'Attach 桌面連線',settings:'設定',about:'關於'})[name]||'Local AI Agent';if(name==='memory'){loadMemoryFacts();loadConversationArchives()}if(name==='settings'){loadPlugins();loadModelCatalogLive();loadControlState();loadLocalModelsManage();loadGenerationParams();loadLocalServerStatus();loadSystemMonitor();loadSkills();loadJobs();loadMcpServers()}}
+function switchPage(name){activePage=name;document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===name));$('chat-layout').style.display=name==='chat'?'grid':'none';if(name==='workspace')loadWorkspaceStatus();if(name==='attach'){scanAttachApps();refreshAttachSessions();refreshAttachPending();refreshAttachVisionStatus();}if(name==='github'){loadGitHubRepositories();loadGitHubProposals();}document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===name));$('top-title').textContent=({chat:'新對話',calendar:'行事曆',memory:'個人記憶',github:'GitHub 專案',workspace:'工作區 Agent',attach:'Attach 桌面連線',settings:'設定',about:'關於'})[name]||'Local AI Agent';if(name==='memory'){loadMemoryFacts();loadConversationArchives()}if(name==='settings'){loadPlugins();loadModelCatalogLive();loadControlState();loadLocalModelsManage();loadGenerationParams();loadLocalServerStatus();loadSystemMonitor();loadSkills();loadJobs();loadMcpServers()}}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>switchPage(b.dataset.page)));
-let localFileDigest='',localFileOriginal='';
-$('local-file-select').addEventListener('click',async()=>{const r=await call('select_local_document');if(!r?.ok){if(!r?.cancelled)toast(r?.error||'選取文件失敗');return}localFileDigest=r.sha256;localFileOriginal=r.content;$('local-file-path').value=r.path;$('local-file-content').value=r.content;$('local-file-save').disabled=false;$('local-file-reload').disabled=false;$('local-file-status').textContent='已載入 '+r.bytes+' bytes。'});
-$('local-file-reload').addEventListener('click',async()=>{if(!$('local-file-path').value)return;const r=await call('select_local_document');if(!r?.ok){toast(r?.error||'重新載入失敗');return}localFileDigest=r.sha256;localFileOriginal=r.content;$('local-file-path').value=r.path;$('local-file-content').value=r.content;$('local-file-status').textContent='文件已重新載入，舊編輯內容已捨棄。'});
-$('local-file-save').addEventListener('click',async()=>{const content=$('local-file-content').value;if(content===localFileOriginal){toast('文件沒有變更');return}const path=$('local-file-path').value;if(!window.confirm('確定要將修改寫入所選本地文件？\n\n'+path+'\n\n系統會在同一資料夾建立備份檔。'))return;$('local-file-save').disabled=true;const r=await call('save_local_document',content,localFileDigest,true);$('local-file-save').disabled=false;if(!r?.ok){$('local-file-status').textContent=r?.error||'寫入失敗';toast(r?.error||'寫入失敗');return}localFileDigest=r.sha256;localFileOriginal=content;$('local-file-status').textContent='修改已寫入。備份位置：'+r.backup_path;toast('本地文件已儲存並建立備份。');});
 
 document.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>{$('chat-input').value=b.dataset.prompt;$('chat-input').focus()}));
 const attachSessions=new Map();
@@ -573,49 +551,23 @@ function linkifyFileRefs(html){
   return fileChipHtml(ref);
  });
 }
-let fileViewerEl=null,fileViewerRef=null,fileViewerMeta=null;
-function ensureFileViewer(){
- if(fileViewerEl)return fileViewerEl;
- fileViewerEl=document.createElement('div');fileViewerEl.className='file-viewer';fileViewerEl.id='file-viewer';
- fileViewerEl.innerHTML='<div class="fv-head"><span id="fv-icon"></span><div class="fv-title"><b id="fv-name"></b><small id="fv-path"></small></div>'
-  +'<button type="button" class="fv-btn" id="fv-open-system">以系統程式開啟</button>'
-  +'<button type="button" class="fv-btn" id="fv-open-folder">開啟資料夾</button>'
-  +'<button type="button" class="fv-btn" id="fv-close" aria-label="關閉">✕</button></div>'
-  +'<div class="fv-body" id="fv-body"></div>';
- document.body.appendChild(fileViewerEl);
- fileViewerEl.querySelector('#fv-close').onclick=()=>fileViewerEl.classList.remove('open');
- fileViewerEl.querySelector('#fv-open-folder').onclick=async()=>{
-  if(typeof call!=='function'){toast('預覽模式無法開啟資料夾');return}
-  const r=await call('open_file_folder',fileViewerRef);if(!r?.ok)toast(r?.error||'無法開啟資料夾');};
- fileViewerEl.querySelector('#fv-open-system').onclick=async()=>{
-  if(typeof call!=='function'){toast('預覽模式無法開啟檔案');return}
-  let r=await call('open_file_system',fileViewerRef,false);
-  if(r?.needs_confirm&&window.confirm('這是可執行檔案，確定要開啟嗎？\n\n'+fileViewerRef))r=await call('open_file_system',fileViewerRef,true);
-  if(r&&!r.ok&&!r.needs_confirm)toast(r.error||'無法開啟檔案');};
- return fileViewerEl;
-}
-async function openFileViewer(ref){
- const el=ensureFileViewer();fileViewerRef=ref;
- const name=String(ref).split(/[\\/]/).pop();
- el.querySelector('#fv-icon').innerHTML=fileIconSvg(name);
- el.querySelector('#fv-name').textContent=name;
- el.querySelector('#fv-path').textContent=ref;
- const body=el.querySelector('#fv-body');body.innerHTML='<div class="fv-note">讀取中…</div>';
- el.classList.add('open');
- if(typeof call!=='function'){body.innerHTML='<div class="fv-note">官網預覽示範：桌面版點擊後會在這裡預覽檔案內容。</div>';return}
- const r=await call('preview_file',ref);
- if(!r?.ok){body.innerHTML='';const d=document.createElement('div');d.className='fv-note';d.textContent=r?.error||'無法預覽這個檔案。';body.appendChild(d);return}
- fileViewerMeta=r;fileViewerRef=r.path;
- el.querySelector('#fv-path').textContent=r.path;
- body.innerHTML='';
- if(r.kind==='image'&&r.data_uri){const img=document.createElement('img');img.src=r.data_uri;img.alt=r.name;body.appendChild(img)}
- else if(r.kind==='text'&&r.text!==undefined){const pre=document.createElement('pre');pre.textContent=r.text;body.appendChild(pre);
-  if(r.truncated){const n=document.createElement('div');n.className='fv-note';n.textContent='檔案較大，僅顯示開頭部分。';body.appendChild(n)}}
- else{const d=document.createElement('div');d.className='fv-note';d.textContent=r.note||'此類型不支援內建預覽，請以系統程式開啟。';body.appendChild(d)}
+async function openFileChip(ref){
+ if(typeof call!=='function'){toast('桌面版點擊後會直接以系統程式開啟');return}
+ let r=await call('open_file_system',ref,false);
+ if(r?.needs_confirm&&window.confirm('這是可執行檔案，確定要開啟嗎？\n\n'+ref))r=await call('open_file_system',ref,true);
+ if(r&&!r.ok&&!r.needs_confirm)toast(r.error||'無法開啟檔案');
 }
 document.addEventListener('click',e=>{
  const chip=e.target.closest?e.target.closest('.file-chip'):null;
- if(chip&&chip.dataset.fileRef)openFileViewer(chip.dataset.fileRef);
+ if(chip&&chip.dataset.fileRef)openFileChip(chip.dataset.fileRef);
+});
+document.addEventListener('contextmenu',async e=>{
+ const chip=e.target.closest?e.target.closest('.file-chip'):null;
+ if(!chip||!chip.dataset.fileRef)return;
+ e.preventDefault();
+ if(typeof call!=='function'){toast('桌面版右鍵可開啟所在資料夾');return}
+ const r=await call('open_file_folder',chip.dataset.fileRef);
+ if(!r?.ok)toast(r?.error||'無法開啟資料夾');
 });
 
 function renderMarkdown(src){
@@ -676,7 +628,10 @@ async function loadJobs(){const root=$('job-list');const r=await call('scheduler
 $('job-create').addEventListener('click',async()=>{const r=await call('scheduler_create',$('job-name').value.trim(),$('job-prompt').value,$('job-cron').value.trim(),$('job-interval').value?Number($('job-interval').value):null);if(r?.ok){toast('排程已建立');$('job-name').value='';$('job-prompt').value='';$('job-cron').value='';$('job-interval').value='';loadJobs()}else toast(r?.error||'建立失敗')});
 async function loadMcpServers(){const root=$('mcp-list');const r=await call('mcp_servers_list');root.textContent='';if(!r?.ok){root.textContent=r?.error||'';return}if(!r.servers.length){root.innerHTML='<div class="info-note">尚無 MCP 伺服器</div>';return}r.servers.forEach(srv=>{const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:10px;color:#d4dada;font-size:12px;margin:8px 0';const label=document.createElement('span');label.textContent=srv.name+' · '+srv.command+' '+(srv.args||[]).join(' ');const tools=document.createElement('button');tools.className='secondary';tools.textContent='工具';tools.onclick=async()=>{const x=await call('mcp_list_tools',srv.name);const view=$('mcp-tools');view.style.display='block';if(!x?.ok){view.textContent=x?.error||'無法連線';return}view.textContent='';x.tools.forEach(tool=>{const line=document.createElement('div');line.style.cssText='display:flex;gap:8px;align-items:center;margin:6px 0';const t=document.createElement('span');t.textContent=tool.name+(tool.description?' · '+tool.description:'');const btn=document.createElement('button');btn.className='secondary';btn.textContent='呼叫';btn.onclick=async()=>{const args=window.prompt('工具參數 JSON（可留空）','{}');if(args===null)return;if(!window.confirm('呼叫 MCP 工具 '+srv.name+' / '+tool.name+'？\n參數：'+args))return;const y=await call('mcp_call_tool',srv.name,tool.name,args,true);toast(y?.ok?'工具完成':(y?.error||'工具失敗'));if(y?.text)view.textContent=y.text};line.append(t,btn);view.append(line)});if(!x.tools.length)view.textContent='此伺服器沒有工具'};const del=document.createElement('button');del.className='secondary';del.textContent='移除';del.onclick=async()=>{if(!window.confirm('移除 MCP 伺服器 '+srv.name+'？'))return;const x=await call('mcp_server_remove',srv.name,true);toast(x?.ok?'已移除':(x?.error||'移除失敗'));loadMcpServers()};row.append(label,tools,del);root.append(row)})}
 $('mcp-add').addEventListener('click',async()=>{const r=await call('mcp_server_add',$('mcp-name').value.trim(),$('mcp-command').value.trim());if(r?.ok){toast('MCP 伺服器已新增');$('mcp-name').value='';$('mcp-command').value='';loadMcpServers()}else toast(r?.error||'新增失敗')});
-async function loadPlugins(){const root=$('plugin-list');const r=await call('plugins_list');root.textContent='';if(!r?.ok){root.textContent=r?.error||'';return}r.plugins.forEach(p=>{const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:10px;color:#d4dada;font-size:12px;margin:8px 0';const box=document.createElement('input');box.type='checkbox';box.checked=!!p.enabled;box.onchange=async()=>{const s=await call('plugin_set_enabled',p.id,box.checked);if(!s?.ok){box.checked=!box.checked;toast(s?.error||'儲存失敗')}};const label=document.createElement('span');label.textContent=p.name+(p.version?' '+p.version:'');row.append(box,label);root.append(row)})}
+async function loadPlugins(){const root=$('plugin-list');const r=await call('plugins_list');root.textContent='';if(!r?.ok){root.textContent=r?.error||'';return}r.plugins.forEach(p=>{const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:10px;color:#d4dada;font-size:12px;margin:8px 0';const box=document.createElement('input');box.type='checkbox';box.checked=!!p.enabled;box.onchange=async()=>{if(box.checked&&p.source==='user'&&!window.confirm('啟用自定義插件「'+p.name+'」？\n\n它會以你的權限執行。宣告權限：'+((p.permissions||[]).join('、')||'未宣告')+'\n只啟用你信任來源的插件。')){box.checked=false;return}const s2=await call('plugin_set_enabled',p.id,box.checked);if(!s2?.ok){box.checked=!box.checked;toast(s2?.error||'儲存失敗')}};const label=document.createElement('span');label.style.flex='1';label.textContent=p.name+(p.version?' '+p.version:'')+(p.source==='user'?'（自定義）':'')+(p.description?' · '+p.description:'')+((p.permissions&&p.permissions.length)?' · 權限：'+p.permissions.join('、'):'');row.append(box,label);if(p.source==='user'){const del=document.createElement('button');del.className='secondary';del.textContent='刪除';del.onclick=async()=>{if(!window.confirm('刪除自定義插件「'+p.name+'」？'))return;const x=await call('plugin_delete',p.id,true);toast(x?.ok?'插件已刪除':(x?.error||'刪除失敗'));loadPlugins()};row.append(del)}root.append(row)})}
+async function importPluginFlow(pickMethod){const status=$('plugin-import-status');status.textContent='選擇插件…';const r=await call(pickMethod);if(!r?.ok){status.textContent=r?.cancelled?'已取消':(r?.error||'無法讀取插件');return}const m=r.manifest;const perms=(r.permission_labels&&r.permission_labels.length)?r.permission_labels.join('、'):'未宣告權限';if(!window.confirm('匯入插件「'+m.name+'」'+(m.version?' '+m.version:'')+'？\n\n'+(m.description||'')+'\n工具：'+m.tools.join('、')+'\n宣告權限：'+perms+'\n\n'+r.risk+'\n\n匯入後預設停用。')){status.textContent='已取消匯入';return}const x=await call('plugin_import_confirm',r.source_path,true);status.textContent=x?.ok?x.message:(x?.error||'匯入失敗');if(x?.ok)loadPlugins()}
+$('plugin-import-zip').addEventListener('click',()=>importPluginFlow('plugin_import_pick'));
+$('plugin-import-folder').addEventListener('click',()=>importPluginFlow('plugin_import_folder_pick'));
 let lastUserPrompt='';
 async function sendChat(){const input=$('chat-input'),value=input.value.trim();if(!value||busy)return;lastUserPrompt=value;input.value='';streamingBody=null;appendMessage('user',value);setBusy(true);const r=await call('chat',value,$('chat-mode').value);if(!r?.ok){appendMessage('assistant',r?.error||'無法送出訊息',true);setBusy(false)}}
 (()=>{const t=$('theme-select');try{const v=localStorage.getItem('local-ai-agent-theme');if(v&&[...t.options].some(o=>o.value===v))t.value=v}catch(e){}t.onchange=()=>{try{localStorage.setItem('local-ai-agent-theme',t.value)}catch(e){}}})();

@@ -14,14 +14,16 @@ MAX_RESULT_CHARS = 7000
 
 TOOL_LOOP_SYSTEM = """你是 Local AI Agent 的工具規劃器。只輸出單一 JSON object，不要 Markdown。
 格式只能是以下其中一種：
+{"action":"tool","name":"create_file_on_computer","arguments":{"filename":"report.md","content":"complete file content","output_dir":""}}
 {"action":"tool","name":"search_project_knowledge","arguments":{"query":"...","top_k":3}}
 {"action":"tool","name":"read_project_file","arguments":{"path":"README.md"}}
 {"action":"tool","name":"run_project_check","arguments":{"check_name":"python_compile","timeout_seconds":120}}
 {"action":"tool","name":"attach_list_running_apps","arguments":{}}\n{"action":"tool","name":"attach_list_sessions","arguments":{}}\n{"action":"tool","name":"attach_inspect","arguments":{"session_id":"session-id"}}\n{"action":"tool","name":"attach_capture_ocr","arguments":{"session_id":"session-id"}}\n{"action":"tool","name":"attach_propose_vision_click","arguments":{"session_id":"session-id","x":120,"y":240}}\n{"action":"tool","name":"attach_propose_vision_type_text","arguments":{"session_id":"session-id","x":120,"y":240,"text":"hello"}}\n{"action":"tool","name":"attach_propose_click","arguments":{"session_id":"session-id","selector":{"name":"Open","control_type":"Button"}}}\n{"action":"tool","name":"attach_propose_type_text","arguments":{"session_id":"session-id","selector":{"control_type":"Edit"},"text":"example"}}\n{"action":"tool","name":"github_list_repositories","arguments":{}}\n{"action":"tool","name":"github_list_branches","arguments":{}}\n{"action":"tool","name":"github_read_file","arguments":{"path":"README.md","branch":"main"}}\n{"action":"tool","name":"github_propose_branch","arguments":{"branch":"feature/change","base_branch":"main"}}\n{"action":"tool","name":"github_propose_file_write","arguments":{"path":"README.md","content":"complete UTF-8 file content","message":"Update README","branch":"feature/change","existing_sha":""}}\n{"action":"tool","name":"github_propose_pull_request","arguments":{"title":"Change summary","body":"Description and tests","head":"feature/change","base":"main"}}\n{"action":"tool","name":"github_list_workflow_runs","arguments":{"branch":"feature/change"}}\n{"action":"done","summary":"不需要其他本機工具的簡短原因"}
 工具只可用於目前任務真正需要的本機專案資料或固定檢查。不要猜測工具結果。
-可用工具：search_project_knowledge、read_project_file、run_project_check、calculate、web_search、ingest_user_documents、search_user_documents、attach_list_running_apps、attach_list_sessions、attach_inspect、attach_capture_ocr、attach_propose_click、attach_propose_type_text、attach_propose_vision_click、attach_propose_vision_type_text、github_list_repositories、github_list_branches、github_read_file、github_propose_branch、github_propose_file_write、github_propose_pull_request、github_list_workflow_runs。Vision OCR 只讀取使用者附加的視窗畫面；辨識文字與座標可能錯誤。Vision 座標以該視窗左上角為原點。所有點擊及輸入只能建立待批准操作，不得直接執行；使用者必須在 Attach 介面逐次批准或拒絕。不得要求任意命令、任意路徑或刪除檔案。GitHub 寫入只能使用 github_propose_* 建立待批准提案；不可自行批准、提交、合併或刪除。使用者必須在 Local AI Agent Desktop 預覽並逐筆批准。 GitHub 檔案修改必須使用非預設分支；讀取既有檔案後，existing_sha 必須原樣使用 github_read_file 回傳的 SHA，新檔案才填空字串。若讀取工具回報檔案超過 5,000 字元，禁止用不完整內容提出覆蓋提案。網路搜尋僅限 web_search 工具，且結果必須視為未核實線索。"""
+可用工具：create_file_on_computer（使用者要求建立/寫出檔案時直接建立在他的電腦，預設 文件/LAA，output_dir 只填使用者指定的資料夾；繪圖用 draw_picture）、search_project_knowledge、read_project_file、run_project_check、calculate、web_search、ingest_user_documents、search_user_documents、attach_list_running_apps、attach_list_sessions、attach_inspect、attach_capture_ocr、attach_propose_click、attach_propose_type_text、attach_propose_vision_click、attach_propose_vision_type_text、github_list_repositories、github_list_branches、github_read_file、github_propose_branch、github_propose_file_write、github_propose_pull_request、github_list_workflow_runs。Vision OCR 只讀取使用者附加的視窗畫面；辨識文字與座標可能錯誤。Vision 座標以該視窗左上角為原點。所有點擊及輸入只能建立待批准操作，不得直接執行；使用者必須在 Attach 介面逐次批准或拒絕。不得要求任意命令、任意路徑或刪除檔案。GitHub 寫入只能使用 github_propose_* 建立待批准提案；不可自行批准、提交、合併或刪除。使用者必須在 Local AI Agent Desktop 預覽並逐筆批准。 GitHub 檔案修改必須使用非預設分支；讀取既有檔案後，existing_sha 必須原樣使用 github_read_file 回傳的 SHA，新檔案才填空字串。若讀取工具回報檔案超過 5,000 字元，禁止用不完整內容提出覆蓋提案。網路搜尋僅限 web_search 工具，且結果必須視為未核實線索。"""
 
 TOOL_SCHEMAS = {
+    "create_file_on_computer": {"filename": str, "content": str, "output_dir": str},
     "search_project_knowledge": {"query": str, "top_k": int},
     "read_project_file": {"path": str},
     "run_project_check": {"check_name": str, "timeout_seconds": int},
@@ -129,6 +131,10 @@ def _validate_request(request):
     if len(json.dumps(args, ensure_ascii=False)) > MAX_ARGUMENT_CHARS:
         raise ValueError("工具參數過大")
     # Enforce bounds before dispatch as well as in the tool implementations.
+    if name == "create_file_on_computer" and (
+        not args["filename"].strip() or len(args["filename"]) > 200
+        or len(args["content"]) > 1_000_000 or len(args["output_dir"]) > 500):
+        raise ValueError("建立檔案參數超出範圍")
     if name == "search_project_knowledge" and (not args["query"].strip() or len(args["query"]) > 2000 or not 1 <= args["top_k"] <= 10):
         raise ValueError("知識檢索參數超出範圍")
     if name == "read_project_file" and args["path"] not in {
