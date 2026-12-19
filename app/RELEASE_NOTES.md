@@ -2,6 +2,9 @@
 
 每版發布前，請把新版說明加到本檔最上方（最新在前），並同步 `docs/release-notes/<版本>.md` 與 `release-notes.json`（官網顯示）。GitHub release 說明由 workflow 以本檔為 body 產生。
 
+## v2.51（2026-12-19）APK dev 與 IPA dev
+- 新增 APK dev 與 IPA dev（Android/iOS 開發版）：Kotlin/WebView Android 專案與 SwiftUI/WKWebView Xcode 專案，共用聊天介面連線桌面 LAA 本地伺服器（/v1/models、/v1/chat/completions 串流）；官網下載區新增 APK dev / IPA dev 入口，同樣須勾選同意 EULA 並標示開發版警告。限制：手機端無裝置端推論；APK 為 debug 簽章、IPA 須 Apple 簽章才能安裝；本機無 Android SDK/Xcode 尚未實際建置驗證，檔案需建置後人工上傳。
+
 ## v2.49（2026-12-19）AMD 驅動修復
 - AMD 驅動修復：移除不存在的 winget 套件 ID，改走 amd.com 官方 Auto-Detect 安裝程式，即時抓取、驗證 AMD 簽章才執行，失敗警告＋官方連結，不假裝成功。
 - 限制：實際驅動安裝與 UAC 待 Windows 實機驗證；GPU 加速仍未支援（CPU 推論）。

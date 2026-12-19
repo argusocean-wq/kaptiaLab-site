@@ -1,0 +1,30 @@
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+}
+
+android {
+    namespace "lab.kaptia.localai"
+    compileSdk 34
+    defaultConfig {
+        applicationId "lab.kaptia.localai.dev"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "0.1.0-dev"
+    }
+    buildTypes {
+        debug { applicationIdSuffix ".debug" }
+        release { minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = "17" }
+    sourceSets { main { assets.srcDirs = ["src/main/assets", "$buildDir/generated/laaSharedUi"] } }
+}
+
+// The chat UI is shared with iOS (app/mobile/shared); copy it into assets at build time.
+tasks.register("copySharedUi", Copy) {
+    from "../../shared"
+    into "$buildDir/generated/laaSharedUi"
+}
+tasks.named("preBuild") { dependsOn "copySharedUi" }

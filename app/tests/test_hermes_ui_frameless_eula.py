@@ -32,7 +32,7 @@ class HermesShellTests(unittest.TestCase):
         self.assertIn("grid-template-columns:80px 224px minmax(0,1fr)", SITE)
         self.assertIn('class="pv-rail"', SITE)
         self.assertIn("pv-window-controls", SITE)
-        self.assertIn("kaptia-pages-v37", SW)
+        self.assertIn("kaptia-pages-v38", SW)
 
 
 class FramelessTests(unittest.TestCase):
