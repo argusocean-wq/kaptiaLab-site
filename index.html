@@ -501,6 +501,12 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
           <div class="pv-row"><span>模型記憶體估算 · TTFT · token/s<small>LAA 引擎未支援 GPU 加速（CPU 推論）</small></span></div>
           <div class="pv-row"><span>GPU 佔用率<small id="pvGpuMonitor">目標 30% · 實際不可用 · GPU 推論路徑未完成，目前僅保存設定</small></span></div>
         </div>
+        <div class="pv-card" id="pvHermesGap">
+          <h4>技能 · 排程任務 · MCP 伺服器 <span class="pv-badge">示範資料</span></h4>
+          <div class="pv-row"><span>技能<small>/weekly-report v2 · 觸發詞「週報」自動套用，更新保留歷史版本</small></span></div>
+          <div class="pv-row"><span>排程任務<small>每日摘要 · Cron 0 9 * * 1-5 · 僅在 LAA 開啟時執行</small></span></div>
+          <div class="pv-row"><span>MCP 伺服器<small>filesystem · 工具呼叫前逐次確認</small></span></div>
+        </div>
         <div class="pv-card">
           <div class="pv-row"><span data-pv-i18n="theme">主題</span><select class="pv-select" id="pvThemeSettings" aria-label="主題"><option value="light" data-pv-i18n="themeLight">淺色</option><option value="dark" data-pv-i18n="themeDark">深色</option><option value="system" data-pv-i18n="themeSystem">系統</option></select></div>
           <div class="pv-row"><span data-pv-i18n="autoUpdate">自動更新</span><label class="pv-switch"><input type="checkbox" checked><span class="pv-switch-track"><span></span></span></label></div>

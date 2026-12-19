@@ -38,6 +38,9 @@ try:
     from system_monitor import monitor_snapshot, estimate_model_memory
     from gpu_usage import normalize_gpu_usage_percent, offload_layers, SCOPE_LABEL as _GPU_SCOPE_LABEL
     from kaptia_memory_store import MemoryStore, default_memory_db_path
+    from skills import SkillStore, skill_prompt
+    from scheduler import JobStore
+    from mcp_client import MCPStdioClient, normalize_server_config
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
     from plugins.memory_import import parse_memory_file, import_memory_file
@@ -62,6 +65,9 @@ except ImportError:
     from scripts.system_monitor import monitor_snapshot, estimate_model_memory
     from scripts.gpu_usage import normalize_gpu_usage_percent, offload_layers, SCOPE_LABEL as _GPU_SCOPE_LABEL
     from scripts.kaptia_memory_store import MemoryStore, default_memory_db_path
+    from scripts.skills import SkillStore, skill_prompt
+    from scripts.scheduler import JobStore
+    from scripts.mcp_client import MCPStdioClient, normalize_server_config
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -195,6 +201,10 @@ class Bridge:
         self.hf_download_cancel=threading.Event()
         self.local_server=None
         self.last_generation_stats={"ttft_ms":None,"token_rate":None,"tokens":None}
+        self.skill_store=SkillStore(ROOT/"skills")
+        self.job_store=JobStore(ROOT/"scheduler")
+        self._scheduler_stop=threading.Event()
+        threading.Thread(target=self._scheduler_loop,daemon=True).start()
 
     def _js_chat(self,payload):
         try:
@@ -638,6 +648,154 @@ class Bridge:
         return monitor_snapshot(model_estimate=estimate,
                                 last_stats=dict(self.last_generation_stats),
                                 gpu_usage_percent=_gpu_usage_percent())
+
+    # -- Skills (Hermes-style SKILL.md procedures) ----------------------
+    def skills_list(self):
+        try:return {"ok":True,"skills":self.skill_store.list_skills()}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def skill_create(self,name,description,body,triggers=""):
+        try:
+            trigger_list=[t.strip() for t in str(triggers or "").split(",") if t.strip()]
+            return {"ok":True,"skill":self.skill_store.create_skill(name,description,body,trigger_list)}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def skill_update(self,name,body):
+        try:return {"ok":True,"skill":self.skill_store.update_skill(name,body=body)}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def skill_set_enabled(self,name,enabled):
+        try:return self.skill_store.set_enabled(name,enabled is True)
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def skill_delete(self,name,confirmed=False):
+        try:return self.skill_store.delete_skill(name,confirmed is True)
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    # -- Scheduled jobs (app-resident cron) -----------------------------
+    def scheduler_list(self):
+        try:return {"ok":True,"jobs":self.job_store.list_jobs(),
+                    "note":"排程僅在 LAA 開啟時執行，關閉期間不會補跑"}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def scheduler_create(self,name,prompt,cron="",interval_minutes=None):
+        try:
+            job=self.job_store.create_job(name,prompt,cron=str(cron or "").strip() or None,
+                interval_minutes=int(interval_minutes) if interval_minutes else None)
+            return {"ok":True,"job":job}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def scheduler_set_enabled(self,job_id,enabled):
+        try:return {"ok":True,"job":self.job_store.set_enabled(job_id,enabled is True)}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def scheduler_delete(self,job_id,confirmed=False):
+        try:return self.job_store.delete_job(job_id,confirmed is True)
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def scheduler_run_now(self,job_id):
+        try:
+            job=next((j for j in self.job_store.list_jobs() if j.get("id")==str(job_id)),None)
+            if job is None:return {"ok":False,"error":"排程不存在"}
+            threading.Thread(target=self._run_scheduled_job,args=(job,),daemon=True).start()
+            return {"ok":True}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def _scheduler_loop(self):
+        while not self._scheduler_stop.wait(20):
+            try:
+                if self.chat_busy:continue
+                for job in self.job_store.due_jobs():
+                    self._run_scheduled_job(job)
+                    break
+            except Exception as exc:
+                self._log_runtime_error("scheduler",f"{type(exc).__name__}: {exc}")
+
+    def _run_scheduled_job(self,job):
+        with self.chat_lock:
+            if self.chat_busy:
+                return
+            self.chat_busy=True
+        try:
+            if self.generator is None:
+                self.generator=self._load_generator_ollama_first(_read_settings())
+                self.history=active_messages(max_messages=10,max_chars=12000)
+            answer=self.generator([{"role":"user","content":job["prompt"]}],
+                                  max_new_tokens=768,temperature=0.3)
+            if not isinstance(answer,str) or not answer.strip():
+                raise RuntimeError("模型沒有產生可用文字")
+            self.job_store.record_run(job["id"],"ok",answer)
+            try:append_exchange_to_active(f"[排程] {job['name']}",answer)
+            except Exception:pass
+            self._js_chat({"scheduled_result":f"排程「{job['name']}」完成"})
+        except Exception as exc:
+            self._log_runtime_error("scheduler",f"{type(exc).__name__}: {exc}")
+            try:self.job_store.record_run(job["id"],"error",str(exc))
+            except Exception:pass
+            self._js_chat({"scheduled_result":f"排程「{job['name']}」失敗：{exc}"})
+        finally:
+            with self.chat_lock:self.chat_busy=False
+
+    # -- MCP client (external stdio servers) ----------------------------
+    def _mcp_servers(self):
+        servers=_read_settings().get("mcp_servers") or []
+        return [normalize_server_config(s) for s in servers if isinstance(s,dict)]
+
+    def mcp_servers_list(self):
+        try:return {"ok":True,"servers":self._mcp_servers()}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def mcp_server_add(self,name,command_line):
+        try:
+            import shlex
+            parts=shlex.split(str(command_line or ""))
+            if not parts:return {"ok":False,"error":"指令不可為空"}
+            entry=normalize_server_config({"name":name,"command":parts[0],"args":parts[1:]})
+            servers=self._mcp_servers()
+            if any(s["name"]==entry["name"] for s in servers):
+                return {"ok":False,"error":"同名 MCP 伺服器已存在"}
+            servers.append(entry)
+            data=_read_settings();data["mcp_servers"]=servers
+            ROOT.mkdir(parents=True,exist_ok=True)
+            temp=SETTINGS_PATH.with_suffix(".tmp")
+            temp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
+            temp.replace(SETTINGS_PATH)
+            return {"ok":True,"servers":servers}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def mcp_server_remove(self,name,confirmed=False):
+        try:
+            if confirmed is not True:return {"ok":False,"error":"移除需要確認"}
+            servers=[s for s in self._mcp_servers() if s["name"]!=str(name)]
+            data=_read_settings();data["mcp_servers"]=servers
+            temp=SETTINGS_PATH.with_suffix(".tmp")
+            temp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
+            temp.replace(SETTINGS_PATH)
+            return {"ok":True,"servers":servers}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def _mcp_client(self,name):
+        entry=next((s for s in self._mcp_servers() if s["name"]==str(name)),None)
+        if entry is None:raise ValueError("MCP 伺服器不存在")
+        return MCPStdioClient(entry["command"],entry["args"])
+
+    def mcp_list_tools(self,name):
+        try:
+            with self._mcp_client(name) as client:
+                return {"ok":True,"server_info":client.server_info,"tools":client.list_tools()}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
+
+    def mcp_call_tool(self,name,tool,arguments_json="",user_confirmed=False):
+        # A configured MCP server runs with the user's privileges: every
+        # tool call needs explicit confirmation in the UI.
+        if user_confirmed is not True:
+            return {"ok":False,"error":"呼叫 MCP 工具需要使用者當次確認"}
+        try:
+            arguments=json.loads(arguments_json) if str(arguments_json or "").strip() else {}
+            with self._mcp_client(name) as client:
+                result=client.call_tool(str(tool),arguments)
+            return {"ok":result["ok"],"text":result["text"]}
+        except Exception as exc:return {"ok":False,"error":str(exc)}
 
     def list_memory_facts(self):
         try:
@@ -1401,6 +1559,16 @@ class Bridge:
                 _append_bounded_history(self.history,"user",text,12000)
                 memory_context=self.memory_store.build_context(max_chars=2200, query_text=text)
                 contextual_text=(memory_context+"\n\n"+text) if memory_context else text
+                try:
+                    slash=self.skill_store.parse_slash(text)
+                    matched=[slash[0]] if slash else self.skill_store.match(text,limit=1)
+                    if matched:
+                        skill=matched[0]
+                        args=slash[1] if slash else text
+                        contextual_text=skill_prompt(skill,args)+"\n\n"+contextual_text
+                        self._js_chat({"status":f"正在使用技能 {skill['name']}…"})
+                except Exception as exc:
+                    self._log_runtime_error("skills",f"{type(exc).__name__}: {exc}")
                 intent=tool_intent(text,control_active=self._control_active())
                 if intent=="github":
                     auth=self.github_plugin.auth_status()

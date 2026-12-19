@@ -96,7 +96,7 @@ class AutoRecoveryWiringTests(unittest.TestCase):
         self.assertIn("一鍵修復", UI)
         self.assertIn("repair_model", UI)
         self.assertIn("repair_done", UI)
-        self.assertIn("kaptia-pages-v40", SW)
+        self.assertIn("kaptia-pages-v41", SW)
 
 
 if __name__ == "__main__":
