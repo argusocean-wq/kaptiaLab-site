@@ -32,6 +32,7 @@
 <header><div class="mark">L·</div><h1>Local AI Agent</h1><span class="dev">DEV 開發版</span></header>
 <main>
   <section class="card">
+    <p class="note" id="latest-note"></p>
     <p class="note">開發版：手機端不做裝置端推論，連線到你電腦上的 LAA 本地伺服器聊天。桌面 LAA 設定頁啟動本地伺服器並開啟對外連線後，填入電腦的區網位址（例如 http://192.168.1.10:1234）。</p>
     <label for="server">伺服器位址</label>
     <input id="server" inputmode="url" autocomplete="off" placeholder="http://192.168.1.10:1234">
@@ -147,6 +148,8 @@ $("send").addEventListener("click", send);
 $("input").addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
 });
+async function checkLatestRelease(){try{const r=await fetch("https://api.github.com/repos/argusocean-wq/kaptiaLab-site/releases/latest");if(!r.ok)return;const d=await r.json();if(d.tag_name)$("latest-note").textContent="最新版本 "+d.tag_name+"（手機 dev 版請至官網下載更新）"}catch(e){}}
+checkLatestRelease();
 </script>
 </body>
 </html>

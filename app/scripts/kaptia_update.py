@@ -160,7 +160,6 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
-CHECK_INTERVAL_SECONDS = 24 * 60 * 60
 
 
 def evaluate_update(current_build, latest_build, latest_tag, state,
@@ -184,20 +183,13 @@ def evaluate_update(current_build, latest_build, latest_tag, state,
 
 def check_for_update(current_build, state=None, *, now=None, force=False,
                      manifest_fn=None, save=None):
-    """Daily-throttled update check; offline failures stay silent.
+    """Check the latest release on every launch; failures stay silent.
 
-    Returns (notice, state).  Within the throttle window the cached
-    latest release from state is evaluated without any network access.
+    Returns (notice, state).  Already-latest installs get
+    should_prompt=False (reason "up-to-date") and are never updated.
     """
     now = int(time.time()) if now is None else int(now)
     state = dict(state) if isinstance(state, dict) else {}
-    last_check = int(state.get("last_check_at", 0) or 0)
-    if not force and now - last_check < CHECK_INTERVAL_SECONDS \
-            and state.get("latest_tag"):
-        notice = evaluate_update(current_build, state.get("latest_build", 0),
-                                 state.get("latest_tag", ""), state, now)
-        notice["checked"] = False
-        return notice, state
     try:
         manifest = (manifest_fn or latest_release_manifest)()
     except Exception:
@@ -342,11 +334,6 @@ def main():
         current_number = int(current.get("build_number", 0) or 0)
         state = read_json(STATE_PATH, {})
         now = int(time.time())
-        # Avoid redundant GitHub API requests if the checker is started repeatedly.
-        last_check = int(state.get("last_check_at", 0) or 0)
-        if now - last_check < CHECK_INTERVAL_SECONDS:
-            print("[Local AI Agent updater] Recent successful check is still fresh.")
-            return 0
         manifest = latest_release_manifest()
         state["last_check_at"] = now
         state["latest_tag"] = manifest["tag"]

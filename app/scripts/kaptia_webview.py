@@ -1563,7 +1563,7 @@ class Bridge:
             return 0
 
     def get_update_notice(self,force=False):
-        """Daily-throttled new-version notice for the topbar pill.
+        """Every-launch new-version notice for the topbar pill.
 
         Silent when offline or when automatic updates are off (unless the
         user pressed the manual check button, force=True).

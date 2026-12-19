@@ -88,16 +88,23 @@ class UpdateNoticeTests(unittest.TestCase):
         newer = kaptia_update.evaluate_update(224, 228, "v2.28", state)
         self.assertTrue(newer["should_prompt"])
 
-    def test_daily_throttle_uses_cache_without_network(self):
+    def test_every_launch_checks_latest_without_throttle(self):
         calls = []
-        state = {"last_check_at": 100000, "latest_tag": "v2.26",
-                 "latest_build": 226}
+        state = {"last_check_at": 100000, "latest_tag": "v2.24",
+                 "latest_build": 224}
         notice, _ = kaptia_update.check_for_update(
-            224, state, now=100000 + 3600,
+            224, state, now=100000 + 60,
             manifest_fn=lambda: calls.append(1) or self.manifest())
-        self.assertEqual(calls, [])
+        self.assertEqual(calls, [1])
         self.assertTrue(notice["should_prompt"])
-        self.assertFalse(notice["checked"])
+        self.assertTrue(notice["checked"])
+
+    def test_latest_version_never_prompts_or_updates(self):
+        notice, _ = kaptia_update.check_for_update(
+            226, {}, now=100000, manifest_fn=lambda: self.manifest())
+        self.assertFalse(notice["available"])
+        self.assertFalse(notice["should_prompt"])
+        self.assertEqual(notice["reason"], "up-to-date")
 
     def test_offline_is_silent(self):
         def boom():
