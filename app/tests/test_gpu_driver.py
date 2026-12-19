@@ -99,12 +99,13 @@ class OfficialSourceTests(unittest.TestCase):
             self.assertFalse(gd.validate_official_url(vendor, url), url)
 
     def test_winget_ids_are_the_official_packages(self):
-        self.assertIn("AdvancedMicroDevices.AMDSoftwareAdrenalinEdition",
-                      gd.winget_install_command("winget", "AMD"))
         self.assertIn("Intel.IntelDriverAndSupportAssistant",
                       gd.winget_install_command("winget", "Intel"))
-        with self.assertRaises(ValueError):
-            gd.winget_install_command("winget", "NVIDIA")
+        # AMD publishes no winget driver package (the id used before does
+        # not exist in winget-pkgs); NVIDIA has none either.
+        for vendor in ("AMD", "NVIDIA"):
+            with self.assertRaises(ValueError, msg=vendor):
+                gd.winget_install_command("winget", vendor)
 
     def test_download_rejects_non_official_url(self):
         with TemporaryDirectory() as tmp:
@@ -130,6 +131,34 @@ class OfficialSourceTests(unittest.TestCase):
                 "NVIDIA", "https://us.download.nvidia.com/Windows/1/d.exe",
                 dest, opener=lambda *a, **k: Response(payload))
             self.assertEqual(result.read_bytes()[:2], b"MZ")
+
+    def test_amd_download_sends_amd_com_referrer(self):
+        # drivers.amd.com returns Access Denied without an amd.com referrer.
+        payload = b"MZ" + b"\0" * (2 * 1024 * 1024)
+        seen = {}
+
+        class Response(io.BytesIO):
+            def geturl(self):
+                return ("https://drivers.amd.com/drivers/installer/26.20/whql/"
+                        "amd-software-adrenalin-edition-26.12.1-"
+                        "minimalsetup-261214_web.exe")
+            def __enter__(self):
+                return self
+            def __exit__(self, *exc):
+                return False
+
+        def opener(request, timeout=None):
+            seen["referer"] = request.get_header("Referer")
+            return Response(payload)
+
+        with TemporaryDirectory() as tmp:
+            gd.download_official_installer(
+                "AMD",
+                "https://drivers.amd.com/drivers/installer/26.20/whql/"
+                "amd-software-adrenalin-edition-26.12.1-"
+                "minimalsetup-261214_web.exe",
+                Path(tmp) / "amd.exe", opener=opener)
+        self.assertIn("amd.com", seen["referer"])
 
 
 class NvidiaCatalogueTests(unittest.TestCase):
@@ -183,6 +212,66 @@ class NvidiaCatalogueTests(unittest.TestCase):
             "https://us.download.nvidia.com/"))
 
 
+class AmdAutoDetectTests(unittest.TestCase):
+    def test_parse_picks_newest_whql_minimalsetup(self):
+        html = (
+            '<a href="https://drivers.amd.com/drivers/installer/24.10/whql/'
+            'amd-software-adrenalin-edition-24.8.1-minimalsetup-240829_web.exe">old</a>'
+            '<a href="https:\\/\\/drivers.amd.com\\/drivers\\/installer\\/26.20'
+            '\\/whql\\/amd-software-adrenalin-edition-26.12.1-minimalsetup-'
+            '261214_web.exe">new</a>'
+            '<a href="https://drivers.amd.com/drivers/installer/26.20/beta/'
+            'amd-software-adrenalin-edition-26.12.1-minimalsetup-261214_web.exe">beta</a>'
+            '<a href="https://evil.example/amd-software-adrenalin-edition-'
+            '99.1-minimalsetup-1_web.exe">evil</a>'
+            '<a href="https://drivers.amd.com/drivers/whql/'
+            'amd-software-adrenalin-edition-26.12.1-win10-win11.exe">full</a>')
+        url = gd.parse_amd_autodetect_url(html)
+        self.assertIn("26.12.1-minimalsetup", url)
+        self.assertIn("/whql/", url)
+        self.assertIsNone(gd.parse_amd_autodetect_url("<html>no links</html>"))
+
+    def test_resolve_reads_official_pages(self):
+        class Response:
+            def __init__(self, text):
+                self._text = text
+            def read(self):
+                return self._text.encode()
+            def __enter__(self):
+                return self
+            def __exit__(self, *exc):
+                return False
+
+        def opener(request, timeout=None):
+            if request.full_url == gd.AMD_AUTODETECT_PAGES[0]:
+                return Response("<html>generic page, no direct link</html>")
+            return Response(
+                '<a href="https://drivers.amd.com/drivers/installer/26.20/'
+                'whql/amd-software-adrenalin-edition-26.12.1-minimalsetup-'
+                '261214_web.exe">Auto-Detect and Install</a>')
+
+        package = gd.resolve_amd_autodetect_installer(opener)
+        self.assertEqual(package["version"], "26.12.1")
+        self.assertTrue(package["url"].startswith("https://drivers.amd.com/"))
+
+    def test_resolve_offline_raises_honestly(self):
+        def opener(request, timeout=None):
+            raise OSError("network unreachable")
+        with self.assertRaises(RuntimeError):
+            gd.resolve_amd_autodetect_installer(opener)
+
+
+AMD_PACKAGE = {
+    "version": "26.12.1",
+    "url": "https://drivers.amd.com/drivers/installer/26.20/whql/"
+           "amd-software-adrenalin-edition-26.12.1-minimalsetup-261214_web.exe",
+}
+AMD_OLD = _adapter("AMD Radeon RX 580", "AMD", "27.0.0.0",
+                   date="2021-01-01", pnp=r"PCI\VEN_1002&DEV_67DF")
+AMD_NEW = _adapter("AMD Radeon RX 580", "AMD", "32.0.1.0",
+                   date="2026-11-01", pnp=r"PCI\VEN_1002&DEV_67DF")
+
+
 class EnsureGpuDriversTests(unittest.TestCase):
     def _ensure(self, adapters_seq, nvidia_seq, **kwargs):
         adapters = iter(adapters_seq)
@@ -227,22 +316,90 @@ class EnsureGpuDriversTests(unittest.TestCase):
         self.assertIn("-s", commands[0])
         self.assertIn("-noreboot", commands[0])
 
-    def test_outdated_amd_installs_via_winget(self):
-        commands = []
+    def test_outdated_amd_installs_via_official_autodetect(self):
+        commands, downloads, verifications = [], [], []
 
         def runner(command, **kwargs):
             commands.append(command)
             return types.SimpleNamespace(returncode=0, stdout="ok", stderr="")
 
-        old = _adapter("AMD Radeon RX 580", "AMD", "27.0.0.0",
-                       date="2021-01-01", pnp=r"PCI\VEN_1002&DEV_67DF")
-        new = _adapter("AMD Radeon RX 580", "AMD", "32.0.1.0",
-                       date="2026-11-01", pnp=r"PCI\VEN_1002&DEV_67DF")
-        result = self._ensure([[old], [new]], [NVIDIA_NONE, NVIDIA_NONE],
-                              winget_executable="winget", runner=runner)
+        with TemporaryDirectory() as tmp:
+            result = self._ensure(
+                [[AMD_OLD], [AMD_NEW]], [NVIDIA_NONE, NVIDIA_NONE],
+                runner=runner, download_dir=tmp,
+                amd_resolver=lambda: dict(AMD_PACKAGE),
+                downloader=lambda vendor, url, dest: (
+                    downloads.append((vendor, url)), dest)[1],
+                verifier=lambda path, signer: (
+                    verifications.append(signer),
+                    "CN=Advanced Micro Devices, Inc.")[1])
         self.assertEqual(result["status"], "installed")
-        self.assertIn("AdvancedMicroDevices.AMDSoftwareAdrenalinEdition",
-                      commands[0])
+        self.assertTrue(result["results"][0]["ok"])
+        self.assertEqual(downloads, [("AMD", AMD_PACKAGE["url"])])
+        self.assertEqual(verifications, ["Advanced Micro Devices"])
+        self.assertEqual(len(commands), 1)
+        self.assertIn("minimalsetup", commands[0][0])
+        self.assertNotIn("winget", commands[0][0])
+
+    def test_healthy_amd_driver_not_reinstalled(self):
+        def runner(*args, **kwargs):
+            raise AssertionError("must not run")
+        result = self._ensure([[AMD_NEW]], [NVIDIA_NONE], runner=runner)
+        self.assertEqual(result["status"], "already-installed")
+
+    def test_amd_signature_failure_never_executes_installer(self):
+        def runner(*args, **kwargs):
+            raise AssertionError("must not execute unverified installer")
+
+        def verifier(path, signer):
+            raise RuntimeError("驅動安裝檔的 Advanced Micro Devices "
+                               "數位簽章驗證失敗：exit code 11")
+
+        with TemporaryDirectory() as tmp:
+            result = self._ensure(
+                [[AMD_OLD]], [NVIDIA_NONE], runner=runner, download_dir=tmp,
+                amd_resolver=lambda: dict(AMD_PACKAGE),
+                downloader=lambda vendor, url, dest: dest,
+                verifier=verifier)
+        entry = result["results"][0]
+        self.assertEqual(result["status"], "partial-failure")
+        self.assertFalse(entry["ok"])
+        self.assertIn("簽章驗證失敗", entry["reason"])
+        self.assertIn("amd.com", entry["reason"])
+        self.assertTrue(entry["retryable"])
+
+    def test_amd_offline_download_failure_warns_with_official_link(self):
+        def runner(*args, **kwargs):
+            raise AssertionError("must not run")
+
+        def downloader(vendor, url, dest):
+            raise OSError("network unreachable")
+
+        with TemporaryDirectory() as tmp:
+            result = self._ensure(
+                [[AMD_OLD]], [NVIDIA_NONE], runner=runner, download_dir=tmp,
+                amd_resolver=lambda: dict(AMD_PACKAGE),
+                downloader=downloader,
+                verifier=lambda path, signer: "CN=Advanced Micro Devices")
+        entry = result["results"][0]
+        self.assertEqual(result["status"], "partial-failure")
+        self.assertFalse(entry["ok"])
+        self.assertIn("amd.com", entry["reason"])
+
+    def test_amd_installer_ran_but_unverified_is_reported_honestly(self):
+        with TemporaryDirectory() as tmp:
+            result = self._ensure(
+                [[AMD_OLD], [AMD_OLD]], [NVIDIA_NONE, NVIDIA_NONE],
+                runner=lambda *a, **k: types.SimpleNamespace(
+                    returncode=0, stdout="", stderr=""),
+                download_dir=tmp,
+                amd_resolver=lambda: dict(AMD_PACKAGE),
+                downloader=lambda vendor, url, dest: dest,
+                verifier=lambda path, signer: "CN=Advanced Micro Devices")
+        entry = result["results"][0]
+        self.assertFalse(entry["ok"])
+        self.assertEqual(entry["status"], "installer-ran-unverified")
+        self.assertIn("amd.com", entry["reason"])
 
     def test_intel_updater_pending_is_reported_honestly(self):
         old = _adapter("Intel UHD Graphics 630", "Intel", "27.0.0.0",
@@ -258,12 +415,14 @@ class EnsureGpuDriversTests(unittest.TestCase):
         self.assertIn("intel.com", entry["reason"])
 
     def test_install_failure_reports_reason_and_official_link(self):
-        old = _adapter("AMD Radeon RX 580", "AMD", "27.0.0.0",
-                       date="2021-01-01", pnp=r"PCI\VEN_1002&DEV_67DF")
-        result = self._ensure(
-            [[old]], [NVIDIA_NONE], winget_executable="winget",
-            runner=lambda *a, **k: types.SimpleNamespace(
-                returncode=1603, stdout="", stderr="boom"))
+        with TemporaryDirectory() as tmp:
+            result = self._ensure(
+                [[AMD_OLD]], [NVIDIA_NONE], download_dir=tmp,
+                amd_resolver=lambda: dict(AMD_PACKAGE),
+                downloader=lambda vendor, url, dest: dest,
+                verifier=lambda path, signer: "CN=Advanced Micro Devices",
+                runner=lambda *a, **k: types.SimpleNamespace(
+                    returncode=1603, stdout="", stderr="boom"))
         entry = result["results"][0]
         self.assertEqual(result["status"], "partial-failure")
         self.assertFalse(entry["ok"])
