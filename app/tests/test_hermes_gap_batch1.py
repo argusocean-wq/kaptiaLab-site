@@ -158,7 +158,7 @@ class WiringTests(unittest.TestCase):
         self.assertIn("排程任務", index)
         self.assertIn("MCP 伺服器", index)
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("kaptia-pages-v41", sw)
+        self.assertIn("kaptia-pages-v42", sw)
 
 
 if __name__ == "__main__":
