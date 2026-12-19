@@ -364,10 +364,9 @@ def build_ollama_generator(ollama_name: str, *,
 
 
 def friendly_status(exc: BaseException) -> str:
-    """Short human status for chat; raw detail belongs in the log only."""
-    text = str(exc)
-    if "尚未選擇" in text or "未選擇模型" in text:
-        return "尚未選擇模型。請到「設定 → 本機模型」選一個模型即可開始。"
-    if isinstance(exc, OllamaUnavailable):
-        return "模型運行環境暫時無法使用，已自動嘗試備援方式；請稍後再試一次。"
-    return "模型暫時無法回應，已自動嘗試備援方式；請稍後再試一次。"
+    """Plain-language cause + one-click repair hint; never a bare retry."""
+    try:
+        from model_recovery import friendly_model_status
+    except ImportError:
+        from scripts.model_recovery import friendly_model_status
+    return friendly_model_status(exc)

@@ -33,7 +33,7 @@ class ModelDownloadTests(unittest.TestCase):
 
             def fake_download(url, target):
                 calls.append(url)
-                Path(target).write_bytes(b"x" * (11 * 1024 * 1024))
+                Path(target).write_bytes(b"GGUF" + b"x" * (11 * 1024 * 1024))
 
             path = gguf_models.ensure_model_file(
                 "Qwen/Qwen3-8B", "4bit", models_dir=models,

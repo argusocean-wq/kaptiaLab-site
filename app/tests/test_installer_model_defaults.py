@@ -20,9 +20,9 @@ def test_installer_copy_explains_that_models_are_not_downloaded_by_default():
     assert "Qwen3-8B" not in INSTALLER_UI
 
 
-def test_desktop_refuses_to_start_model_load_without_an_explicit_setting():
-    # Non-builtin models still require an explicit setting; a locally
-    # downloaded built-in GGUF (builtin:<file>) is itself explicit.
-    assert 'resolve_model_id(_mid, None)' in DESKTOP
-    assert 'resolve_model_id(model_id, None)' in DESKTOP
-    assert 'startswith("builtin:")' in DESKTOP
+def test_desktop_auto_downloads_default_small_model_without_setting():
+    # First run with no selection auto-downloads the default small
+    # model (not the old implicit 8B) so chat works immediately.
+    assert "DEFAULT_MODEL_ID" in DESKTOP
+    assert "force_default" in DESKTOP
+    assert "repair_model" in DESKTOP
