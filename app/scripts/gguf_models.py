@@ -138,6 +138,30 @@ def model_file_path(filename: str, models_dir: Path | None = None) -> Path:
     return (Path(models_dir) if models_dir is not None else MODELS_DIR) / filename
 
 
+def is_valid_gguf(path: Path) -> bool:
+    """Cheap integrity check: exists, non-trivial size, GGUF magic."""
+    try:
+        if not path.is_file() or path.stat().st_size <= 10 * 1024 * 1024:
+            return False
+        with path.open("rb") as fh:
+            return fh.read(4) == b"GGUF"
+    except OSError:
+        return False
+
+
+def _quarantine_corrupt(path: Path, say) -> None:
+    """Move a corrupt model aside so a clean re-download can happen."""
+    try:
+        stamp = int(__import__("time").time())
+        path.replace(path.with_suffix(path.suffix + f".corrupt-{stamp}"))
+        say("偵測到模型檔案損壞，已隔離並重新下載…")
+    except OSError:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 def list_builtin_models(models_dir: Path | None = None) -> list[str]:
     base = Path(models_dir) if models_dir is not None else MODELS_DIR
     if not base.is_dir():
@@ -154,15 +178,19 @@ def ensure_model_file(model_id: str, quantization: str = "4bit",
     # A locally downloaded GGUF selected directly from the picker.
     if str(model_id).startswith("builtin:"):
         path = model_file_path(str(model_id)[len("builtin:"):], models_dir)
-        if path.is_file():
+        if is_valid_gguf(path):
             return path
+        if path.is_file():
+            raise ModelUnavailable("所選的本地模型檔案損壞。")
         raise ModelUnavailable("找不到所選的本地模型檔案。")
     spec = gguf_download_spec(model_id, quantization)
     if not spec:
         raise ModelUnavailable("此模型沒有 GGUF 版本，將使用其他運行方式。")
     path = model_file_path(spec["filename"], models_dir)
-    if path.is_file() and path.stat().st_size > 10 * 1024 * 1024:
+    if is_valid_gguf(path):
         return path
+    if path.is_file():
+        _quarantine_corrupt(path, say)
     say(f"正在下載模型 {spec['filename']}…")
     fetch = downloader or (lambda url, target: _download(url, target, say, "模型"))
     try:
@@ -176,10 +204,17 @@ def ensure_model_file(model_id: str, quantization: str = "4bit",
             if fallback and fallback["filename"] != spec["filename"]:
                 say("所選量化版本不存在，改用 4-bit 版本下載…")
                 path = model_file_path(fallback["filename"], models_dir)
-                if not (path.is_file() and path.stat().st_size > 10 * 1024 * 1024):
+                if not is_valid_gguf(path):
+                    if path.is_file():
+                        _quarantine_corrupt(path, say)
                     fetch(fallback["url"], path)
+                if not is_valid_gguf(path):
+                    raise ModelUnavailable("模型檔案損壞，下載內容驗證失敗。")
                 return path
         raise
+    if not is_valid_gguf(path):
+        _quarantine_corrupt(path, say)
+        raise ModelUnavailable("模型檔案損壞，下載內容驗證失敗。")
     say("模型下載完成。")
     return path
 

@@ -1160,7 +1160,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     const disk = $("pvParamDisk").value === "force";
     $("pvLoadStatus").textContent = disk
       ? "硬碟硬跑（示範）：逐層從硬碟讀取，SSD 較快、傳統硬碟會非常慢"
-      : "模型已就緒 · 記憶體模式（示範）";
+      : "模型已就緒 · 記憶體模式（示範）；模型無法回應時自動修復／切換可用模型";
   });
   $("pvGpuUsage").addEventListener("input", () => {
     $("pvGpuUsageValue").textContent = $("pvGpuUsage").value + "%";

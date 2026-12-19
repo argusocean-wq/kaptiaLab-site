@@ -191,6 +191,15 @@ def _load_generator():
     # backend and Transformers the last fallback.
     model_id = os.environ.get("KAPTIA_MODEL_ID", "").strip()
     quantization = os.environ.get("KAPTIA_QUANTIZATION", "4bit").strip().lower()
+    if not model_id:
+        # First run: auto-download the default small model.
+        try:
+            from model_recovery import DEFAULT_MODEL_ID
+        except ImportError:
+            from scripts.model_recovery import DEFAULT_MODEL_ID
+        model_id = DEFAULT_MODEL_ID
+        quantization = "4bit"
+        print("[Local AI Agent] 尚未選擇模型，自動下載預設小模型…")
     if model_id:
         try:
             from gguf_models import prepare_builtin_model
@@ -217,6 +226,21 @@ def _load_generator():
             print(f"[Local AI Agent] 模型已就緒（Ollama：{result['ollama_name']}）。")
             return build_ollama_generator(result["ollama_name"])
         print(f"[Local AI Agent] Ollama 未就緒（{result.get('reason', '')}），改用備援方式。")
+        try:
+            from model_recovery import DEFAULT_MODEL_ID as _DEF
+        except ImportError:
+            from scripts.model_recovery import DEFAULT_MODEL_ID as _DEF
+        if model_id != _DEF:
+            builtin = prepare_builtin_model(_DEF, "4bit", say)
+            if builtin.get("ok"):
+                try:
+                    try:
+                        from laa_engine import build_engine_generator
+                    except ImportError:
+                        from scripts.laa_engine import build_engine_generator
+                    return build_engine_generator(builtin["model_path"])
+                except Exception as exc:
+                    print(f"[Local AI Agent] 預設模型載入失敗（{exc}）。")
     os.environ["KAPTIA_ALLOW_CPU"] = "1"
     from kaptia_qwen_runtime import load_language_engine, build_generator
     print("[Local AI Agent] 正在以備援方式載入模型…")

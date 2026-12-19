@@ -30,6 +30,7 @@ try:
     from scripts.gguf_models import MODELS_DIR as GGUF_MODELS_DIR, ModelUnavailable as _ModelUnavailable, GenerationCancelled as _HfCancelled
     from environment_preflight import ensure_nodejs
     from ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models, load_ollama_model, unload_ollama_model
+    from model_recovery import DEFAULT_MODEL_ID, DEFAULT_MODEL_LABEL, classify_model_error
     from model_runtime import normalize_params, load_fields_changed, disk_speed_hint, measure_read_speed, DEFAULT_PARAMS
     from gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, clear_cancel as _clear_cancel, GenerationCancelled, cancel_requested as _cancel_requested
     from local_server import LocalApiServer, normalize_server_settings, EXTERNAL_WARNING as _SERVER_EXTERNAL_WARNING
@@ -53,6 +54,7 @@ except ImportError:
     from scripts.gguf_models import MODELS_DIR as GGUF_MODELS_DIR, ModelUnavailable as _ModelUnavailable, GenerationCancelled as _HfCancelled
     from scripts.environment_preflight import ensure_nodejs
     from scripts.ollama_runtime import prepare_model, build_ollama_generator, friendly_status, list_local_models, load_ollama_model, unload_ollama_model
+    from scripts.model_recovery import DEFAULT_MODEL_ID, DEFAULT_MODEL_LABEL, classify_model_error
     from scripts.model_runtime import normalize_params, load_fields_changed, disk_speed_hint, measure_read_speed, DEFAULT_PARAMS
     from scripts.gguf_models import prepare_builtin_model, list_builtin_models, request_cancel, clear_cancel as _clear_cancel, GenerationCancelled, cancel_requested as _cancel_requested
     from scripts.local_server import LocalApiServer, normalize_server_settings, EXTERNAL_WARNING as _SERVER_EXTERNAL_WARNING
@@ -1173,88 +1175,162 @@ class Bridge:
         except Exception:
             pass
 
-    def _load_generator_ollama_first(self,settings,explicit_load=False):
-        """LAA's own engine is the only GGUF engine; Ollama optional."""
-        model_id=str(settings.get("model_id") or "").strip()
-        if not model_id.startswith("builtin:"):
-            model_id=resolve_model_id(model_id, None)
-        quantization=settings.get("quantization","4bit")
+    def _persist_model_choice(self,model_id,quantization="4bit"):
+        data=_read_settings();data.update({"model_id":model_id,"quantization":quantization})
+        try:_write_settings(data)
+        except OSError:pass
+
+    def _try_builtin_generator(self,model_id,quantization,say):
+        """Return generator or raise with the real reason."""
+        builtin=prepare_builtin_model(model_id,quantization,say)
+        if not builtin.get("ok"):
+            raise RuntimeError(builtin.get("reason") or "模型準備失敗")
+        try:
+            from laa_engine import build_engine_generator
+        except ImportError:
+            from scripts.laa_engine import build_engine_generator
+        generator=build_engine_generator(builtin["model_path"],
+            cancel_check=_cancel_requested,params=_generation_params)
+        self.backend_label="LAA 引擎"
+        self.model_prepare={"status":"ready","detail":"模型已就緒","backend":"laa-engine"}
+        try:
+            from laa_engine import loaded_model
+        except ImportError:
+            from scripts.laa_engine import loaded_model
+        resident=loaded_model();stats=resident.stats() if resident is not None else {}
+        decision=getattr(resident,"load_decision",None) or {}
+        mode_label="硬碟硬跑" if stats.get("mode")=="disk" else "記憶體模式"
+        detail=decision.get("reason") or mode_label
+        if stats.get("mode")=="disk":
+            detail+="。"+disk_speed_hint(measure_read_speed(builtin["model_path"],16*1024*1024))
+        self.loaded_info={"loaded":True,"loading":False,"detail":detail,
+            "mode_label":mode_label,"backend":"LAA 引擎","needs_reload":False,
+            "model_path":builtin["model_path"],**stats}
+        return generator
+
+    def _local_supported_builtins(self,exclude=""):
+        """Already-downloaded GGUFs the engine supports, smallest first."""
+        try:
+            from laa_engine import check_supported
+        except ImportError:
+            from scripts.laa_engine import check_supported
+        found=[]
+        for filename in list_builtin_models():
+            if filename==exclude:continue
+            path=GGUF_MODELS_DIR/filename
+            try:
+                check_supported(path);found.append((path.stat().st_size,filename))
+            except Exception:
+                continue
+        return [name for _size,name in sorted(found)]
+
+    def _load_generator_ollama_first(self,settings,explicit_load=False,force_default=False):
+        """Auto-repairing load: selected -> local supported -> default
+        small model download -> Ollama -> Transformers.  The user never
+        has to check a pile of things; failures carry the plain cause."""
+        quantization=settings.get("quantization","4bit") or "4bit"
+        model_id="" if force_default else str(settings.get("model_id") or "").strip()
+        if not model_id:
+            # First run / no selection: pick the default small model
+            # and download it automatically instead of blocking chat.
+            model_id=DEFAULT_MODEL_ID;quantization="4bit"
+            self._persist_model_choice(model_id,quantization)
         def say(text):
             self.model_prepare={"status":"preparing","detail":text}
             self._js_chat({"thinking":True,"status":text})
-        builtin=prepare_builtin_model(model_id,quantization,say)
-        if builtin.get("ok"):
+        errors=[]
+        candidates=[model_id]
+        for filename in self._local_supported_builtins(
+                exclude=model_id[len("builtin:"):] if model_id.startswith("builtin:") else ""):
+            candidates.append("builtin:"+filename)
+        if DEFAULT_MODEL_ID not in candidates:
+            candidates.append(DEFAULT_MODEL_ID)
+        for candidate in candidates:
             try:
-                try:
-                    from laa_engine import build_engine_generator, EngineUnavailable
-                except ImportError:
-                    from scripts.laa_engine import build_engine_generator, EngineUnavailable
-                generator=build_engine_generator(
-                    builtin["model_path"],
-                    cancel_check=_cancel_requested,
-                    params=_generation_params)
-                self.backend_label="LAA 引擎"
-                self.model_prepare={"status":"ready","detail":"模型已就緒","backend":"laa-engine"}
-                try:
-                    from laa_engine import loaded_model
-                except ImportError:
-                    from scripts.laa_engine import loaded_model
-                resident=loaded_model()
-                stats=resident.stats() if resident is not None else {}
-                decision=getattr(resident,"load_decision",None) or {}
-                mode_label="硬碟硬跑" if stats.get("mode")=="disk" else "記憶體模式"
-                detail=decision.get("reason") or mode_label
-                if stats.get("mode")=="disk":
-                    detail+="。"+disk_speed_hint(measure_read_speed(
-                        builtin["model_path"],16*1024*1024))
-                self.loaded_info={"loaded":True,"loading":False,
-                    "detail":detail,"mode_label":mode_label,
-                    "backend":"LAA 引擎","needs_reload":False,
-                    "model_path":builtin["model_path"],**stats}
+                if candidate!=model_id:
+                    say(f"目前模型無法使用，自動切換到可用模型…")
+                generator=self._try_builtin_generator(
+                    candidate,"4bit" if candidate==DEFAULT_MODEL_ID else quantization,say)
+                if candidate!=model_id:
+                    self._persist_model_choice(candidate,
+                        "4bit" if candidate==DEFAULT_MODEL_ID else quantization)
                 return generator
+            except GenerationCancelled:
+                raise
             except Exception as exc:
-                # Unsupported arch/quant/tokenizer: report it plainly,
-                # then try the optional Ollama backend, labelled as such.
-                self._log_runtime_error("laa-engine",f"{type(exc).__name__}: {exc}")
-                say(f"LAA 引擎目前不支援此模型（{exc}），改用 Ollama…")
-        else:
-            self._log_runtime_error("builtin",builtin.get("reason",""))
-        say("正在以備援方式載入模型…")
-        result=prepare_model(model_id,quantization,say)
-        if result.get("ok"):
-            self.backend_label="Ollama"
-            self.model_prepare={"status":"ready","detail":"模型已就緒",
-                                "ollama_name":result["ollama_name"]}
-            if explicit_load:
-                loaded=load_ollama_model(result["ollama_name"],
-                                         _generation_params())
-                if not loaded.get("ok"):
-                    say(loaded.get("reason","Ollama 載入失敗"))
-            params=_generation_params()
+                errors.append(f"{candidate}: {exc}")
+                self._log_runtime_error("auto-recovery",errors[-1])
+        # Optional Ollama backend (auto-install/start inside prepare).
+        for candidate in dict.fromkeys([model_id,DEFAULT_MODEL_ID]):
+            if candidate.startswith("builtin:"):continue
+            result=prepare_model(candidate,quantization,say)
+            if result.get("ok"):
+                self.backend_label="Ollama"
+                self.model_prepare={"status":"ready","detail":"模型已就緒",
+                                    "ollama_name":result["ollama_name"]}
+                if explicit_load:
+                    loaded=load_ollama_model(result["ollama_name"],_generation_params())
+                    if not loaded.get("ok"):
+                        say(loaded.get("reason","Ollama 載入失敗"))
+                params=_generation_params()
+                self.loaded_info={"loaded":True,"loading":False,
+                    "detail":"Ollama 管理記憶體與 GPU；硬碟硬跑與 chat template 覆寫僅 LAA 引擎支援",
+                    "mode_label":"Ollama","backend":"Ollama","needs_reload":False,
+                    "ollama_name":result["ollama_name"],
+                    "context_length":params.get("context_length") or 4096,
+                    "threads":params.get("threads") or 0,"gpu":"由 Ollama 管理"}
+                return build_ollama_generator(result["ollama_name"],params=_generation_params)
+            errors.append(f"ollama/{candidate}: {result.get('reason','')}")
+            self._log_runtime_error("ollama",errors[-1])
+        # Last fallback: Transformers (custom/gated models with torch).
+        try:
+            os.environ.pop("KAPTIA_SCRATCH_CHECKPOINT",None)
+            os.environ.setdefault("HF_HOME",str(ROOT/"model-cache"))
+            os.environ["KAPTIA_PROVIDER"]="local"
+            os.environ["KAPTIA_MODEL_ID"]=model_id if not model_id.startswith("builtin:") else DEFAULT_MODEL_ID
+            os.environ["KAPTIA_QUANTIZATION"]=quantization
+            os.environ["KAPTIA_ALLOW_CPU"]="1"
+            from chat import _load_generator
+            generator=_load_generator()
+            self.backend_label="備援（CPU/GPU 自動）"
             self.loaded_info={"loaded":True,"loading":False,
-                "detail":"Ollama 管理記憶體與 GPU；硬碟硬跑與 chat template 覆寫僅 LAA 引擎支援",
-                "mode_label":"Ollama","backend":"Ollama","needs_reload":False,
-                "ollama_name":result["ollama_name"],
-                "context_length":params.get("context_length") or 4096,
-                "threads":params.get("threads") or 0,
-                "gpu":"由 Ollama 管理"}
-            return build_ollama_generator(result["ollama_name"],
-                                          params=_generation_params)
-        self._log_runtime_error("ollama",result.get("reason",""))
-        say("正在以備援方式載入模型…")
-        os.environ.pop("KAPTIA_SCRATCH_CHECKPOINT",None)
-        os.environ.setdefault("HF_HOME",str(ROOT/"model-cache"))
-        os.environ["KAPTIA_PROVIDER"]="local"
-        os.environ["KAPTIA_MODEL_ID"]=model_id
-        os.environ["KAPTIA_QUANTIZATION"]=quantization
-        os.environ["KAPTIA_ALLOW_CPU"]="1"
-        from chat import _load_generator
-        self.backend_label="備援（CPU/GPU 自動）"
-        generator=_load_generator()
-        self.loaded_info={"loaded":True,"loading":False,
-            "detail":"備援後端；載入參數僅部分適用","mode_label":"備援",
-            "backend":self.backend_label,"needs_reload":False}
-        return generator
+                "detail":"備援後端；載入參數僅部分適用","mode_label":"備援",
+                "backend":self.backend_label,"needs_reload":False}
+            return generator
+        except Exception as exc:
+            errors.append(f"transformers: {exc}")
+            self._log_runtime_error("transformers",errors[-1])
+        raise RuntimeError("；".join(errors) or "模型無法載入")
+
+    def repair_model(self):
+        """One-click repair: reset to the default small model, download
+        and probe it; UI resends the last message on repair_done."""
+        if self.chat_busy:
+            return {"ok":False,"error":"Local AI Agent 正在處理中"}
+        self.generator=None;self.backend_label=""
+        self._persist_model_choice(DEFAULT_MODEL_ID,"4bit")
+        def worker():
+            try:
+                self._js_chat({"thinking":True,"status":f"正在修復：自動下載預設模型 {DEFAULT_MODEL_LABEL}…"})
+                candidate=self._load_generator_ollama_first(
+                    _read_settings(),force_default=True)
+                probe=candidate([{"role":"user","content":"請只回覆 OK。"}],
+                                max_new_tokens=16,temperature=0.0)
+                if not isinstance(probe,str) or not probe.strip():
+                    raise RuntimeError("模型已載入，但推論未產生有效文字。")
+                self.generator=candidate
+                self.history=active_messages(max_messages=10,max_chars=12000)
+                self.status="就緒"
+                self._js_chat({"repair_done":True,"thinking":False,
+                               "status":"修復完成，重新送出你的訊息…"})
+            except Exception as exc:
+                self.status="模型暫時無法回應"
+                self._log_runtime_error("repair",f"{type(exc).__name__}: {exc}")
+                info=classify_model_error(exc)
+                self._js_chat({"error":info["message"],"thinking":False,
+                               "repair":False})
+        threading.Thread(target=worker,daemon=True).start()
+        return {"ok":True,"repairing":True}
 
     def _github_task_requested(self,user_text):
         lower=str(user_text).casefold()
@@ -1276,13 +1352,8 @@ class Bridge:
         text=str(user_text).strip()
         if not text:return {"ok":False,"error":"訊息不可為空"}
         if len(text)>12000:return {"ok":False,"error":"輸入超過 12,000 字元上限"}
-        if self.generator is None:
-            try:
-                _mid=str(_read_settings().get("model_id") or "")
-                if not _mid.startswith("builtin:"):
-                    resolve_model_id(_mid, None)
-            except RuntimeError as exc:
-                return {"ok":False,"error":str(exc)}
+        # No model selected is fine: the worker auto-downloads the
+        # default small model instead of blocking the user.
         with self.chat_lock:
             if self.chat_busy:return {"ok":False,"error":"Local AI Agent 正在回應上一則訊息"}
             self.chat_busy=True
@@ -1292,11 +1363,21 @@ class Bridge:
                 if self.generator is None:
                     self._js_chat({"thinking":True,"status":"正在準備模型…"})
                 if self.generator is None:
-                    candidate = self._load_generator_ollama_first(_read_settings())
-                    # Do not mark the runtime ready until a real generation succeeds.
-                    probe = candidate([{"role": "user", "content": "請只回覆 OK。"}], max_new_tokens=16, temperature=0.0)
-                    if not isinstance(probe, str) or not probe.strip():
-                        raise RuntimeError("模型已載入，但推論冒煙測試未產生有效文字。")
+                    try:
+                        candidate = self._load_generator_ollama_first(_read_settings())
+                        probe = candidate([{"role": "user", "content": "請只回覆 OK。"}], max_new_tokens=16, temperature=0.0)
+                        if not isinstance(probe, str) or not probe.strip():
+                            raise RuntimeError("模型已載入，但推論冒煙測試未產生有效文字。")
+                    except GenerationCancelled:
+                        raise
+                    except Exception as first_exc:
+                        # Automatic repair once: default small model.
+                        self._log_runtime_error("probe-recovery",f"{type(first_exc).__name__}: {first_exc}")
+                        self._js_chat({"thinking":True,"status":"模型無法回應，正在自動修復並切換可用模型…"})
+                        candidate = self._load_generator_ollama_first(_read_settings(),force_default=True)
+                        probe = candidate([{"role": "user", "content": "請只回覆 OK。"}], max_new_tokens=16, temperature=0.0)
+                        if not isinstance(probe, str) or not probe.strip():
+                            raise RuntimeError("模型已載入，但推論冒煙測試未產生有效文字。")
                     self.generator = candidate
                     self.history=active_messages(max_messages=10,max_chars=12000)
                 # token/s: wrap whichever backend runs so the UI shows
@@ -1405,7 +1486,7 @@ class Bridge:
             except Exception as exc:
                 self.status="模型暫時無法回應"
                 self._log_runtime_error("chat",f"{type(exc).__name__}: {exc}")
-                self._js_chat({"error":friendly_status(exc),"thinking":False})
+                self._js_chat({"error":friendly_status(exc),"thinking":False,"repair":True})
             finally:
                 with self.chat_lock:
                     self.chat_busy=False

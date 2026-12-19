@@ -196,5 +196,9 @@
   "v2.53": {
     "zh-TW": "每次開啟 app 自動檢查最新版本：桌面版啟動即向 GitHub 查詢最新 release（移除每日節流），已是最新版本不提示、不更新；有新版才顯示更新提示並可一鍵下載驗證安裝；檢查失敗安靜略過不擋使用；忽略版本後同版不再提示、更新版仍會提示。Linux 版共用同一介面同樣檢查；手機 dev 開啟時顯示最新版本標示，更新需至官網下載（dev 限制）。限制：實際更新安裝待 Windows 實機驗證。",
     "en": "Checks for the latest version on every launch: the desktop app queries the latest GitHub release at startup (daily throttle removed); already-latest installs are not prompted or updated; a newer release shows the update pill with one-click verified install; check failures are silent. Ignored versions stay silent until a newer release. Linux shares the same UI; mobile dev shows the latest version label and updates via the website (dev limitation). Real update installation pending Windows verification."
+  },
+  "v2.55": {
+    "zh-TW": "修復「模型暫時無法回應」：首次使用未選模型時自動下載預設小模型（Qwen3 4B Instruct）直接聊天；模型檔案損壞自動隔離並重新下載；引擎不支援或載入失敗自動切換已下載的可用模型或預設模型；Ollama 無法使用時改走內建引擎；全部自動修復失敗時顯示白話原因（網路／磁碟／授權／記憶體等）與「一鍵修復」按鈕，修好後自動重送訊息，不再只顯示「稍後再試」。限制：預設模型首次下載約 2.5GB 需網路；Windows 實機待驗證。",
+    "en": "Fixed 'model temporarily unable to respond': first run with no model selected auto-downloads the default small model (Qwen3 4B Instruct) and chats directly; corrupt model files are quarantined and re-downloaded; unsupported or failing models auto-switch to a supported local model or the default; Ollama failures fall back to the built-in engine; if every automatic path fails, a plain-language cause (network/disk/license/memory) plus a one-click repair button is shown and the message is resent after repair. Limits: first default-model download is ~2.5GB and needs network; Windows verification pending."
   }
 }
