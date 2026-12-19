@@ -151,7 +151,7 @@ class UiAssertionTests(unittest.TestCase):
         self.assertIn("pvMultiChatMonitor", preview)
         self.assertIn("多對話與系統監控", preview)
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("kaptia-pages-v37", sw)
+        self.assertIn("kaptia-pages-v38", sw)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Local AI Agent dev</title>
+<style>
+  :root{color-scheme:light dark;--bg:#f4f4f6;--card:#fff;--text:#16161a;--muted:#6b6b76;--accent:#6c4bd8;--border:#e2e2e8}
+  @media (prefers-color-scheme:dark){:root{--bg:#101014;--card:#1b1b21;--text:#f2f2f5;--muted:#9a9aa6;--border:#2c2c35}}
+  *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI","Noto Sans TC",sans-serif;background:var(--bg);color:var(--text)}
+  header{position:sticky;top:0;padding:calc(12px + env(safe-area-inset-top)) 16px 10px;background:var(--bg);display:flex;align-items:center;gap:10px}
+  .mark{width:34px;height:34px;border-radius:9px;background:#16161a;color:#fff;display:grid;place-items:center;font-weight:700}
+  h1{font-size:17px;margin:0}.dev{font-size:11px;color:#fff;background:#d97706;border-radius:999px;padding:2px 8px;font-weight:700}
+  main{padding:0 14px calc(16px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:15px;padding:14px;margin-bottom:12px}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  input,select,textarea{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px}
+  textarea{resize:none;min-height:44px}
+  button{font:inherit;border:0;border-radius:999px;padding:10px 16px;background:var(--accent);color:#fff;font-weight:600}
+  button.secondary{background:var(--bg);color:var(--text);border:1px solid var(--border)}
+  button:disabled{opacity:.45}
+  .row{display:flex;gap:8px;align-items:flex-end}.row textarea{flex:1}
+  #status{font-size:13px;color:var(--muted);margin-top:8px;white-space:pre-wrap}
+  #messages{display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:86%;padding:10px 13px;border-radius:16px;white-space:pre-wrap;word-break:break-word;line-height:1.5}
+  .user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:5px}
+  .assistant{align-self:flex-start;background:var(--card);border:1px solid var(--border);border-bottom-left-radius:5px}
+  .note{font-size:12.5px;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+<header><div class="mark">L·</div><h1>Local AI Agent</h1><span class="dev">DEV 開發版</span></header>
+<main>
+  <section class="card">
+    <p class="note">開發版：手機端不做裝置端推論，連線到你電腦上的 LAA 本地伺服器聊天。桌面 LAA 設定頁啟動本地伺服器並開啟對外連線後，填入電腦的區網位址（例如 http://192.168.1.10:1234）。</p>
+    <label for="server">伺服器位址</label>
+    <input id="server" inputmode="url" autocomplete="off" placeholder="http://192.168.1.10:1234">
+    <label for="apikey">API key（伺服器有設定才填）</label>
+    <input id="apikey" type="password" autocomplete="off">
+    <label for="model">模型</label>
+    <select id="model"><option value="">先連線取得模型清單</option></select>
+    <div style="margin-top:12px"><button id="connect" type="button">連線</button></div>
+    <div id="status" role="status"></div>
+  </section>
+  <section id="messages" aria-live="polite"></section>
+  <section class="card" style="margin-top:12px">
+    <div class="row">
+      <textarea id="input" rows="1" placeholder="輸入訊息"></textarea>
+      <button id="send" type="button" disabled>送出</button>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return localStorage.getItem("laa-dev-" + k) || ""; } catch (_) { return ""; } },
+  set(k,v){ try { localStorage.setItem("laa-dev-" + k, v); } catch (_) {} }
+};
+$("server").value = store.get("server");
+$("apikey").value = store.get("apikey");
+let history = [];
+function base(){ return $("server").value.trim().replace(/\/+$/,""); }
+function headers(){
+  const h = {"Content-Type":"application/json"};
+  const key = $("apikey").value.trim();
+  if (key) h["Authorization"] = "Bearer " + key;
+  return h;
+}
+function setStatus(text){ $("status").textContent = text; }
+function addMessage(role, text){
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  el.textContent = text;
+  $("messages").appendChild(el);
+  el.scrollIntoView({block:"end"});
+  return el;
+}
+async function connect(){
+  if (!base()) { setStatus("先填伺服器位址。"); return; }
+  store.set("server", base()); store.set("apikey", $("apikey").value.trim());
+  setStatus("連線中…");
+  try {
+    const res = await fetch(base() + "/v1/models", {headers: headers()});
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const models = (data.data || []).map(m => m.id).filter(Boolean);
+    $("model").replaceChildren(...models.map(id => {
+      const o = document.createElement("option"); o.value = id; o.textContent = id; return o;
+    }));
+    if (!models.length) throw new Error("伺服器沒有可用模型");
+    $("send").disabled = false;
+    setStatus("已連線：" + models.length + " 個模型。");
+  } catch (err) {
+    $("send").disabled = true;
+    setStatus("連線失敗：" + err.message + "\n確認桌面 LAA 本地伺服器已啟動、已開啟對外連線，手機與電腦在同一區網，位址與 API key 正確。");
+  }
+}
+async function send(){
+  const text = $("input").value.trim();
+  if (!text || !$("model").value) return;
+  $("input").value = "";
+  addMessage("user", text);
+  history.push({role:"user", content:text});
+  const bubble = addMessage("assistant", "…");
+  $("send").disabled = true;
+  const started = performance.now();
+  let tokens = 0, answer = "";
+  try {
+    const res = await fetch(base() + "/v1/chat/completions", {
+      method:"POST", headers:headers(),
+      body: JSON.stringify({model:$("model").value, messages:history, stream:true})
+    });
+    if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream:true});
+      const lines = buffer.split("\n"); buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (payload === "[DONE]") continue;
+        try {
+          const chunk = JSON.parse(payload);
+          const delta = chunk.choices?.[0]?.delta?.content || "";
+          if (delta) { answer += delta; tokens += 1; bubble.textContent = answer; }
+        } catch (_) {}
+      }
+    }
+    if (!answer) bubble.textContent = "（伺服器沒有回傳內容）";
+    history.push({role:"assistant", content:answer});
+    const secs = (performance.now() - started) / 1000;
+    setStatus(tokens && secs > 0 ? "約 " + (tokens / secs).toFixed(1) + " token/s（串流片段估算）" : "");
+  } catch (err) {
+    bubble.textContent = "傳送失敗：" + err.message;
+    history.pop();
+  } finally {
+    $("send").disabled = false;
+  }
+}
+$("connect").addEventListener("click", connect);
+$("send").addEventListener("click", send);
+$("input").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+});
+</script>
+</body>
+</html>

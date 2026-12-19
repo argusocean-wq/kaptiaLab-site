@@ -319,7 +319,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
 <div class="wrap">
 <header class="top"><div class="brand notranslate" translate="no" aria-label="Local AI Agent"><span class="brand-mark">✦</span><span>Local AI Agent</span></div><nav class="nav" aria-label="主要導覽"><a href="#overview">產品功能</a><a href="#get-started">開始使用</a><a href="#requirements">隱私與控制</a><a href="#release-announcements">版本資訊</a></nav><div class="top-actions"><button class="btn" style="min-height:38px;padding:0 17px;font-size:13px" type="button" data-setup-open id="topDownload">下載安裝程式</button><select class="tag" id="languageTag" aria-label="Website language"><option value="zh-TW">繁體中文</option><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option><option value="pt-BR">Português (Brasil)</option><option value="it">Italiano</option><option value="ru">Русский</option><option value="ar">العربية</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option></select></div></header>
 <main>
-<section class="hero" style="border:0"><div class="hero-brand"><span class="hero-mark" aria-hidden="true">LAA</span><span>Local AI Agent · Local Multimodal AI Ecosystem</span></div><h1>你的本地 AI，<br>你的多模態生態系。</h1><p class="lead">Local AI Agent 是以本機運算為核心、模型無關且可擴充的 AI 生態系統。整合不同模型、推論引擎、工具與工作流程，逐步連結文字、視覺、音訊、影片、文件與程式開發能力。模型與資料由使用者掌控；各項能力依實際發布版本提供。</p><div class="actions"><button class="btn" type="button" data-setup-open id="download">下載 Windows 安裝程式</button><button class="btn secondary" type="button" data-linux-open id="downloadLinux">下載 Linux 版</button><a class="btn secondary" href="./models.html">探索 AI 生態系</a></div><p class="note" id="downloadNote">Windows 10/11 · Linux x86_64（tar.gz，Python 3.10+ 與 GTK/WebKitGTK）· 實際功能以已發布版本為準。</p></section>
+<section class="hero" style="border:0"><div class="hero-brand"><span class="hero-mark" aria-hidden="true">LAA</span><span>Local AI Agent · Local Multimodal AI Ecosystem</span></div><h1>你的本地 AI，<br>你的多模態生態系。</h1><p class="lead">Local AI Agent 是以本機運算為核心、模型無關且可擴充的 AI 生態系統。整合不同模型、推論引擎、工具與工作流程，逐步連結文字、視覺、音訊、影片、文件與程式開發能力。模型與資料由使用者掌控；各項能力依實際發布版本提供。</p><div class="actions"><button class="btn" type="button" data-setup-open id="download">下載 Windows 安裝程式</button><button class="btn secondary" type="button" data-linux-open id="downloadLinux">下載 Linux 版</button><button class="btn secondary" type="button" data-android-open id="downloadAndroid">APK dev</button><button class="btn secondary" type="button" data-ios-open id="downloadIos">IPA dev</button><a class="btn secondary" href="./models.html">探索 AI 生態系</a></div><p class="note" id="downloadNote">Windows 10/11 · Linux x86_64（tar.gz，Python 3.10+ 與 GTK/WebKitGTK）· Android APK dev / iOS IPA dev 為開發版，連線桌面 LAA 伺服器聊天、無裝置端推論 · 實際功能以已發布版本為準。</p></section>
 <section id="release-announcements" aria-labelledby="release-title">
 <div class="eyebrow">RELEASE NOTES</div><h2 id="release-title">版本發布公告</h2>
 <p class="copy"></p>
@@ -742,6 +742,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
   let installerReady = false;
   let downloadTarget = "windows";
   const linuxDownloadUrl = "./downloads/LocalAI-Agent-linux-x86_64.tar.gz";
+  const mobileDownloadUrls = {android:"./downloads/LocalAI-Agent-dev.apk", ios:"./downloads/LocalAI-Agent-dev.ipa"};
   window.addEventListener("kaptia-installer-readiness", event => {
     installerReady = Boolean(event.detail && event.detail.ready);
     inspect();
@@ -928,6 +929,8 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     const platform = navigator.userAgentData?.platform || navigator.platform || "";
     const isWindows = /Windows/i.test(platform) || /Windows NT/i.test(ua);
     const isLinux = /Linux/i.test(platform) || /Linux/i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+    const isIos = /iPhone|iPad|iPod/i.test(ua);
     let architecture = "未知";
     let bitness = "";
     try {
@@ -946,22 +949,22 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     else if (ramGB >= 12 && cpuCores >= 4) profile = "標準候選（仍需本機 GPU 驗證）";
     else if (ramGB > 0 || cpuCores > 0) profile = "低資源候選（建議輕量配置）";
     const memoryText = ramGB ? "約 "+ramGB+" GB（瀏覽器估計）" : "無法由瀏覽器取得";
-    hardware.innerHTML = row(L[1],downloadTarget==="linux"?(isLinux?"Linux":"非 Linux / 未確認"):(isWindows?"Windows":"非 Windows / 未確認"))
+    hardware.innerHTML = row(L[1],downloadTarget==="linux"?(isLinux?"Linux":"非 Linux / 未確認"):downloadTarget==="android"?(isAndroid?"Android":"非 Android 裝置（仍可下載傳到手機）"):downloadTarget==="ios"?(isIos?"iOS":"非 iOS 裝置（仍可下載）"):(isWindows?"Windows":"非 Windows / 未確認"))
       + row(L[2],archText+(cpuCores?" · "+cpuCores+" logical cores":""))
       + row(L[3],memoryText)
       + row(L[4],"安裝時由 Windows 本機確認")
       + row(L[5],profile);
     const archOk = architecture === "x86" || architecture === "x86_64" || architecture === "amd64" || architecture === "未知";
-    const supportedPlatform = downloadTarget==="linux" ? (isLinux && archOk) : (installerReady && isWindows && archOk);
+    const supportedPlatform = downloadTarget==="linux" ? (isLinux && archOk) : (downloadTarget==="android" || downloadTarget==="ios") ? true : (installerReady && isWindows && archOk);
     confirm.disabled = !(supportedPlatform && eulaAgree && eulaAgree.checked);
-    warning.textContent = downloadTarget==="linux" ? (supportedPlatform ? "Linux 版為 tar.gz：解壓後執行 ./install.sh（建立 venv 安裝 numpy/pywebview），GUI 需 GTK/WebKitGTK；控制模式與 GPU 驅動強制安裝為 Windows 專屬，Linux 使用原生視窗邊框。" : "此裝置不是支援的 Linux x86_64 環境，暫停下載。") : (!installerReady ? "尚未通過版本驗證，暫停下載。" : (supportedPlatform ? L[6] : L[7]));
+    warning.textContent = downloadTarget==="android" ? "APK dev 為開發版（debug 簽章）：手機端不做裝置端推論，連線桌面 LAA 本地伺服器聊天；安裝需允許未知來源。檔案未上傳前下載會失敗。" : downloadTarget==="ios" ? "IPA dev 為開發版：須經 Apple 簽章才能安裝到 iPhone（自己的 Apple ID 用 Xcode 簽，或 TestFlight/Ad Hoc），未簽章 IPA 無法直接安裝；手機端不做裝置端推論，連線桌面 LAA 本地伺服器聊天。檔案未上傳前下載會失敗。" : downloadTarget==="linux" ? (supportedPlatform ? "Linux 版為 tar.gz：解壓後執行 ./install.sh（建立 venv 安裝 numpy/pywebview），GUI 需 GTK/WebKitGTK；控制模式與 GPU 驅動強制安裝為 Windows 專屬，Linux 使用原生視窗邊框。" : "此裝置不是支援的 Linux x86_64 環境，暫停下載。") : (!installerReady ? "尚未通過版本驗證，暫停下載。" : (supportedPlatform ? L[6] : L[7]));
     warning.dataset.supported = String(supportedPlatform);
   }
   applyLanguage();
   languageTag.value=language.value;
   function openDialog(target){
-    downloadTarget = target === "linux" ? "linux" : "windows";
-    confirm.textContent = downloadTarget === "linux" ? "確認並下載 Linux 版" : (uiCopy[language.value] || uiCopy["zh-TW"]).confirm;
+    downloadTarget = ["linux","android","ios"].includes(target) ? target : "windows";
+    confirm.textContent = downloadTarget === "linux" ? "確認並下載 Linux 版" : downloadTarget === "android" ? "確認並下載 APK dev" : downloadTarget === "ios" ? "確認並下載 IPA dev" : (uiCopy[language.value] || uiCopy["zh-TW"]).confirm;
     if (eulaAgree) eulaAgree.checked = false;
     inspect();
     if (typeof dialog.showModal === "function") dialog.showModal();
@@ -969,6 +972,8 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
   }
   document.querySelectorAll("[data-setup-open]").forEach(el=>el.addEventListener("click",()=>openDialog("windows")));
   document.querySelectorAll("[data-linux-open]").forEach(el=>el.addEventListener("click",()=>openDialog("linux")));
+  document.querySelectorAll("[data-android-open]").forEach(el=>el.addEventListener("click",()=>openDialog("android")));
+  document.querySelectorAll("[data-ios-open]").forEach(el=>el.addEventListener("click",()=>openDialog("ios")));
   if (eulaAgree) eulaAgree.addEventListener("change",inspect);
   window.kaptiaOpenSetupDialog = openDialog;
   document.getElementById("setupCancel").addEventListener("click",()=>dialog.close());
@@ -979,7 +984,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     if(confirm.disabled || !(eulaAgree && eulaAgree.checked)) return;
     const lang = language.value;
     applyLanguage();
-    const url = new URL(downloadTarget === "linux" ? linuxDownloadUrl : "./downloads/Kaptia-Setup.exe",location.href);
+    const url = new URL(downloadTarget === "linux" ? linuxDownloadUrl : mobileDownloadUrls[downloadTarget] || "./downloads/Kaptia-Setup.exe",location.href);
     url.searchParams.set("lang",lang);
     url.searchParams.set("profile","hardware-auto");
     dialog.close();
@@ -987,7 +992,7 @@ html[dir="rtl"] .setup-hardware-row{gap:12px}
     // the current universal executable may ignore them until its launcher supports this contract.
     const a = document.createElement("a");
     a.href = url.href;
-    a.download = downloadTarget === "linux" ? "LocalAI-Agent-linux-x86_64.tar.gz" : "Kaptia-Setup.exe";
+    a.download = downloadTarget === "linux" ? "LocalAI-Agent-linux-x86_64.tar.gz" : downloadTarget === "android" ? "LocalAI-Agent-dev.apk" : downloadTarget === "ios" ? "LocalAI-Agent-dev.ipa" : "Kaptia-Setup.exe";
     document.body.appendChild(a);
     a.click();
     a.remove();
