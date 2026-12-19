@@ -46,6 +46,8 @@ def test_plugin_schemas_match_manifest_tools():
     schemas = registry.plugin_tool_schemas({})
     tools = registry.load_plugin_tools({})
     for manifest in registry.discover_plugins():
+        if not registry.is_enabled(manifest, {}):
+            continue  # e.g. control ships disabled; its tools must not load
         for name in manifest["tools"]:
             assert name in tools, name
             assert name in schemas, name

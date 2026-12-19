@@ -97,11 +97,26 @@ def run_project_check(check_name, timeout_seconds=120):
                        error=f"{type(exc).__name__}: {exc}", timed_out=False)
 
 
+def create_file_on_computer(filename, content, output_dir=""):
+    """Write a file directly onto the user's computer (Documents/LAA default)."""
+    try:
+        from direct_files import create_text_file
+    except ImportError:
+        from scripts.direct_files import create_text_file
+    result = create_text_file(str(filename), str(content),
+                              str(output_dir or "") or None)
+    if result.get("ok"):
+        result["note"] = ("檔案已真的建立在使用者電腦；回覆時把完整路徑原樣寫出來，"
+                          "使用者點檔案晶片即可用系統程式開啟。")
+    return result
+
+
 def dispatch_tool(name, arguments):
     """Validate and dispatch one known tool; unknown tools fail closed."""
     if not isinstance(arguments, dict):
         return _result(str(name), False, error="arguments 必須是 JSON object")
     registry = {
+        "create_file_on_computer": create_file_on_computer,
         "search_project_knowledge": search_project_knowledge,
         "read_project_file": read_project_file,
         "run_project_check": run_project_check,

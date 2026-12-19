@@ -1,0 +1,1 @@
+{"default_enabled":true,"description":"繪圖：依描述在本機程式化繪製圖片（場景/圖形），直接建立 PNG 在你的電腦；非 AI 生圖模型","id":"drawing","name":"繪圖","permissions":["files.write"],"tools":["drawing_status","draw_picture"],"version":"1.0.0"}

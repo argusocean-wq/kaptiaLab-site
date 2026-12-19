@@ -48,3 +48,56 @@ AI 直接控制這台電腦的滑鼠與鍵盤。**預設關閉**，且有兩道�
 - 工具：`control_status`、`control_screen_info`（螢幕尺寸/游標）、`control_screenshot`（截圖存 BMP 並回報路徑；目前模型無法直接檢視圖片）、`control_mouse_move`、`control_mouse_click`（left/right/middle、1–3 連擊）、`control_mouse_scroll`、`control_key_type`（輸入文字）、`control_key_press`（按鍵/組合鍵，如 `ctrl+c`）。座標會驗證在螢幕範圍內，動作有最小間隔。
 - 輸入經 Windows 原生 `SendInput`（ctypes）送出，不需額外依賴；僅支援 Windows。
 - 每個動作寫入 `%LOCALAPPDATA%\Kaptia\control-log.jsonl`（時間、動作、座標）；輸入的文字內容**不記錄**，只記長度。
+
+## 繪圖（drawing）
+
+聊天中說「幫我畫一張夕陽下的海」即可。`draw_picture` 以本機程式化繪圖
+（純 Python 場景/圖形/色塊，**非 AI 生圖模型**，無照片級細節）產生
+1024×768 PNG，直接建立在你的電腦（預設 `文件/LAA`，可指定資料夾），
+訊息中以檔案晶片呈現，點擊以系統程式開啟、右鍵開啟所在資料夾。
+支援關鍵字場景：夕陽/夜晚/星空/月亮、太陽、山/雪山、海/湖、房子、
+樹/森林、花、彩虹、城市、貓、愛心、雲。
+
+## 自定義匯入插件
+
+設定頁「匯入插件（zip）」或「匯入插件（資料夾）」可匯入自己的插件。
+匯入前會顯示名稱、工具、**宣告權限與風險**並要求確認；匯入後複製到
+`%LOCALAPPDATA%\Kaptia\plugins\<id>\` 並**預設停用**，勾選啟用（啟用時
+再確認一次）、可刪除。內建插件不能刪除、只能停用。
+
+> ⚠️ 插件是 Python 程式，啟用後**以你的權限執行**。`permissions` 只是
+> 宣告說明、**不是沙箱隔離**。只匯入你信任來源的插件。
+
+格式：資料夾（或 zip 根目錄 / zip 內單一資料夾）含 `plugin.json` 與
+`__init__.py`。
+
+```json
+{
+  "id": "hello_tool",
+  "name": "範例工具",
+  "version": "1.0.0",
+  "description": "回傳一句問候",
+  "tools": ["hello_greet"],
+  "permissions": ["files.write"],
+  "default_enabled": false
+}
+```
+
+- `id` 小寫英數與底線，須與資料夾同名；`tools` 非空清單，只有列出的
+  工具會註冊；`permissions` 只能是 `files.read`、`files.write`、
+  `network`、`subprocess`、`clipboard`、`screen`、`input`，未知權限
+  拒絕匯入。zip 路徑穿越（`../`、絕對路徑）整包拒絕，檔案數/大小有上限。
+
+```python
+def hello_greet(name: str = "") -> dict:
+    return {"ok": True, "message": f"你好，{name or '朋友'}！"}
+
+TOOL_SCHEMAS = {"hello_greet": {"name": str}}
+TOOL_DESCRIPTIONS = {"hello_greet": "回傳一句問候"}
+
+def get_tools() -> dict:
+    return {"hello_greet": hello_greet}
+```
+
+工具回傳 JSON 可序列化 dict（含 `ok`）；參數欄位須與 `TOOL_SCHEMAS`
+完全一致，AI 依 `TOOL_DESCRIPTIONS` 決定是否呼叫。
