@@ -139,7 +139,7 @@ class UiAssertionTests(unittest.TestCase):
                        "收藏", "原版廠商", "GPU 佔用率"):
             self.assertIn(marker, preview)
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("kaptia-pages-v38", sw)
+        self.assertIn("kaptia-pages-v39", sw)
 
 
 if __name__ == "__main__":

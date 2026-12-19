@@ -2,6 +2,9 @@
 
 每版發布前，請把新版說明加到本檔最上方（最新在前），並同步 `docs/release-notes/<版本>.md` 與 `release-notes.json`（官網顯示）。GitHub release 說明由 workflow 以本檔為 body 產生。
 
+## v2.53（2026-12-19）每次開啟自動檢查最新版本
+- 每次開啟 app 自動檢查最新版本：桌面版啟動即向 GitHub 查詢最新 release（移除每日節流），已是最新版本不提示、不更新；有新版才顯示更新提示並可一鍵下載驗證安裝；檢查失敗安靜略過不擋使用；忽略版本後同版不再提示、更新版仍會提示。Linux 版共用同一介面同樣檢查；手機 dev 開啟時顯示最新版本標示，更新需至官網下載（dev 限制）。限制：實際更新安裝待 Windows 實機驗證。
+
 ## v2.51（2026-12-19）APK dev 與 IPA dev
 - 新增 APK dev 與 IPA dev（Android/iOS 開發版）：Kotlin/WebView Android 專案與 SwiftUI/WKWebView Xcode 專案，共用聊天介面連線桌面 LAA 本地伺服器（/v1/models、/v1/chat/completions 串流）；官網下載區新增 APK dev / IPA dev 入口，同樣須勾選同意 EULA 並標示開發版警告。限制：手機端無裝置端推論；APK 為 debug 簽章、IPA 須 Apple 簽章才能安裝；本機無 Android SDK/Xcode 尚未實際建置驗證，檔案需建置後人工上傳。
 

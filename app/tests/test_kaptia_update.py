@@ -16,7 +16,7 @@ class AutomaticUpdatePreferenceTests(unittest.TestCase):
         latest.assert_not_called()
 
     def test_missing_preference_defaults_to_enabled(self):
-        with patch.object(kaptia_update, "read_json", side_effect=[{}, {"build_number": 0}]), \
+        with patch.object(kaptia_update, "read_json", side_effect=[{}, {"build_number": 0}, {}]), \
              patch.object(kaptia_update, "latest_release_manifest", side_effect=RuntimeError("offline")) as latest, \
              patch.object(kaptia_update.os, "name", "nt"):
             result = kaptia_update.main()
