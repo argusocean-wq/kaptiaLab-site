@@ -6,7 +6,9 @@ huggingface.co (redirects validated to stay there).  Downloads reuse
 space, size and SHA-256 verification when HF provides them.  Every
 result carries a source label (官方 / 非官方 / 去限制) so community
 uploads are never mistaken for official releases, plus an architecture
-hint: the LAA engine supports llama / qwen2 / qwen3; anything else is
+hint: the LAA engine supports llama / qwen2 / qwen3 (+MoE) / gemma*
+/ phi3 / starcoder2 / stablelm / olmo* / granite / internlm2 / minicpm;
+anything else is
 labelled unsupported with Ollama as the optional route.
 """
 from __future__ import annotations
@@ -22,15 +24,21 @@ from typing import Any, Callable
 
 try:  # package import first so exception identity matches scripts.* users
     from scripts.gguf_models import MODELS_DIR, ModelUnavailable, _download, GenerationCancelled
-    from scripts.model_catalog import format_downloads
+    from scripts.model_catalog import (developer_of, format_context,
+                                       format_downloads, model_icon)
 except ImportError:
     from gguf_models import MODELS_DIR, ModelUnavailable, _download, GenerationCancelled
-    from model_catalog import format_downloads
+    from model_catalog import (developer_of, format_context,
+                                   format_downloads, model_icon)
 
 HF_HOST = "huggingface.co"
 API_BASE = "https://huggingface.co/api/models"
 TIMEOUT_SECONDS = 15
-SUPPORTED_ARCHITECTURES = ("llama", "qwen2", "qwen3")
+SUPPORTED_ARCHITECTURES = (
+    "llama", "qwen2", "qwen3", "qwen2moe", "qwen3moe", "gemma",
+    "gemma2", "gemma3", "phi3", "starcoder2", "stablelm", "olmo",
+    "olmo2", "granite", "internlm2", "minicpm",
+)
 # Authors treated as official publishers for source labelling.
 OFFICIAL_AUTHORS = {
     "Qwen", "mistralai", "meta-llama", "google", "microsoft",
@@ -46,9 +54,20 @@ _ARCH_HINTS = (
     ("qwen3", ("qwen3", "qwen-3")),
     ("qwen2", ("qwen2", "qwen-2", "qwq")),
     ("llama", ("llama", "mistral", "mixtral", "dolphin", "hermes", "vicuna")),
+    ("gemma3", ("gemma-3", "gemma3")),
+    ("gemma2", ("gemma-2", "gemma2")),
     ("gemma", ("gemma",)),
-    ("phi", ("phi-3", "phi-4", "phi3", "phi4")),
+    ("phi3", ("phi-3", "phi-4", "phi3", "phi4")),
     ("qwen3moe", ("qwen3-moe", "a3b", "a22b")),
+    ("starcoder2", ("starcoder2",)),
+    ("stablelm", ("stablelm", "stable-lm")),
+    ("olmo2", ("olmo-2", "olmo2")),
+    ("olmo", ("olmo",)),
+    ("granite", ("granite",)),
+    ("internlm2", ("internlm2", "internlm-2")),
+    ("minicpm", ("minicpm",)),
+    ("deepseek2", ("deepseek-v2", "deepseek-v3", "deepseek-r1")),
+    ("gpt-oss", ("gpt-oss",)),
 )
 
 
@@ -85,7 +104,18 @@ def architecture_hint(repo_id: str, tags: list | None = None,
         for candidate, hints in (("qwen3moe", ("qwen3moe",)),
                                  ("qwen3", ("qwen3",)), ("qwen2", ("qwen2",)),
                                  ("llama", ("llama", "mistral", "mixtral")),
-                                 ("gemma", ("gemma",)), ("phi", ("phi",))):
+                                 ("gemma3", ("gemma3",)),
+                                 ("gemma2", ("gemma2",)),
+                                 ("gemma", ("gemma",)),
+                                 ("phi3", ("phi",)),
+                                 ("starcoder2", ("starcoder2",)),
+                                 ("stablelm", ("stablelm",)),
+                                 ("olmo2", ("olmo2",)), ("olmo", ("olmo",)),
+                                 ("granite", ("granite",)),
+                                 ("internlm2", ("internlm",)),
+                                 ("minicpm", ("minicpm",)),
+                                 ("deepseek2", ("deepseekv2", "deepseekv3")),
+                                 ("gpt-oss", ("gptoss", "gpt-oss"))):
             if any(hint in lowered for hint in hints):
                 arch = candidate
                 break
@@ -156,13 +186,44 @@ def parse_search_results(payload: Any) -> list[dict]:
         if not license_name and isinstance(card, dict):
             license_name = card.get("license")
         downloads = item.get("downloads")
+        likes = item.get("likes")
+        author = item.get("author") or repo_id.split("/", 1)[0]
+        developer = developer_of(repo_id)
+        safetensors = item.get("safetensors") or {}
+        params_total = (safetensors.get("total")
+                        if isinstance(safetensors, dict) else None)
+        base_model = card.get("base_model") if isinstance(card, dict) else None
+        if isinstance(base_model, list):
+            base_model = base_model[0] if base_model else None
+        config = item.get("config") or {}
+        context = None
+        if isinstance(config, dict):
+            for key in ("max_position_embeddings", "context_length",
+                        "max_sequence_length"):
+                value = config.get(key)
+                if isinstance(value, (int, float)) and value > 0:
+                    context = int(value)
+                    break
         results.append({
             "id": repo_id,
             "name": repo_id.split("/")[-1],
-            "author": item.get("author") or repo_id.split("/", 1)[0],
+            "author": author,
+            "publisher": author,
+            "developer": developer,
+            "vendor": developer_of(str(base_model)) if base_model else developer,
+            "base_model": str(base_model) if base_model else None,
+            "icon": model_icon(developer, author),
             "downloads": downloads if isinstance(downloads, (int, float)) else None,
             "downloads_label": format_downloads(downloads),
-            "likes": item.get("likes") if isinstance(item.get("likes"), (int, float)) else None,
+            "likes": likes if isinstance(likes, (int, float)) else None,
+            "likes_label": format_downloads(likes),
+            "params_total": (int(params_total)
+                             if isinstance(params_total, (int, float)) else None),
+            "params_label": (f"{params_total / 1e9:.1f}B"
+                             if isinstance(params_total, (int, float))
+                             and params_total > 0 else "—"),
+            "context_length": context,
+            "context_label": format_context(context),
             "license": license_name or "未標示",
             "gated": bool(item.get("gated")),
             "source_label": source_label(repo_id, tags),
@@ -214,8 +275,24 @@ def parse_model_files(payload: Any) -> dict:
     files.sort(key=lambda f: (f["size"] is None, f["size"] or 0))
     license_name = next((t.split(":", 1)[1] for t in tags
                          if t.startswith("license:")), None)
+    card = payload.get("cardData") or {}
+    if not license_name and isinstance(card, dict):
+        license_name = card.get("license")
+    author = payload.get("author") or repo_id.split("/", 1)[0]
+    developer = developer_of(repo_id)
+    base_model = card.get("base_model") if isinstance(card, dict) else None
+    if isinstance(base_model, list):
+        base_model = base_model[0] if base_model else None
+    downloads = payload.get("downloads")
+    likes = payload.get("likes")
     return {
-        "id": repo_id, "author": payload.get("author") or repo_id.split("/", 1)[0],
+        "id": repo_id, "author": author, "publisher": author,
+        "developer": developer,
+        "vendor": developer_of(str(base_model)) if base_model else developer,
+        "base_model": str(base_model) if base_model else None,
+        "icon": model_icon(developer, author),
+        "downloads_label": format_downloads(downloads),
+        "likes_label": format_downloads(likes),
         "license": license_name or "未標示", "gated": bool(payload.get("gated")),
         "source_label": source_label(repo_id, tags),
         "architecture": arch, "files": files,

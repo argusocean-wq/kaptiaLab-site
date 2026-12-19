@@ -1,6 +1,7 @@
 """Live Hugging Face metadata for the model-card picker.
 
-Only public model metadata (downloads / likes / author / lastModified) is
+Only public model metadata (downloads / likes / author / license /
+architecture / context / parameter count / lastModified) is
 fetched over HTTPS from huggingface.co; model weights are never downloaded
 here.  Results are cached on disk.  When the network is unavailable the
 picker falls back to the built-in catalog and says so (``source`` is
@@ -38,16 +39,48 @@ def _validate_url(url: str) -> None:
 
 
 def parse_metadata(payload: Any) -> dict[str, Any]:
-    """Extract card fields from one HF API model object."""
+    """Extract card fields from one HF API model object.
+
+    Missing fields stay None (rendered as —); nothing is invented.
+    """
     if not isinstance(payload, dict):
         raise ValueError("metadata payload is not an object")
     downloads = payload.get("downloads")
     likes = payload.get("likes")
+    tags = [str(t) for t in payload.get("tags") or []]
+    card = payload.get("cardData") or {}
+    license_name = next((t.split(":", 1)[1] for t in tags
+                         if t.startswith("license:")), None)
+    if not license_name and isinstance(card, dict):
+        license_name = card.get("license")
+    config = payload.get("config") or {}
+    architectures = config.get("architectures") if isinstance(config, dict) else None
+    context = None
+    if isinstance(config, dict):
+        for key in ("max_position_embeddings", "context_length",
+                    "max_sequence_length"):
+            value = config.get(key)
+            if isinstance(value, (int, float)) and value > 0:
+                context = int(value)
+                break
+    safetensors = payload.get("safetensors") or {}
+    total = safetensors.get("total") if isinstance(safetensors, dict) else None
+    base_model = card.get("base_model") if isinstance(card, dict) else None
+    if isinstance(base_model, list):
+        base_model = base_model[0] if base_model else None
     return {
         "author": payload.get("author") or None,
         "downloads": int(downloads) if isinstance(downloads, (int, float)) else None,
         "likes": int(likes) if isinstance(likes, (int, float)) else None,
         "last_modified": payload.get("lastModified") or None,
+        "license": license_name or None,
+        "architecture": (str(architectures[0])
+                         if isinstance(architectures, list) and architectures
+                         else None),
+        "context_length": context,
+        "params_total": int(total) if isinstance(total, (int, float)) else None,
+        "base_model": str(base_model) if base_model else None,
+        "pipeline_tag": payload.get("pipeline_tag") or None,
     }
 
 
@@ -134,7 +167,21 @@ def catalog_with_metadata(vram_gb: float | None = None, *,
         model["downloads"] = meta.get("downloads")
         model["downloads_label"] = format_downloads(meta.get("downloads"))
         model["likes"] = meta.get("likes")
+        model["likes_label"] = format_downloads(meta.get("likes"))
         model["last_modified"] = meta.get("last_modified")
+        if meta.get("license"):
+            model["license"] = meta["license"]
+        if meta.get("architecture"):
+            model["architecture_hf"] = meta["architecture"]
+        if meta.get("context_length"):
+            model["context_length"] = meta["context_length"]
+            try:
+                from model_catalog import format_context
+            except ImportError:
+                from scripts.model_catalog import format_context
+            model["context_label"] = format_context(meta["context_length"])
+        model["params_total"] = meta.get("params_total")
+        model["base_model"] = meta.get("base_model")
     payload["metadata_source"] = source
     payload["metadata_fetched_at"] = (
         time.strftime("%Y-%m-%d %H:%M", time.localtime(fetched_at))

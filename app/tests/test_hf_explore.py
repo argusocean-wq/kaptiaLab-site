@@ -89,8 +89,8 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(dolphin["source_label"], "非官方·去限制")
         self.assertEqual(gemma["source_label"], "非官方")
         self.assertTrue(gemma["gated"])
-        self.assertFalse(gemma["architecture"]["supported"])
-        self.assertIn("Ollama", gemma["architecture"]["label"])
+        self.assertTrue(gemma["architecture"]["supported"])
+        self.assertEqual(gemma["architecture"]["architecture"], "gemma3")
 
     def test_search_rejects_non_list(self):
         with self.assertRaises(ModelUnavailable):
@@ -133,7 +133,7 @@ class ParseTests(unittest.TestCase):
 
     def test_architecture_hints(self):
         self.assertTrue(architecture_hint("x/Mistral-7B-GGUF")["supported"])
-        self.assertFalse(architecture_hint("x/phi-4-GGUF")["supported"])
+        self.assertTrue(architecture_hint("x/phi-4-GGUF")["supported"])
         self.assertIsNone(architecture_hint("x/mystery-model")["supported"])
 
     def test_source_labels(self):
@@ -282,7 +282,7 @@ class UiTests(unittest.TestCase):
                        "非官方·去限制"):
             self.assertIn(marker, html)
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("kaptia-pages-v35", sw)
+        self.assertIn("kaptia-pages-v37", sw)
 
 
 if __name__ == "__main__":

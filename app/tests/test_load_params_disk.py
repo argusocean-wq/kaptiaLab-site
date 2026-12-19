@@ -325,7 +325,7 @@ class UiStageBTests(unittest.TestCase):
                        'id="unload-model-now"', 'id="param-context"',
                        'id="param-threads"', 'id="param-disk-mode"',
                        '強制硬碟', 'id="param-weight-cache"',
-                       'id="param-kv-disk"', 'LAA 引擎未支援（CPU）',
+                       'id="param-kv-disk"', 'GPU 佔用率',
                        'id="param-temperature"', 'id="param-top-p"',
                        'id="param-top-k"', 'id="param-repeat"',
                        'id="param-max-tokens"', 'id="param-seed"',
@@ -352,11 +352,11 @@ class UiStageBTests(unittest.TestCase):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         for marker in ('id="pvLoadParams"', 'id="pvLoadNow"',
                        'id="pvUnloadNow"', 'id="pvParamDisk"',
-                       "硬碟硬跑", "示範資料", "LAA 引擎未支援（CPU）",
+                       "硬碟硬跑", "示範資料", "GPU 佔用率",
                        "Chat template"):
             self.assertIn(marker, html)
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("kaptia-pages-v35", sw)
+        self.assertIn("kaptia-pages-v37", sw)
 
 
 if __name__ == "__main__":

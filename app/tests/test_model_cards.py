@@ -176,7 +176,7 @@ class UiTests(unittest.TestCase):
         for marker in ('id="model-grid"', 'id="model-filters"',
                        'id="model-meta-source"', 'id="node-status"',
                        "model-card", "filter-chip", "get_model_catalog",
-                       "downloads_label", "developer", "上傳："):
+                       "downloads_label", "developer", "發布者"):
             self.assertIn(marker, html)
         self.assertNotIn('<select id="model-catalog">', html)
 

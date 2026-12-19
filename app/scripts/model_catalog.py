@@ -85,6 +85,74 @@ def developer_of(model_id: str) -> str:
     return DEVELOPER_BY_AUTHOR.get(author_of(model_id), author_of(model_id))
 
 
+# Original vendor (原版廠商) behind the base model.  For official entries
+# this is the developer; for community fine-tunes it stays the base-model
+# vendor so cards can show publisher and original vendor separately.
+VENDOR_BY_MODEL_ID = {
+    "dphn/Dolphin3.0-Llama3.2-3B": "Meta",
+    "dphn/Dolphin3.0-Llama3.1-8B": "Meta",
+    "cognitivecomputations/dolphin-2.9.4-llama3.1-8b": "Meta",
+    "NousResearch/Hermes-3-Llama-3.1-8B": "Meta",
+    "NousResearch/Hermes-4-14B": "阿里巴巴（Alibaba）",
+    "huihui-ai/Qwen3-14B-abliterated": "阿里巴巴（Alibaba）",
+    "cognitivecomputations/Dolphin3.0-R1-Mistral-24B": "Mistral AI",
+}
+
+# Architecture + native context length per catalog entry (publisher model
+# cards).  Unknown values stay None and render as —, never guessed.
+ARCH_CONTEXT_BY_MODEL_ID = {
+    "Qwen/Qwen3-4B-Instruct-2507": ("qwen3", 262144),
+    "mistralai/Mistral-7B-Instruct-v0.3": ("llama", 32768),
+    "meta-llama/Llama-3.1-8B-Instruct": ("llama", 131072),
+    "Qwen/Qwen3-8B": ("qwen3", 32768),
+    "google/gemma-3-4b-it": ("gemma3", 131072),
+    "Qwen/Qwen3-14B": ("qwen3", 32768),
+    "microsoft/phi-4": ("phi3", 16384),
+    "deepseek-ai/DeepSeek-R1-Distill-Qwen-14B": ("qwen2", 131072),
+    "Qwen/Qwen3-30B-A3B-Instruct-2507": ("qwen3moe", 262144),
+    "Qwen/Qwen3-32B": ("qwen3", 32768),
+    "dphn/Dolphin3.0-Llama3.2-3B": ("llama", 131072),
+    "dphn/Dolphin3.0-Llama3.1-8B": ("llama", 131072),
+    "cognitivecomputations/dolphin-2.9.4-llama3.1-8b": ("llama", 131072),
+    "NousResearch/Hermes-3-Llama-3.1-8B": ("llama", 131072),
+    "NousResearch/Hermes-4-14B": ("qwen3", 32768),
+    "huihui-ai/Qwen3-14B-abliterated": ("qwen3", 32768),
+    "cognitivecomputations/Dolphin3.0-R1-Mistral-24B": ("llama", 32768),
+}
+
+# Card icon: initial letter + a stable brand-ish colour per developer.
+# Deliberately not the vendors' trademark logo files.
+_ICON_COLORS = {
+    "阿里巴巴（Alibaba）": "#6c4bd8", "Meta": "#2f6fed",
+    "Mistral AI": "#e07b39", "Google": "#3d8b5f",
+    "Microsoft": "#2b7cd3", "DeepSeek（深度求索）": "#4b5cc4",
+}
+_ICON_PALETTE = ("#6c4bd8", "#2f6fed", "#e07b39", "#3d8b5f",
+                 "#b84b6c", "#2b7c8c", "#8c6c2b", "#5c6c2b")
+
+
+def vendor_of(model_id: str) -> str:
+    return VENDOR_BY_MODEL_ID.get(model_id, developer_of(model_id))
+
+
+def model_icon(developer: str, author: str = "") -> dict:
+    name = str(developer or author or "?").strip()
+    initial = next((ch for ch in name if ch.isalnum()), "?").upper()
+    color = _ICON_COLORS.get(name)
+    if color is None:
+        color = _ICON_PALETTE[sum(name.encode("utf-8")) % len(_ICON_PALETTE)]
+    return {"initial": initial, "color": color}
+
+
+def format_context(context_length) -> str:
+    if not isinstance(context_length, (int, float)) or context_length <= 0:
+        return "—"
+    value = int(context_length)
+    if value >= 1024 and value % 1024 == 0:
+        return f"{value // 1024}K"
+    return f"{value:,}"
+
+
 def format_downloads(value) -> str:
     """Format a download count compactly (1.2M / 34K); unknown -> '—'."""
     if value is None:
@@ -351,7 +419,16 @@ def catalog_payload(vram_gb: float | None = None) -> dict:
         item["recommended"] = entry["id"] in recommended
         item["recommendation_labels"] = _recommendation_labels(entry, picks)
         item["author"] = author_of(entry["id"])
+        item["publisher"] = item["author"]
         item["developer"] = developer_of(entry["id"])
+        item["vendor"] = vendor_of(entry["id"])
+        item["icon"] = model_icon(item["developer"], item["author"])
+        architecture, context_length = ARCH_CONTEXT_BY_MODEL_ID.get(
+            entry["id"], (None, None))
+        item["architecture"] = architecture
+        item["context_length"] = context_length
+        item["context_label"] = format_context(context_length)
+        item["likes_label"] = format_downloads(None)
         item["chinese"] = entry["id"] in CHINESE_MODEL_IDS
         item["reasoning"] = "reasoning" in entry["tags"]
         if item["chinese"] and "chinese" not in item["tags"]:
@@ -363,6 +440,11 @@ def catalog_payload(vram_gb: float | None = None) -> dict:
         item["last_modified"] = None
         item["vram_gb"] = {mode: estimate_vram_gb(entry["params_b"], mode)
                            for mode in QUANTIZATION_OPTIONS}
+        # Estimated GGUF file size per quantization (same estimate basis
+        # as VRAM; exact sizes appear on the HF file list).
+        item["file_size_gb"] = dict(item["vram_gb"])
+        item["quant_labels"] = {mode: GGUF_QUANT_TAGS[mode]
+                                for mode in QUANTIZATION_OPTIONS}
         item["ollama_names"] = {mode: ollama_model_name(entry["id"], mode)
                                 for mode in QUANTIZATION_OPTIONS}
         item["backend"] = "builtin" if gguf_download_spec(entry["id"]) else "transformers"

@@ -4,13 +4,20 @@ RAM / CPU / process memory are read from the OS (Windows ctypes,
 Linux /proc).  Anything that cannot be read is reported as ``None``
 so the UI can say 不可用 — never invented numbers.  CPU percent is a
 delta between two samples; the first sample returns ``None``.
-GPU acceleration is not supported by the LAA engine (CPU inference),
-and that is stated plainly instead of showing fake GPU usage.
+GPU acceleration is not supported by the LAA engine (CPU inference)
+yet; the GPU block reports the user's usage target (default 30%) and
+the real utilization when nvidia-smi can read it, and states plainly
+that the target does not control anything until the GPU path lands.
 """
 from __future__ import annotations
 
 import os
 import threading
+
+try:
+    from gpu_usage import gpu_status
+except ImportError:  # package import (scripts.system_monitor)
+    from scripts.gpu_usage import gpu_status
 from pathlib import Path
 
 _lock = threading.Lock()
@@ -198,15 +205,15 @@ def estimate_model_memory(*, file_bytes: int | None = None,
 
 
 def monitor_snapshot(*, model_estimate: dict | None = None,
-                     last_stats: dict | None = None) -> dict:
+                     last_stats: dict | None = None,
+                     gpu_usage_percent=None, gpu_probe=None) -> dict:
     return {
         "ok": True,
         "ram": ram_status(),
         "cpu_percent": cpu_percent(),
         "cpu_cores": os.cpu_count(),
         "process_rss_bytes": process_rss_bytes(),
-        "gpu": {"supported": False,
-                "label": "LAA 引擎未支援 GPU 加速（CPU 推論）"},
+        "gpu": gpu_status(gpu_usage_percent, probe=gpu_probe),
         "model_estimate": model_estimate,
         "last_generation": last_stats or {"ttft_ms": None,
                                           "token_rate": None,
