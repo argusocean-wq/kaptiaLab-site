@@ -2,6 +2,10 @@
 
 每版發布前，請把新版說明加到本檔最上方（最新在前），並同步 `docs/release-notes/<版本>.md` 與 `release-notes.json`（官網顯示）。GitHub release 說明由 workflow 以本檔為 body 產生。
 
+## v2.61（2026-12-19）檔案可點擊開啟＋精美圖標
+聊天訊息中的檔案路徑與檔名自動變成可點擊晶片，帶依副檔名的精美 SVG 圖標（程式、JSON、文件、圖片、壓縮檔、執行檔等各有顏色）；點擊在 app 內開啟右側檢視（文字與圖片預覽），並可改以系統程式開啟或開啟資料夾，可執行檔案開啟前需確認。側欄與官網預覽圖標統一為 SVG 線條圖標。限制：找不到的檔案會顯示原因；大檔僅預覽開頭；Windows 實機待驗證。版號 v2.61 為推估。
+File paths and filenames in chat messages become clickable chips with refined per-extension SVG icons (code, JSON, documents, images, archives, executables, each colour-coded); clicking opens an in-app viewer (text and image preview) with open-in-system-program and open-folder actions, and executables require confirmation before opening. Sidebar and website-preview icons are unified as SVG line icons. Limits: missing files show a reason; large files preview only the beginning; Windows verification pending. Version v2.61 estimated.
+
 ## v2.59（2026-12-19）Antigravity 風格版面（原白色色調）
 - 介面版面改為 Antigravity 風格質感（寬鬆浮動面板、膠囊按鈕、大圓角卡片、細線邊框、輕陰影、幾何無襯線標題），色調保留 LAA 原本白色基調不變；桌面版與官網預覽同步，深色模式保留可切換。限制：僅視覺版面調整，功能與操作不變；Windows 實機待驗證。版號 v2.59 為推估。
 

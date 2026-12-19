@@ -41,6 +41,7 @@ try:
     from skills import SkillStore, skill_prompt
     from scheduler import JobStore
     from mcp_client import MCPStdioClient, normalize_server_config
+    from file_preview import preview_file as _preview_file, open_with_system as _open_file_system, open_containing_folder as _open_file_folder
     from kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
     from plugins.memory_import import parse_memory_file, import_memory_file
@@ -68,6 +69,7 @@ except ImportError:
     from scripts.skills import SkillStore, skill_prompt
     from scripts.scheduler import JobStore
     from scripts.mcp_client import MCPStdioClient, normalize_server_config
+    from scripts.file_preview import preview_file as _preview_file, open_with_system as _open_file_system, open_containing_folder as _open_file_folder
     from scripts.local_document_session import LocalDocumentSession
     from scripts.kaptia_agent_runtime import WorkspaceSandbox, create_agent_plan
     from plugins.github_plugin import GitHubPlugin, GitHubPluginError, get_default_plugin
@@ -559,6 +561,15 @@ class Bridge:
             return {"ok":True}
         except OSError:
             return {"ok":False,"error":"無法開啟模型資料夾。"}
+
+    def preview_file(self,reference):
+        return _preview_file(str(reference or ""))
+
+    def open_file_system(self,reference,confirmed=False):
+        return _open_file_system(str(reference or ""),bool(confirmed))
+
+    def open_file_folder(self,reference):
+        return _open_file_folder(str(reference or ""))
 
     def diagnostics(self):
         settings = _read_settings()
