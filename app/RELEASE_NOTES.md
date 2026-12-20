@@ -2,6 +2,10 @@
 
 每版發布前，請把新版說明加到本檔最上方（最新在前），並同步 `docs/release-notes/<版本>.md` 與 `release-notes.json`（官網顯示）。GitHub release 說明由 workflow 以本檔為 body 產生。
 
+## v2.67（2026-12-19）介面圖示修正：標準齒輪、標題列精簡、主題切換圖示
+介面圖示修正：側邊欄設定改為標準齒輪圖示（不再像太陽），與其他側邊欄圖示同為 1.5px 線條 SVG；標題列移除標題前的圓點與後面的「/」及模型名，只保留目前頁面標題（如「設定」），並移除標題列中重複的設定圖示，改放獨立的太陽／月亮主題切換圖示，與設定齒輪明顯區隔，點擊直接切換淺色／深色並與設定頁主題下拉同步。視窗控制（最小化／最大化／關閉）統一為同尺寸、同粗細的線條 SVG 並加上 hover 效果（關閉為紅底）。側邊欄圖示加上 tooltip，選取中項目改為明顯的背景高亮。桌面版與官網預覽同步，全部圖示為 SVG、不用 emoji，配色、圓角與間距不變。限制：僅視覺與圖示調整，功能不變；Windows 實機待驗證。版號 v2.67 為推估。
+Interface icon fixes: the sidebar Settings icon is now a standard gear (no longer sun-like), a 1.5px line SVG matching the other sidebar icons. The title bar drops the dot before the title, the "/" and model name after it, keeping only the current page title (e.g. "Settings"), and the duplicated settings icon in the title bar is replaced by a distinct sun/moon theme toggle that switches light/dark and stays in sync with the theme dropdown in Settings. Window controls (minimize/maximize/close) are unified as same-size, same-weight line SVGs with hover states (red for close). Sidebar icons gain tooltips and the selected item gets a clear background highlight. Desktop and website preview are in sync; all icons are SVG, no emoji, colours/radii/spacing unchanged. Limits: visual/icon changes only, behaviour unchanged; Windows verification pending. Version v2.67 estimated.
+
 ## v2.65（2026-12-19）C 推論核心第一階段＋程式風格重構第一批
 逐步把核心用 C 語言重寫，第一階段：新增 LAA 自研 C 推論核心（app/native/laa_core.c，不依賴 llama.cpp），涵蓋量化解碼（Q4_K/Q5_K/Q6_K/Q8_0/Q4_0/Q4_1/Q5_0/Q5_1/Q2_K/Q3_K/IQ4_NL/IQ4_XS/F16/BF16/F32）、融合量化矩陣乘法、RMSNorm/LayerNorm/RoPE/softmax/SwiGLU/GELU 與單 token 注意力。
 Python 引擎經 ctypes 自動載入 C 核心；找不到、建置失敗或執行出錯時自動退回 Python 路徑，聊天不中斷。安裝時會嘗試用本機編譯器（MSVC/MinGW/gcc/clang）建置，失敗只記錄不擋安裝。

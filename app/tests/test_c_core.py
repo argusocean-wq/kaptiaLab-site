@@ -232,7 +232,7 @@ class PackagingTests(unittest.TestCase):
         self.assertIn("Python", check["detail"])
 
     def test_release_notes_and_sw(self):
-        self.assertIn("kaptia-pages-v45",
+        self.assertIn("kaptia-pages-v46",
                       (ROOT / "sw.js").read_text(encoding="utf-8"))
         self.assertIn("v2.65",
                       (APP / "RELEASE_NOTES.md").read_text(encoding="utf-8"))
