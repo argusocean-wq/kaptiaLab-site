@@ -24,13 +24,14 @@ class DesktopLayoutTests(unittest.TestCase):
         self.assertIn("composer-type-icon", HTML)
         self.assertIn("border-radius:24px", HTML)
         self.assertIn('placeholder="輸入訊息"', HTML)
-        # Theme is a dropdown (no toggle), settings is a gear icon button.
+        # Theme dropdown in settings plus sun/moon toggle in title bar; gear only in sidebar.
         self.assertIn('id="theme-select"', HTML)
         self.assertIn('<option value="light">淺色</option>', HTML)
         self.assertIn('<option value="dark">深色</option>', HTML)
         self.assertIn('<option value="system">系統</option>', HTML)
         self.assertNotIn("theme-switch", HTML)
-        self.assertIn('class="gear-btn" data-page="settings" aria-label="設定" title="設定"', HTML)
+        self.assertNotIn("gear-btn", HTML)
+        self.assertIn('id="theme-toggle"', HTML)
 
     def test_responsive_breakpoints_are_preserved(self) -> None:
         self.assertIn("@media(max-width:850px)", HTML)

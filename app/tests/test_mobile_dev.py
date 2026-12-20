@@ -51,7 +51,7 @@ class MobileDevTest(unittest.TestCase):
         # 下載仍經 EULA 勾選把關
         self.assertIn("eulaAgree.checked", index)
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn("kaptia-pages-v45", sw)
+        self.assertIn("kaptia-pages-v46", sw)
 
     def test_release_notes_synced(self):
         self.assertTrue((ROOT / "docs/release-notes/v2.51.md").exists())
